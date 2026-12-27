@@ -1,0 +1,22 @@
+{
+  "apkSha256": "83587c4e6c18db84df57920217d4753e7327850f0ae1f492148963a30652d07f",
+  "apkUrl": "https://github.com/PauloHernane/bless-brasil-site/releases/latest/download/bless-brasil-roleplay.apk",
+  "app": "Bless Brasil Roleplay",
+  "cacheFullSha256": "",
+  "cacheFullSize": 0,
+  "cacheFullUrl": "",
+  "cacheLiteSha256": "",
+  "cacheLiteSize": 0,
+  "cacheLiteUrl": "",
+  "cacheSha256": "",
+  "cacheSize": 0,
+  "cacheUrl": "",
+  "cacheVersion": 1,
+  "dataSha256": "",
+  "dataUrl": "",
+  "dataVersion": 1,
+  "mandatory": false,
+  "notes": "Launcher novo: abas Cidades/Noticias/FAQ/Doacoes, escolha de cache leve ou completo e notificacao de atualizacao.",
+  "versionCode": 109,
+  "versionName": "build_1.0.4"
+}
