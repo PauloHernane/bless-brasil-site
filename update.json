@@ -1,6 +1,6 @@
 {
-  "apkSha256": "eb367f7e0a37de3631e7c1363cbf07b1ff0e5a2a89f8b09503e101f2697edebc",
-  "apkUrl": "https://github.com/PauloHernane/bless-brasil-site/releases/download/1.0.9/APK.Bless.Brasil.apk",
+  "apkSha256": "1ba37bd329fc3bdae550600db7a4af1582e56b0e250fd2a38679e3af9db7c8c2",
+  "apkUrl": "https://github.com/PauloHernane/bless-brasil-site/releases/download/1.1.5/bless.apk",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "",
   "cacheFullSize": 0,
@@ -15,8 +15,8 @@
   "dataSha256": "",
   "dataUrl": "",
   "dataVersion": 1,
-  "mandatory": false,
-  "notes": "Atualizacao automatica 1.0.9: estabilidade, importar cache do celular, launcher Cidades/Noticias/FAQ/Doacoes.",
-  "versionCode": 114,
-  "versionName": "build_1.0.9"
+  "mandatory": true,
+  "notes": "Atualizacao 1.1.5: corrige cache incompleto (importa texdb+data+SAMP), log de entrada compartilhavel e settings completo. Instala por cima, sem perder o cache.",
+  "versionCode": 120,
+  "versionName": "build_1.1.5"
 }
