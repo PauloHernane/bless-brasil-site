@@ -261,10 +261,11 @@ def ini_jogo(edicao):
     def limpo(t, n=180):
         return bless_news.limpar(t, n).replace("=", "-").replace("\n", " ")
     rotulos = dict(SECOES)
-    linhas = ["[Jornal]", f"Numero={edicao['numero']}",
+    # DOF2: sem cabecalho de secao e linha <= 128 caracteres.
+    linhas = [f"Numero={edicao['numero']}",
               f"Data={edicao['data']}",
               f"DataExtenso={limpo(edicao['data_extenso'], 80)}",
-              f"Manchete={limpo(edicao['manchete'], 160)}",
+              f"Manchete={limpo(edicao['manchete'], 110)}",
               f"Preco={PRECO_JOGO}"]
     secoes = list(edicao["secoes"].items())[:7]
     linhas.append(f"Secoes={len(secoes)}")
@@ -275,7 +276,7 @@ def ini_jogo(edicao):
             texto = item["titulo"]
             if item.get("descricao"):
                 texto += " - " + item["descricao"]
-            linhas.append(f"Secao{i}Item{j}={limpo(texto)}")
+            linhas.append(f"Secao{i}Item{j}={limpo(texto, 105)}")
     return "\n".join(linhas) + "\n"
 
 
