@@ -33,6 +33,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import ia_discord
 import painel
 import pix_direto
 import stone_pix
@@ -612,6 +613,23 @@ def tratar_comando(interacao):
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
+    if nome == "apelar":
+        try:
+            row = ia_discord.registrar_apelo(
+                opts.get("codigo"), user.get("id"), opts.get("motivo", ""))
+        except ValueError as exc:
+            return resposta(str(exc))
+        ia_discord._postar_log(
+            f"⚖️ **APELO** `{row['id']}` <@{user.get('id')}> — "
+            f"{str(opts.get('motivo', ''))[:300]}")
+        return resposta(f"⚖️ **APELO REGISTRADO — `{row['id']}`**\n"
+                        "A EQUIPE VAI REVISAR E TE RESPONDE NO DISCORD.")
+    if nome in ("ia-status", "ia-punicoes"):
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE PODE VER A IA MODERADORA.")
+        return resposta(ia_discord.texto_status() if nome == "ia-status"
+                        else ia_discord.texto_punicoes())
     if nome == "candidaturas-lider":
         roles = {str(r) for r in member.get("roles", [])}
         if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
@@ -633,7 +651,7 @@ def tratar_comando(interacao):
                             "Cidade: `/cidade` `/anuncio` • Relatorios: `/relatorios`\n"
                             "Servidor: `/servidor` `/reiniciar-servidor`\n"
                             "Loja: `/pedidos` `/confirmar-pagamento`\n"
-                            "Recrutamento: `/recrutamento` `/recrutamento-abrir` "
+                            "IA: `/ia-status` `/ia-punicoes` • Recrutamento: `/recrutamento` `/recrutamento-abrir` "
                             "`/recrutamento-fechar` `/recrutamento-anuncios`")
         if nome in ("jogadores", "orgs", "relatorios", "servidor", "cidade",
                     "status-cidade"):
@@ -1197,6 +1215,17 @@ def texto_candidaturas_lider(limite=10):
             for cid, label, *_ in perguntas_fase3(row["organizacao_id"]):
                 linhas.append(f"**FASE 3 · {label}:** {fase3.get(cid, '')[:180]}")
             linhas.append("🎙️ **PRONTO PARA ENTREVISTA NA CALL COM OS ADMINS.**")
+        parecer = ia_discord.avaliar_respostas(
+            row["organizacao_id"], respostas,
+            json.loads(row["fase3_respostas"] or "{}")
+            if row["fase3_em"] else {})
+        linhas.append(
+            f"🤖 **PARECER DA IA (FASES 1 E 3): {parecer['nota']}/100 — "
+            f"{parecer['parecer']}**"
+            + (f"\nPontos fracos: {'; '.join(parecer['motivos'])}"
+               if parecer["motivos"] else "")
+            + "\nA NOTA QUE BARRA É A FASE 2 (90%+); DECISÃO FINAL: "
+              "ENTREVISTA + FUNDADOR.")
     return "\n".join(linhas)[:1900]
 
 
@@ -1352,6 +1381,7 @@ def tratar_modal(interacao):
 
 
 COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
+                    "apelar", "ia-status", "ia-punicoes",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios"}

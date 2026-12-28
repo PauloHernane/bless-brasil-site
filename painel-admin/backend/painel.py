@@ -563,7 +563,9 @@ class Handler(BaseHTTPRequestHandler):
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
                 "recrutamento_bot_token": bool(os.environ.get("DISCORD_BOT_TOKEN")),
-                "recrutamento_intervalo_min": 30})
+                "recrutamento_intervalo_min": 30,
+                "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
+                "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir")})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -756,6 +758,8 @@ if __name__ == "__main__":
     try:
         import discord_painel
         discord_painel.iniciar_agendador_recrutamento()
+        import ia_discord
+        ia_discord.iniciar_ia()
         print("Agendador de recrutamento ligado (anuncio a cada 30 min "
               "para org/faccao solta).")
     except Exception as exc:

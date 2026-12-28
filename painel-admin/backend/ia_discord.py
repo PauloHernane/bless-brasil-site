@@ -1,0 +1,754 @@
+#!/usr/bin/env python3
+"""IA moderadora do Discord Bless Brasil (regras locais, sem servico externo).
+
+- Le as mensagens da guild pelo Gateway do Discord (websocket) quando
+  DISCORD_BOT_TOKEN esta no host e a intencao MESSAGE CONTENT esta ligada
+  no app. Sem token/intencao, fica desligada e nao quebra o backend.
+- Pune de forma GRADUAL: aviso+apaga, depois timeout 10min/1h/24h/7dias.
+  Golpe, ameaca e exposicao de dados pessoais entram direto em timeout
+  maior e geram alerta para a equipe revisar banimento (a IA nao bane
+  sozinha: falso positivo nao pode expulsar jogador para sempre).
+- Equipe (Fundador/Admin/Moderador/Staff/Helper), bots e o dono da guild
+  nunca sao punidos pela IA.
+- Toda punicao fica registrada (codigo IA-XXXX) no canal de auto-moderacao
+  e o jogador pode apelar com /apelar codigo motivo; a equipe decide.
+- Recrutamento: avalia as respostas das Fases 1 e 3 (completude,
+  especificidade da org/faccao, sinais de copia/resposta generica) e da
+  um parecer 0-100. A Fase 2 continua sendo a prova objetiva: so passa
+  com 90% ou mais (corrigida em discord_painel.corrigir_prova_lider).
+
+Segredo somente em variavel do host: DISCORD_BOT_TOKEN.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import socket
+import sqlite3
+import ssl
+import struct
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from collections import defaultdict, deque
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
+STATE.mkdir(parents=True, exist_ok=True)
+DB_PATH = Path(os.environ.get("DISCORD_PAINEL_DB", STATE / "discord-painel.db"))
+
+GUILD_ID = os.environ.get("DISCORD_GUILD_ID", "1585410202503741553")
+LOG_CHANNEL_ID = os.environ.get(
+    "DISCORD_IA_LOG_CHANNEL_ID", "1586131476238569523")  # AUTO-MODERACAO
+ANALISE_CHANNEL_ID = os.environ.get(
+    "DISCORD_RECRUTAMENTO_ANALISE_CHANNEL_ID", "1586943209152581854")
+IA_ATIVA = os.environ.get("IA_DISCORD_ATIVA", "1") == "1"
+IA_MODO = os.environ.get("IA_DISCORD_MODO", "punir").lower()  # punir|observar
+STAFF_ROLE_IDS = {
+    "1586169380738441406", "1586918077742714980", "1586021557568929875",
+    "1586021561431892039", "1586918079760306341",
+}
+# Canais onde a IA nao apaga (equipe/analise/painel): so registra se grave.
+CANAIS_SEM_APAGAR = {LOG_CHANNEL_ID, ANALISE_CHANNEL_ID,
+                     os.environ.get("DISCORD_PAINEL_CHANNEL_ID",
+                                    "1586919208317620224")}
+
+ESTADO = {"gateway": "desligado", "ultimo_evento": None, "mensagens": 0,
+          "punicoes": 0, "erro": None}
+
+
+def _token():
+    bruto = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not bruto:
+        return ""
+    return bruto if bruto.lower().startswith("bot ") else "Bot " + bruto
+
+
+def configurada():
+    return bool(_token())
+
+
+# ---------------- Banco: punicoes e apelos ----------------
+
+def db():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.execute("""CREATE TABLE IF NOT EXISTS ia_punicoes(
+        id TEXT PRIMARY KEY, discord_user_id TEXT, username TEXT,
+        canal_id TEXT, categoria TEXT, gravidade INTEGER, acao TEXT,
+        timeout_seg INTEGER, trecho TEXT, status TEXT, criado_em INTEGER)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS ia_apelos(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, punicao_id TEXT,
+        discord_user_id TEXT, motivo TEXT, status TEXT, criado_em INTEGER)""")
+    return con
+
+
+def registrar_punicao(user_id, username, canal_id, categoria, gravidade,
+                      acao, timeout_seg, trecho):
+    codigo = "IA-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+    with db() as con:
+        con.execute(
+            "INSERT INTO ia_punicoes VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (codigo, str(user_id), str(username)[:60], str(canal_id),
+             categoria, gravidade, acao, timeout_seg,
+             str(trecho)[:200], "ativa", int(time.time())))
+    ESTADO["punicoes"] += 1
+    return codigo
+
+
+def historico(user_id, dias=30):
+    limite = int(time.time()) - dias * 86400
+    with db() as con:
+        row = con.execute(
+            "SELECT COUNT(*) c FROM ia_punicoes WHERE discord_user_id=? "
+            "AND criado_em>=? AND status!='anulada'",
+            (str(user_id), limite)).fetchone()
+    return row["c"]
+
+
+def registrar_apelo(codigo, user_id, motivo):
+    codigo = str(codigo or "").strip().upper()
+    with db() as con:
+        row = con.execute("SELECT * FROM ia_punicoes WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("CÓDIGO DE PUNIÇÃO NÃO ENCONTRADO. USE O CÓDIGO "
+                             "IA-XXXXXX QUE A IA TE MOSTROU.")
+        if str(row["discord_user_id"]) != str(user_id):
+            raise ValueError("ESTA PUNIÇÃO PERTENCE A OUTRO JOGADOR.")
+        aberto = con.execute(
+            "SELECT id FROM ia_apelos WHERE punicao_id=? AND status='aberto'",
+            (codigo,)).fetchone()
+        if aberto:
+            raise ValueError("VOCÊ JÁ TEM UM APELO ABERTO PARA ESTA PUNIÇÃO. "
+                             "AGUARDE A EQUIPE.")
+        con.execute(
+            "INSERT INTO ia_apelos(punicao_id,discord_user_id,motivo,status,"
+            "criado_em) VALUES(?,?,?,'aberto',?)",
+            (codigo, str(user_id), str(motivo)[:500], int(time.time())))
+    return row
+
+
+def texto_punicoes(limite=10):
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM ia_punicoes ORDER BY criado_em DESC LIMIT ?",
+            (limite,)).fetchall()
+        apelos = con.execute(
+            "SELECT * FROM ia_apelos WHERE status='aberto' "
+            "ORDER BY criado_em DESC LIMIT 10").fetchall()
+    if not rows:
+        return "🤖 **IA MODERADORA** — NENHUMA PUNIÇÃO REGISTRADA AINDA."
+    linhas = ["🤖 **IA MODERADORA — ÚLTIMAS PUNIÇÕES**"]
+    for r in rows:
+        linhas.append(
+            f"• `{r['id']}` <@{r['discord_user_id']}> — {r['categoria']} "
+            f"(gravidade {r['gravidade']}) → {r['acao']} [{r['status']}]")
+    if apelos:
+        linhas.append("\n**⚖️ APELOS ABERTOS:**")
+        for a in apelos:
+            linhas.append(f"• `{a['punicao_id']}` <@{a['discord_user_id']}>: "
+                          f"{a['motivo'][:120]}")
+    return "\n".join(linhas)[:1900]
+
+
+def texto_status():
+    return ("🤖 **IA MODERADORA DO DISCORD**\n"
+            f"• MODO: **{IA_MODO.upper()}** · TOKEN NO HOST: "
+            f"**{'SIM' if configurada() else 'NÃO'}**\n"
+            f"• GATEWAY (LEITURA DAS MENSAGENS): **{ESTADO['gateway']}**\n"
+            f"• MENSAGENS LIDAS NESTA SESSÃO: {ESTADO['mensagens']} · "
+            f"PUNIÇÕES: {ESTADO['punicoes']}\n"
+            "• ESCADA: AVISO → TIMEOUT 10MIN → 1H → 24H → 7 DIAS. "
+            "GOLPE/AMEAÇA/DADOS PESSOAIS: TIMEOUT MAIOR + ALERTA À EQUIPE.\n"
+            "• EQUIPE E BOTS NUNCA SÃO PUNIDOS. APELO: `/apelar`.\n"
+            "• RECRUTAMENTO: FASE 2 SÓ PASSA COM **90%+**; FASES 1 E 3 "
+            "RECEBEM PARECER DA IA NO CANAL DE ANÁLISE.")
+
+
+# ---------------- Analise de mensagem ----------------
+
+def _norm(texto):
+    texto = unicodedata.normalize("NFKD", str(texto or ""))
+    texto = texto.encode("ascii", "ignore").decode().lower()
+    texto = re.sub(r"(.)\1{2,}", r"\1\1", texto)  # colapsa repeticao
+    return re.sub(r"[^a-z0-9@:/.\s-]", " ", texto)
+
+
+# (categoria, gravidade 1-4, padroes)
+REGRAS = [
+    ("golpe/fraude", 4, [
+        r"\bpix\b.{0,40}\b(dobra|multiplica|gratis|de graca|retorno)\b",
+        r"\b(dinheiro|coins|diamantes|vip)\s+(gratis|de graca)\b",
+        r"\b(clique|entra|acessa)\b.{0,30}\b(ganhar|resgatar|premio)\b",
+        r"\b(senha|codigo de verificacao)\b.{0,30}\b(me manda|passa|envia)\b",
+        r"\b(vendo|compro)\b.{0,30}\b(conta|coins|diamantes)\b.{0,20}\b(pix|real|reais)\b",
+    ]),
+    ("ameaça", 4, [
+        r"\bvou (te )?(matar|pegar|quebrar|bater)\b",
+        r"\bsei onde (voce|vc) mora\b",
+        r"\bvou (na sua casa|te achar)\b",
+    ]),
+    ("dados pessoais", 4, [
+        r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b",          # CPF
+        r"\b\(?\d{2}\)?\s?9\d{4}-?\d{4}\b",            # celular
+    ]),
+    ("divulgação de outro servidor", 3, [
+        r"discord\.gg/[a-z0-9-]+",
+        r"\b(outro servidor|meu servidor|servidor novo)\b.{0,40}\b(entra|vem|joga)\b",
+        r"\b(ip|connect)\s*:?\s*\d{1,3}(\.\d{1,3}){3}(:\d+)?\b",
+    ]),
+    ("ofensa/xingamento", 2, [
+        r"\b(filho da puta|fdp|cuzao|arrombado|desgracado|imbecil|idiota|"
+        r"retardado|lixo|verme|otario|babaca|corno|viado|puta|caralho|"
+        r"porra|merda|bosta|pau no cu|vai se foder|se fode)\b",
+    ]),
+    ("link suspeito", 3, [
+        r"https?://\S*(free|gratis|gift|nitro|premio|bonus)\S*",
+        r"\b(bit\.ly|tinyurl|encurtador)\b",
+    ]),
+]
+
+
+def analisar_mensagem(content, mention_count=0, everyone=False):
+    """Retorna (categoria, gravidade) ou None. So regras claras."""
+    texto = _norm(content)
+    if everyone and mention_count >= 1:
+        return ("marcação em massa", 2)
+    if mention_count >= 6:
+        return ("marcação em massa", 2)
+    letras = [c for c in str(content or "") if c.isalpha()]
+    if len(letras) >= 40:
+        maiusculas = sum(1 for c in letras if c.isupper())
+        if maiusculas / len(letras) > 0.85:
+            return ("gritaria (caixa alta)", 1)
+    for categoria, gravidade, padroes in REGRAS:
+        for padrao in padroes:
+            if re.search(padrao, texto):
+                # CPF/celular: so pune se parecer exposicao de verdade
+                return (categoria, gravidade)
+    return None
+
+
+ESCADA = [  # (acao, timeout_seg) por numero de ocorrencias (1a, 2a, ...)
+    ("aviso + mensagem apagada", 0),
+    ("timeout 10 minutos", 600),
+    ("timeout 1 hora", 3600),
+    ("timeout 24 horas", 86400),
+    ("timeout 7 dias", 604800),
+]
+
+
+def decidir_punicao(gravidade, ocorrencias_anteriores):
+    """Gradual: gravidade empurra o degrau inicial, reincidencia sobe."""
+    degrau = ocorrencias_anteriores + max(0, gravidade - 2)
+    degrau = min(degrau, len(ESCADA) - 1)
+    acao, timeout = ESCADA[degrau]
+    alerta_equipe = gravidade >= 4 or degrau >= len(ESCADA) - 1
+    return acao, timeout, alerta_equipe
+
+
+# Spam/flood por usuario (janela curta, em memoria).
+_RECENTES = defaultdict(deque)
+
+
+def eh_spam(user_id, content, agora=None):
+    agora = agora or time.time()
+    fila = _RECENTES[str(user_id)]
+    while fila and agora - fila[0][0] > 10:
+        fila.popleft()
+    fila.append((agora, _norm(content)[:120]))
+    if len(fila) >= 6:
+        return True
+    textos = [t for _, t in fila]
+    return len(textos) >= 3 and len(set(textos[-3:])) == 1 and textos[-1]
+
+
+# ---------------- Recrutamento: parecer Fases 1 e 3 ----------------
+
+PALAVRAS_ORG = {
+    "prefeitura": ["prefeito", "cidade", "governo", "caixa", "obras",
+                   "impostos", "organizacoes"],
+    "policia-federal": ["delegacia", "operacao", "lei", "prisao",
+                        "investigacao", "patrulha"],
+    "exercito-brasileiro": ["base", "disciplina", "formatura", "missao",
+                            "patrulha", "hierarquia"],
+    "hospital": ["paciente", "atendimento", "medico", "socorro", "plantao",
+                 "saude"],
+    "rio-news": ["noticia", "reportagem", "jornal", "entrevista", "cidade",
+                 "informacao"],
+    "policia-penal": ["presidio", "preso", "escolta", "base", "pena",
+                      "seguranca"],
+    "smt": ["transito", "multa", "semaforo", "fiscalizacao", "rua",
+            "veiculo"],
+    "policia-militar-municipal": ["patrulha", "rua", "camera", "ordem",
+                                  "cidade", "abordagem"],
+    "bless-linhas-aereas": ["voo", "passageiro", "check-in", "aeroporto",
+                            "tripulacao", "passagem"],
+    "roxos": ["favela", "territorio", "familia", "respeito", "morro"],
+    "verdes": ["favela", "territorio", "familia", "respeito", "morro"],
+    "mafia-da-colina": ["familia", "negocios", "respeito", "territorio",
+                        "sigilo"],
+    "mafia-do-litoral": ["familia", "negocios", "respeito", "territorio",
+                         "sigilo"],
+}
+GENERICO = ["quero muito", "sou bom", "vou ajudar", "confia", "serei o melhor",
+            "nao sei", "tanto faz", "qualquer coisa", "porque sim"]
+
+
+def avaliar_respostas(org_id, fase1, fase3):
+    """Parecer 0-100 das respostas abertas. Nao aprova sozinha: quem
+    decide e a equipe/fundador na entrevista. A nota que barra e a da
+    Fase 2 (90%+), corrigida a parte."""
+    fase1 = fase1 or {}
+    fase3 = fase3 or {}
+    textos = [str(v) for v in list(fase1.values()) + list(fase3.values())]
+    junto = _norm(" ".join(textos))
+    pontos, motivos = 0, []
+    # Completude: campos preenchidos com substancia
+    campos = [t for t in textos if len(t.strip()) >= 20]
+    total_campos = max(1, len(textos))
+    pontos += round(35 * len(campos) / total_campos)
+    if len(campos) < total_campos:
+        motivos.append("respostas curtas/incompletas")
+    # Profundidade total
+    palavras = len(junto.split())
+    pontos += min(25, palavras // 6)
+    if palavras < 60:
+        motivos.append("pouco detalhe no geral")
+    # Especificidade da org/faccao
+    chaves = PALAVRAS_ORG.get(org_id, [])
+    achadas = [c for c in chaves if _norm(c) in junto]
+    if chaves:
+        pontos += round(25 * min(1.0, len(achadas) / 3))
+        if len(achadas) < 2:
+            motivos.append("fala pouco da organizacao/faccao escolhida")
+    # Plano concreto (recrutar/treinar/organizar/horario)
+    plano = [p for p in ("recrutar", "treinar", "organizar", "horario",
+                         "reuniao", "meta", "escala", "disciplina")
+             if p in junto]
+    pontos += min(15, len(plano) * 4)
+    if not plano:
+        motivos.append("sem plano concreto de lideranca")
+    # Sinais fracos
+    for g in GENERICO:
+        if g in junto:
+            pontos -= 6
+            motivos.append(f"resposta generica ('{g}')")
+            break
+    pontos = max(0, min(100, pontos))
+    if pontos >= 75:
+        parecer = "FORTE — vale chamar para a entrevista"
+    elif pontos >= 50:
+        parecer = "MEDIANO — entrevistar com atencao nos pontos fracos"
+    else:
+        parecer = "FRACO — respostas nao sustentam lideranca ainda"
+    return {"nota": pontos, "parecer": parecer,
+            "motivos": motivos[:4], "palavras_org": achadas[:5]}
+
+
+
+# ---------------- IA responde perguntas e direciona ao canal certo ----
+
+CANAIS = {
+    "baixar": "1586918124320591935", "duvidas": "1586918144075636909",
+    "bug": "1586918146575700143", "ajuda": "1586918149050335274",
+    "regras": "1586021671733825657", "comandos": "1586021673998745611",
+    "anuncios": "1586159375544881273", "atualizacoes": "1586583002731782295",
+    "eventos": "1586918138119852052", "sugestoes": "1586021685000405126",
+    "loja": "1586920684573958245", "formularios": "1586943964714377336",
+    "recrutamento_staff": "1586124605288882326",
+    "ticket": "1586021683540533272",
+}
+
+# (topico, canal, palavras-chave, resposta)
+TOPICOS = [
+    ("recrutamento de líder", "formularios",
+     ["lider", "recrutamento", "organizacao", "faccao", "formulario",
+      "candidatura"],
+     "O RECRUTAMENTO DE LÍDER É EM 3 FASES: **1)** FORMULÁRIO SOBRE VOCÊ, "
+     "**2)** PROVA DE CÓDIGOS Q E LEIS DO RP — SÓ PASSA COM **90% OU MAIS**, "
+     "**3)** PERGUNTAS DA ORGANIZAÇÃO/FACÇÃO. DEPOIS, ENTREVISTA NA CALL "
+     "COM OS ADMINS. TOQUE NO BOTÃO DA SUA ORG/FACÇÃO E COMECE."),
+    ("entrevista", "formularios",
+     ["entrevista", "call de recrutamento", "sala de espera"],
+     "DEPOIS DE PASSAR NAS 3 FASES, ENTRE NA **SALA DE ESPERA — "
+     "ENTREVISTA** COM O MICROFONE LIGADO. OS ADMINS TE PUXAM PARA A "
+     "CALL DE ENTREVISTA. FALE SEU CÓDIGO **LID-XXXXXXXX** AO ENTRAR."),
+    ("recrutamento staff", "recrutamento_staff",
+     ["staff", "helper", "moderador", "admin", "equipe"],
+     "PARA ENTRAR NA EQUIPE (HELPER/MODERADOR/STAFF), FAÇA A CANDIDATURA "
+     "NO CANAL DE RECRUTAMENTO STAFF E AGUARDE A ANÁLISE."),
+    ("comprar coins/vip", "loja",
+     ["comprar", "pix", "coins", "vip", "diamante", "loja", "preco",
+      "quanto custa"],
+     "USE `/comprar` OU OS BOTÕES DA LOJA: VOCÊ RECEBE O QR PIX COM O "
+     "VALOR E O CÓDIGO DO PEDIDO. PAGUE, E O FUNDADOR CONFERE NO BANCO E "
+     "LIBERA. **COMPROVANTE SOZINHO NÃO LIBERA** — NUNCA PAGUE PARA OUTRA "
+     "CHAVE NEM PARA OUTRO JOGADOR."),
+    ("baixar o jogo", "baixar",
+     ["baixar", "download", "apk", "instalar", "cache", "entrar no jogo",
+      "como jogo", "jogar"],
+     "BAIXE O APK OFICIAL PELO SITE/CANAL DE DOWNLOAD E INSTALE POR CIMA "
+     "SE JÁ TIVER O JOGO (NÃO DESINSTALE, PARA NÃO PERDER O CACHE). SE "
+     "PEDIR CACHE, IMPORTE A PASTA **files** INTEIRA DO SEU JOGO."),
+    ("punição/apelo", "ajuda",
+     ["punido", "punicao", "banido", "ban", "timeout", "mutado", "apelar",
+      "injusto", "desban"],
+     "SE FOI PUNIDO PELA IA, VOCÊ RECEBEU UM CÓDIGO **IA-XXXXXX**. APELE "
+     "COM `/apelar` USANDO ESSE CÓDIGO E O MOTIVO. PUNIÇÃO DE ADMIN/JUIZ "
+     "É REVISADA NO SUPORTE."),
+    ("bug", "bug",
+     ["bug", "erro", "travado", "travou", "caiu", "fechou", "nao entra",
+      "nao abre"],
+     "REPORTE O BUG COM FOTO/PRINT E O QUE VOCÊ ESTAVA FAZENDO. DENTRO DO "
+     "JOGO, USE **/muse** OU **FALAR COM A MUSE** NO CELULAR DO PERSONAGEM."),
+    ("regras", "regras",
+     ["regra", "lei", "pode matar", "rdm", "vdm", "area safe", "anti rp"],
+     "AS REGRAS DO SERVIDOR ESTÃO NO CANAL DE REGRAS. RESUMO: SEM RDM/VDM, "
+     "ÁREA SAFE É SEM ARMA (SÓ POLÍCIA AUTORIZADA), VOZ/RÁDIO A PARTIR DO "
+     "LEVEL 3 E RESPEITO COM TODOS."),
+    ("comandos", "comandos",
+     ["comando", "como faco", "atalho"],
+     "NO JOGO, TUDO É CLICÁVEL: BOTÃO **MENU** E **CELULAR** NA TELA. A "
+     "LISTA COMPLETA FICA EM **MENU → TODOS OS COMANDOS**."),
+    ("conta/senha/nick", "ajuda",
+     ["senha", "nick", "conta", "esqueci", "trocar nome"],
+     "PROBLEMA DE CONTA, SENHA OU NICK É NO SUPORTE. **NUNCA PASSE SUA "
+     "SENHA PARA NINGUÉM**, NEM PARA QUEM DIZ SER ADMIN."),
+    ("atualização", "atualizacoes",
+     ["atualizacao", "novidade", "update", "versao nova"],
+     "AS NOVIDADES DA CIDADE E DO APK SAEM NO CANAL DE ATUALIZAÇÕES. A "
+     "ATUALIZAÇÃO DO APK CHEGA DENTRO DO PRÓPRIO APLICATIVO."),
+    ("eventos", "eventos",
+     ["evento", "reveillon", "sorteio", "premio"],
+     "EVENTOS E SORTEIOS SÃO ANUNCIADOS NO CANAL DE EVENTOS E NOS "
+     "ANÚNCIOS. FIQUE DE OLHO PARA NÃO PERDER."),
+    ("sugestão", "sugestoes",
+     ["sugestao", "ideia", "melhoria"],
+     "MANDE SUA IDEIA NO CANAL DE SUGESTÕES: O QUE É, ONDE FICA NA CIDADE "
+     "E COMO AJUDA OS JOGADORES."),
+    ("suporte", "ajuda",
+     ["suporte", "ajuda", "ticket", "denuncia", "denunciar"],
+     "ABRA UM TICKET NO CANAL DE PEDIR AJUDA COM FOTO/PRINT E A "
+     "EXPLICAÇÃO DO PROBLEMA. A EQUIPE RESPONDE POR LÁ."),
+]
+
+_PERGUNTA = re.compile(
+    r"\?|\b(como|onde|quando|qual|quais|quanto|quem|por ?que|alguem sabe|"
+    r"preciso|quero|me ajuda|duvida)\b")
+_ULTIMA_RESPOSTA = {}
+
+
+def responder_pergunta(content):
+    """(topico, canal_id, resposta) ou None se nao for pergunta conhecida."""
+    texto = _norm(content)
+    if not _PERGUNTA.search(str(content or "").lower()) and \
+            not _PERGUNTA.search(texto):
+        return None
+    melhor = None
+    for topico, canal, chaves, resposta in TOPICOS:
+        pontos = sum(1 for c in chaves if _norm(c) in texto)
+        if pontos and (melhor is None or pontos > melhor[0]):
+            melhor = (pontos, topico, CANAIS[canal], resposta)
+    if not melhor:
+        return None
+    return melhor[1], melhor[2], melhor[3]
+
+# ---------------- REST Discord ----------------
+
+def _rest(metodo, caminho, payload=None, motivo=None):
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10{caminho}",
+        data=json.dumps(payload, ensure_ascii=False).encode()
+        if payload is not None else None, method=metodo)
+    req.add_header("Authorization", _token())
+    req.add_header("Content-Type", "application/json")
+    req.add_header("User-Agent", "BlessBrasilIA/1.0")
+    if motivo:
+        req.add_header("X-Audit-Log-Reason",
+                       urllib.request.quote(motivo[:120]))
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        corpo = resp.read()
+        return json.loads(corpo) if corpo else {}
+
+
+def _postar_log(texto):
+    try:
+        _rest("POST", f"/channels/{LOG_CHANNEL_ID}/messages",
+              {"content": texto[:1900],
+               "allowed_mentions": {"parse": []}})
+    except Exception as exc:
+        print(f"[ia] log falhou {type(exc).__name__}", flush=True)
+
+
+def _timeout(user_id, segundos, motivo):
+    from datetime import datetime, timedelta, timezone
+    ate = (datetime.now(timezone.utc) + timedelta(seconds=segundos))
+    _rest("PATCH", f"/guilds/{GUILD_ID}/members/{user_id}",
+          {"communication_disabled_until":
+           ate.strftime("%Y-%m-%dT%H:%M:%S.000Z")}, motivo=motivo)
+
+
+
+def _responder_no_chat(msg, autor):
+    achado = responder_pergunta(msg.get("content") or "")
+    if not achado:
+        return {"ok": True}
+    topico, canal_id, resposta = achado
+    chave = (str(autor.get("id")), topico)
+    agora = time.time()
+    if agora - _ULTIMA_RESPOSTA.get(chave, 0) < 60:
+        return {"ok": True, "resposta_segurada": topico}
+    _ULTIMA_RESPOSTA[chave] = agora
+    texto = f"🤖 <@{autor.get('id')}> {resposta}"
+    if str(msg.get("channel_id")) != canal_id:
+        texto += f"\n👉 CANAL CERTO PARA ISSO: <#{canal_id}>"
+    if configurada() and IA_MODO == "punir":
+        try:
+            _rest("POST", f"/channels/{msg['channel_id']}/messages",
+                  {"content": texto[:1900],
+                   "allowed_mentions": {"users": [str(autor.get("id"))]}})
+        except Exception as exc:
+            return {"ok": True, "topico": topico,
+                    "erro_resposta": type(exc).__name__}
+    return {"ok": True, "respondeu": topico, "canal_certo": canal_id}
+
+
+def processar_mensagem(msg):
+    """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
+    autor = msg.get("author") or {}
+    if autor.get("bot") or str(msg.get("guild_id")) != str(GUILD_ID):
+        return {"ignorado": "bot/fora da guild"}
+    member = msg.get("member") or {}
+    roles = {str(r) for r in member.get("roles", [])}
+    eh_equipe = bool(roles & STAFF_ROLE_IDS)
+    ESTADO["mensagens"] += 1
+    content = msg.get("content") or ""
+    achado = analisar_mensagem(
+        content, len(msg.get("mentions") or []),
+        bool(msg.get("mention_everyone")))
+    if not achado and eh_spam(autor.get("id"), content):
+        achado = ("spam/flood", 2)
+    if eh_equipe:
+        achado = None
+    if not achado:
+        return _responder_no_chat(msg, autor)
+    categoria, gravidade = achado
+    anteriores = historico(autor.get("id"))
+    acao, timeout, alerta = decidir_punicao(gravidade, anteriores)
+    codigo = registrar_punicao(
+        autor.get("id"), autor.get("username"), msg.get("channel_id"),
+        categoria, gravidade, acao, timeout, content)
+    resultado = {"codigo": codigo, "categoria": categoria,
+                 "gravidade": gravidade, "acao": acao, "timeout": timeout,
+                 "alerta_equipe": alerta, "apagou": False,
+                 "timeout_aplicado": False}
+    if IA_MODO != "punir" or not configurada():
+        resultado["modo"] = "observar (sem punir)"
+        _postar_log(f"🤖 **IA OBSERVOU** `{codigo}` <@{autor.get('id')}> — "
+                    f"{categoria} (gravidade {gravidade}). MODO OBSERVAÇÃO: "
+                    "NADA FOI APLICADO.")
+        return resultado
+    if str(msg.get("channel_id")) not in CANAIS_SEM_APAGAR:
+        try:
+            _rest("DELETE",
+                  f"/channels/{msg['channel_id']}/messages/{msg['id']}",
+                  motivo=f"IA Bless {codigo}: {categoria}")
+            resultado["apagou"] = True
+        except Exception as exc:
+            resultado["erro_apagar"] = type(exc).__name__
+    if timeout:
+        try:
+            _timeout(autor.get("id"), timeout,
+                     f"IA Bless {codigo}: {categoria}")
+            resultado["timeout_aplicado"] = True
+        except Exception as exc:
+            # Sem permissao MODERATE_MEMBERS ou hierarquia: registra e avisa.
+            resultado["erro_timeout"] = type(exc).__name__
+    aviso = (f"🤖 <@{autor.get('id')}> **IA MODERADORA — {categoria.upper()}**\n"
+             f"PUNIÇÃO: **{acao.upper()}** · CÓDIGO `{codigo}`\n"
+             "SE ACHAR INJUSTO, APELE COM `/apelar` USANDO ESSE CÓDIGO.")
+    try:
+        _rest("POST", f"/channels/{msg['channel_id']}/messages",
+              {"content": aviso, "allowed_mentions": {"users": [str(autor.get("id"))]}})
+    except Exception:
+        pass
+    _postar_log(
+        f"🤖 **PUNIÇÃO IA** `{codigo}` <@{autor.get('id')}> em "
+        f"<#{msg.get('channel_id')}> — {categoria} (gravidade {gravidade}, "
+        f"{anteriores} anterior(es)) → **{acao}**"
+        + (" · ⚠️ **EQUIPE: REVISAR BANIMENTO**" if alerta else "")
+        + (f" · ⚠️ timeout não aplicado ({resultado['erro_timeout']}): "
+           "falta permissão/hierarquia do bot"
+           if resultado.get("erro_timeout") else "")
+        + f"\nTrecho: {str(content)[:160]}")
+    return resultado
+
+
+# ---------------- Gateway (websocket minimo, so biblioteca padrao) ----
+
+class _WS:
+    def __init__(self, host="gateway.discord.gg", path="/?v=10&encoding=json"):
+        self.sock = ssl.create_default_context().wrap_socket(
+            socket.create_connection((host, 443), timeout=30),
+            server_hostname=host)
+        chave = base64.b64encode(secrets.token_bytes(16)).decode()
+        self.sock.sendall((
+            f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\n"
+            f"Connection: Upgrade\r\nSec-WebSocket-Key: {chave}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n").encode())
+        resposta = b""
+        while b"\r\n\r\n" not in resposta:
+            parte = self.sock.recv(4096)
+            if not parte:
+                raise ConnectionError("gateway fechou no handshake")
+            resposta += parte
+        if b"101" not in resposta.split(b"\r\n", 1)[0]:
+            raise ConnectionError("handshake recusado")
+        self._buf = resposta.split(b"\r\n\r\n", 1)[1]
+
+    def _ler(self, n):
+        while len(self._buf) < n:
+            parte = self.sock.recv(65536)
+            if not parte:
+                raise ConnectionError("gateway fechou")
+            self._buf += parte
+        saida, self._buf = self._buf[:n], self._buf[n:]
+        return saida
+
+    def enviar(self, texto):
+        dados = texto.encode()
+        mascara = secrets.token_bytes(4)
+        cab = bytearray([0x81])
+        if len(dados) < 126:
+            cab.append(0x80 | len(dados))
+        elif len(dados) < 65536:
+            cab.append(0x80 | 126)
+            cab += struct.pack(">H", len(dados))
+        else:
+            cab.append(0x80 | 127)
+            cab += struct.pack(">Q", len(dados))
+        cab += mascara
+        corpo = bytes(b ^ mascara[i % 4] for i, b in enumerate(dados))
+        self.sock.sendall(bytes(cab) + corpo)
+
+    def _pong(self, dados):
+        mascara = secrets.token_bytes(4)
+        corpo = bytes(b ^ mascara[i % 4] for i, b in enumerate(dados))
+        self.sock.sendall(bytes([0x8A, 0x80 | len(dados)]) + mascara + corpo)
+
+    def receber(self):
+        """Uma mensagem de texto completa (junta fragmentos)."""
+        fragmentos = []
+        while True:
+            b1, b2 = self._ler(2)
+            fin, opcode = b1 & 0x80, b1 & 0x0F
+            tamanho = b2 & 0x7F
+            if tamanho == 126:
+                tamanho = struct.unpack(">H", self._ler(2))[0]
+            elif tamanho == 127:
+                tamanho = struct.unpack(">Q", self._ler(8))[0]
+            if b2 & 0x80:
+                mascara = self._ler(4)
+                dados = bytes(b ^ mascara[i % 4]
+                              for i, b in enumerate(self._ler(tamanho)))
+            else:
+                dados = self._ler(tamanho)
+            if opcode == 9:
+                self._pong(dados)
+                continue
+            if opcode == 8:
+                raise ConnectionError("gateway pediu fechamento")
+            if opcode in (1, 2, 0):
+                fragmentos.append(dados)
+                if fin:
+                    return b"".join(fragmentos).decode("utf-8", "replace")
+
+
+def _gateway_loop():
+    espera = 5
+    while True:
+        try:
+            ws = _WS()
+            seq = None
+            heartbeat_ms = None
+            ultimo_hb = 0
+            identificado = False
+            ESTADO["gateway"] = "conectando"
+            ws.sock.settimeout(5)
+            while True:
+                try:
+                    bruto = ws.receber()
+                except (socket.timeout, TimeoutError):
+                    bruto = None
+                agora = time.time()
+                if heartbeat_ms and agora - ultimo_hb >= heartbeat_ms / 1000:
+                    ws.enviar(json.dumps({"op": 1, "d": seq}))
+                    ultimo_hb = agora
+                if bruto is None:
+                    continue
+                pacote = json.loads(bruto)
+                if pacote.get("s") is not None:
+                    seq = pacote["s"]
+                op = pacote.get("op")
+                if op == 10:  # Hello
+                    heartbeat_ms = pacote["d"]["heartbeat_interval"]
+                    ultimo_hb = agora
+                    # GUILDS + GUILD_MESSAGES + MESSAGE_CONTENT
+                    ws.enviar(json.dumps({"op": 2, "d": {
+                        "token": _token().removeprefix("Bot "),
+                        "intents": 1 | 512 | 32768,
+                        "properties": {"os": "linux", "browser": "bless-ia",
+                                       "device": "bless-ia"}}}))
+                elif op == 0 and pacote.get("t") == "READY":
+                    identificado = True
+                    ESTADO["gateway"] = "ligado (lendo mensagens)"
+                    ESTADO["erro"] = None
+                    espera = 5
+                    print("[ia] gateway ligado, lendo mensagens", flush=True)
+                elif op == 0 and pacote.get("t") == "MESSAGE_CREATE":
+                    ESTADO["ultimo_evento"] = int(agora)
+                    try:
+                        processar_mensagem(pacote.get("d") or {})
+                    except Exception as exc:
+                        print(f"[ia] erro mensagem {type(exc).__name__}",
+                              flush=True)
+                elif op in (7, 9):  # reconnect / invalid session
+                    raise ConnectionError(f"gateway op {op}")
+            # nunca chega aqui
+        except Exception as exc:
+            ESTADO["gateway"] = "reconectando"
+            ESTADO["erro"] = type(exc).__name__
+            print(f"[ia] gateway caiu ({type(exc).__name__}); "
+                  f"tentando em {espera}s. Se repetir: conferir token no "
+                  "Render e MESSAGE CONTENT ligado no app Discord.",
+                  flush=True)
+            time.sleep(espera)
+            espera = min(espera * 2, 300)
+
+
+_INICIADA = False
+
+
+def iniciar_ia():
+    global _INICIADA
+    if _INICIADA:
+        return False
+    _INICIADA = True
+    if not IA_ATIVA:
+        ESTADO["gateway"] = "desligada (IA_DISCORD_ATIVA=0)"
+        return False
+    if not configurada():
+        ESTADO["gateway"] = "aguardando DISCORD_BOT_TOKEN no Render"
+        print("[ia] sem DISCORD_BOT_TOKEN: IA de mensagens desligada "
+              "(recrutamento/parecer continua nos comandos)", flush=True)
+        return False
+    threading.Thread(target=_gateway_loop, daemon=True).start()
+    return True

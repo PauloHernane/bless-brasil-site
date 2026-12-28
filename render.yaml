@@ -4,7 +4,6 @@
 services:
   - type: web
     name: bless-brasil-painel-admin
-    rootDir: painel-admin
     runtime: python
     plan: free
     buildCommand: "true"
@@ -30,6 +29,12 @@ services:
         sync: false
       - key: DISCORD_BOT_TOKEN
         sync: false
+      - key: IA_DISCORD_ATIVA
+        value: "1"
+      - key: IA_DISCORD_MODO
+        value: punir
+      - key: DISCORD_IA_LOG_CHANNEL_ID
+        value: "1586131476238569523"
       - key: DISCORD_ANUNCIOS_CHANNEL_ID
         value: "1586159375544881273"
       - key: DISCORD_FORMULARIOS_CHANNEL_ID
