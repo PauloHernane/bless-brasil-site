@@ -49,7 +49,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0d0518;padding:12px;b
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='visao', RECRUT=null, STREAM=null;
+let CSRF=null, D=null, ABA='visao', RECRUT=null, STREAM=null, PONTO=null, PONTO_PERIODO='semana';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function aviso(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',6000)}
@@ -71,7 +71,7 @@ async function entrar(){
 }
 async function sair(){await api('/api/logout','POST',{});location.reload()}
 async function carregar(){
-  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);STREAM=await api('/api/streamers').catch(()=>null);montarAbas();render()}
+  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);STREAM=await api('/api/streamers').catch(()=>null);PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
 function montarAbas(){
@@ -200,6 +200,31 @@ function render(){
       <span class="tag ${c.status==='A_PAGAR'?'media':'baixa'}">${esc(c.status)}</span>
       ${c.status==='A_PAGAR'?`<button class="acao" onclick="pagarComissao(${c.id})">MARCAR PAGA</button>`:''}</p>`).join('')||'<p class="mut">Nenhuma comissão ainda.</p>'}
     </div>`;
+  }
+
+  if(ABA==='ponto'){
+    const em=(PONTO&&PONTO.em_servico)||[], rk=(PONTO&&PONTO.ranking)||[], og=(PONTO&&PONTO.organizacoes)||[];
+    const rot={dia:'HOJE',semana:'ESTA SEMANA',mes:'ESTE MÊS'}[PONTO_PERIODO];
+    h=`<h2>🕐 Bate-Ponto — Orgs, Facções e Administração</h2>
+    <div class="card"><p>Entrada, saída e pausa pelo <b>Discord</b> (canal de bate-ponto ou <b>/ponto</b>)
+    e pelo <b>jogo</b> (<b>/ponto</b> clicável). Pausa não conta hora.
+    Turno esquecido aberto há mais de 12h fecha sozinho contando no máximo 12h.</p>
+    <div class="linha">
+      <button class="acao ${PONTO_PERIODO==='dia'?'':'sec'}" onclick="PONTO_PERIODO='dia';carregar()">HOJE</button>
+      <button class="acao ${PONTO_PERIODO==='semana'?'':'sec'}" onclick="PONTO_PERIODO='semana';carregar()">SEMANA</button>
+      <button class="acao ${PONTO_PERIODO==='mes'?'':'sec'}" onclick="PONTO_PERIODO='mes';carregar()">MÊS</button>
+    </div></div>
+    <div class="card"><h3>🟢 De serviço agora (${em.length})</h3>
+    ${em.map(a=>`<p><b>${esc(a.nick)}</b> — ${esc(a.organizacao_nome)}
+      <span class="mut">desde ${new Date(a.entrada_em*1000).toLocaleString('pt-BR')} · ${esc(a.tempo)}${a.em_pausa?' · ⏸️ pausa':''} · via ${esc(a.origem)}</span></p>`).join('')||'<p class="mut">Ninguém de serviço agora.</p>'}</div>
+    <div class="card"><h3>🏆 Horas — ${rot}</h3>
+    <table><tr><th>#</th><th>Jogador</th><th>Organização</th><th>Horas</th><th>Turnos</th></tr>
+    ${rk.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.nick)}</b>${x.em_servico?' 🟢':''}</td>
+      <td>${esc(x.organizacao_nome)}</td><td><b>${esc(x.tempo)}</b></td><td>${x.turnos}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Sem ponto no período.</td></tr>'}
+    </table></div>
+    <div class="card"><h3>🏛️ Por organização — ${rot}</h3>
+    ${og.map(o=>`<p>${esc(o.nome)}: <b>${esc(o.tempo)}</b>
+      <span class="mut">· ${o.turnos} turno(s) · ${o.em_servico} em serviço</span></p>`).join('')||'<p class="mut">Sem registros.</p>'}</div>`;
   }
   if(ABA==='recrutamento'){
     const orgs=(RECRUT&&RECRUT.organizacoes)||[];

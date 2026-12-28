@@ -446,6 +446,8 @@ CATEGORIAS = [
      "descricao": "13 organizacoes, lideres, convidar e remover membros."},
     {"id": "streamers", "nome": "Streamers", "icone": "📺",
      "descricao": "Codigos, convites, Bronze/Prata/Ouro, diamantes e comissao ate 20%."},
+    {"id": "ponto", "nome": "Bate-Ponto", "icone": "🕐",
+     "descricao": "Entrada, saida, pausa e horas de orgs, faccoes e administracao."},
     {"id": "recrutamento", "nome": "Recrutamento", "icone": "📝",
      "descricao": "Soltar/fechar recrutamento de lider por org/faccao e anuncio no Discord a cada 30 minutos."},
     {"id": "cidade", "nome": "Cidade & Governo", "icone": "👑",
@@ -572,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
                 "tickets_jogo_discord": True,
-                "rede_orgs_discord": True,
+                "rede_orgs_discord": True, "bate_ponto": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
@@ -615,6 +617,15 @@ class Handler(BaseHTTPRequestHandler):
         if rota == "/api/streamers":
             import discord_painel
             return self.responder(200, discord_painel.streamers_status())
+        if rota == "/api/ponto":
+            import bate_ponto
+            qs = parse_qs(urlparse(self.path).query)
+            periodo = (qs.get("periodo") or ["semana"])[0]
+            if periodo not in ("dia", "semana", "mes"):
+                periodo = "semana"
+            org = (qs.get("organizacao") or [None])[0]
+            return self.responder(200, bate_ponto.relatorio(
+                periodo=periodo, org_id=org))
         if rota == "/api/auditoria":
             linhas = []
             arq = STATE / "auditoria.jsonl"
@@ -788,6 +799,7 @@ if __name__ == "__main__":
         import discord_painel
         discord_painel.iniciar_agendador_recrutamento()
         discord_painel.iniciar_sincronizacao_tickets_jogo()
+        discord_painel.iniciar_sincronizacao_ponto_jogo()
         import ia_discord
         ia_discord.iniciar_ia()
         print("Agendador de recrutamento ligado (anuncio a cada 30 min "
