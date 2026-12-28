@@ -3108,6 +3108,8 @@ def tratar_comando(interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
+    if nome in ("menu", "inicio", "ajuda"):
+        return resposta(texto_menu_principal(), components=componentes_menu())
     if nome == "admin-comandos":
         if not eh_admin_alto(interacao):
             return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
@@ -4055,10 +4057,538 @@ def texto_candidaturas_lider(limite=10):
     return "\n".join(linhas)[:1900]
 
 
+# ---------------- Menu principal clicavel (sem obrigar slash) ----------------
+# Painel fixado com menu de categorias + botoes + formularios. Toda
+# funcao do Discord e alcancavel tocando; os slash continuam existindo
+# como alternativa. Acoes reaproveitam tratar_comando (mesmas travas de
+# cargo/canal/fundador), entao clicar nao libera nada a mais que digitar.
+SITE_OFICIAL_URL = os.environ.get(
+    "SITE_OFICIAL_URL", "https://paulohernane.github.io/bless-brasil-site/")
+CANAIS_MENU = {
+    "duvidas": "1586918144075636909", "regras": "1585410215422206079",
+    "baixar": "1586918124320591935", "como_entrar": "1586918126694572093",
+    "site": "1586959869179731990", "bless_news": "1586956385822965791",
+    "jornal": "1586960826227494942", "compras": "1586920684573958245",
+    "formularios": FORMULARIOS_CHANNEL_ID,
+    "abrir_ticket": "1586918149050335274",
+    "bate_ponto": "1586958733064278176",
+    "pedir_musica": "1586959751739211877",
+}
+
+MENU_CATEGORIAS = [
+    ("inicio", "🏠 INÍCIO", "SITE, BAIXAR O JOGO, JORNAL E ORGANIZAÇÕES"),
+    ("cadastro", "📋 CADASTRO", "VERIFICADO + CARGO DA SUA ORGANIZAÇÃO/FACÇÃO"),
+    ("recrutamento", "👑 RECRUTAMENTO DE LÍDER", "FORMULÁRIO, PROVA 90% E ENTREVISTA"),
+    ("loja", "🛒 LOJA PIX", "COINS E VIP COM QR PIX DIRETO"),
+    ("tickets", "🎫 TICKETS", "DENÚNCIA, BUG, GERAL, MEU TICKET E APELO"),
+    ("ponto", "🕐 BATE-PONTO", "ENTRAR, PAUSA, SAIR E MINHAS HORAS"),
+    ("streamers", "📺 STREAMERS", "CADASTRO, LIVE, CÓDIGO E PRÊMIOS"),
+    ("musica", "🎵 MÚSICA SPOTIFY", "ESTAÇÕES, FILA, PULAR, PAUSAR E VOLUME"),
+    ("noticias", "📰 BLESS NEWS E JORNAL", "EDIÇÃO DO DIA E NOTÍCIAS DA CIDADE"),
+    ("ajuda", "❓ AJUDA", "DÚVIDAS, REGRAS E COMO ENTRAR NA CIDADE"),
+    ("equipe", "🛡️ EQUIPE", "TICKETS, CADASTROS, IA E APROVAÇÕES (EQUIPE)"),
+    ("admin", "👑 ADMINISTRAÇÃO", "COMANDOS DA CIDADE (NÍVEL ALTO)"),
+    ("fundador", "👑 CRIADOR", "PAINEL DO FUNDADOR (SÓ NO CANAL DO CRIADOR)"),
+]
+MENU_TEXTOS = {
+    "inicio": "🏠 **INÍCIO — BLESS BRASIL**\nTOQUE NOS BOTÕES: SITE, DOWNLOAD, JORNAL E ORGANIZAÇÕES.",
+    "cadastro": "📋 **CADASTRO DE PLAYER**\nESCOLHA SUA ORGANIZAÇÃO/FACÇÃO NO MENU, PREENCHA O NICK EXATO DO PERSONAGEM E ACEITE AS LEIS RP. A IA CONFERE SE O NOME DO DISCORD É IGUAL AO DO JOGO; APROVADO, VOCÊ RECEBE ✅ **VERIFICADO** + CARGO DA ORGANIZAÇÃO.",
+    "recrutamento": "👑 **RECRUTAMENTO DE LÍDER**\nESCOLHA A ORGANIZAÇÃO/FACÇÃO NO MENU: A IA DELA MOSTRA A MISSÃO E ABRE O FORMULÁRIO. SÃO 3 FASES DE PERGUNTAS + ENTREVISTA NA CALL COM ADMINS. NA PROVA, SÓ PASSA COM **90% OU MAIS**.",
+    "loja": "🛒 **LOJA BLESS BRASIL — PIX DIRETO**\nTOQUE NO PRODUTO, PREENCHA SEU NICK E PAGUE O QR COM VALOR EXATO. O FUNDADOR CONFERE NO BANCO E CONFIRMA; COMPROVANTE SOZINHO NÃO LIBERA.",
+    "tickets": "🎫 **ATENDIMENTO**\nTOQUE NA CATEGORIA DO TICKET OU CONSULTE O SEU PELO PROTOCOLO. DENÚNCIA, BUG E GERAL, COM ATENDIMENTO PRIVADO.",
+    "ponto": None,  # texto_painel_ponto()
+    "streamers": "📺 **STREAMERS E INFLUENCIADORES**\nCADASTRO RIGOROSO COM A IA CONFERINDO O LINK REAL, AVISO DE LIVE, CÓDIGO PROMOCIONAL, NÍVEL BRONZE/PRATA/OURO ATÉ 20% E PRÊMIOS DE 5 HORAS.",
+    "musica": "🎵 **MÚSICA — SALAS SPOTIFY**\nENTRE NUMA SALA **SPOTIFY 1, 2 OU 3**, ESCOLHA A ESTAÇÃO NO MENU OU MANDE LINK DIRETO DE ÁUDIO. CONTROLE TUDO PELOS BOTÕES.",
+    "noticias": "📰 **BLESS NEWS E JORNAL BLESS BRASIL**\nLEIA A EDIÇÃO DO DIA DO JORNAL IMPRESSO E ACOMPANHE AS NOTÍCIAS DA CIDADE E DO DISCORD.",
+    "ajuda": "❓ **AJUDA**\nPERGUNTE NO CANAL DE DÚVIDAS (A IA RESPONDE E DIRECIONA), LEIA AS REGRAS E VEJA COMO ENTRAR NA CIDADE. NUNCA PASSE SUA SENHA PARA NINGUÉM.",
+    "equipe": "🛡️ **EQUIPE**\nFILA DE TICKETS, CADASTROS, STREAMERS, CANDIDATURAS, IA MODERADORA, PONTO E APROVAÇÕES. SOMENTE A EQUIPE EXECUTA.",
+    "admin": None,  # texto_painel_admin()
+    "fundador": "👑 **PAINEL DO CRIADOR**\nCIDADE, JOGADORES, PEDIDOS PIX, RECRUTAMENTO E REDE DE ORGANIZAÇÕES. SOMENTE O FUNDADOR, NESTE CANAL PRIVADO.",
+}
+
+
+def texto_menu_principal():
+    return ("🧭 **MENU PRINCIPAL — BLESS BRASIL ROLEPLAY**\n"
+            "**TUDO CLICÁVEL: NÃO PRECISA DIGITAR COMANDO COM `/`.**\n\n"
+            "👇 **ESCOLHA UMA CATEGORIA NO MENU** OU TOQUE NUM ATALHO:\n"
+            "📋 CADASTRO · 👑 RECRUTAMENTO · 🛒 LOJA PIX · 🎫 TICKETS · "
+            "🕐 BATE-PONTO\n"
+            "📺 STREAMERS · 🎵 MÚSICA · 📰 JORNAL · ❓ AJUDA · "
+            "🛡️ EQUIPE · 👑 ADMINISTRAÇÃO\n\n"
+            "⚠️ NUNCA PASSE SENHA, CÓDIGO OU PAGAMENTO FORA DA LOJA "
+            "OFICIAL. OS COMANDOS COM `/` CONTINUAM FUNCIONANDO PARA "
+            "QUEM PREFERIR.")
+
+
+def _btn(rotulo, custom_id, estilo=1):
+    return {"type": 2, "style": estilo, "label": rotulo[:80],
+            "custom_id": custom_id}
+
+
+def _link(rotulo, url):
+    return {"type": 2, "style": 5, "label": rotulo[:80], "url": url}
+
+
+def _canal_link(canal_id):
+    return f"https://discord.com/channels/{GUILD_ID}/{canal_id}"
+
+
+def _select_menu(categoria=None):
+    return {"type": 1, "components": [{
+        "type": 3, "custom_id": "menu_cat",
+        "placeholder": "🧭 ESCOLHA O QUE VOCÊ QUER FAZER",
+        "options": [{"label": rotulo[:100], "value": cid,
+                     "description": desc[:100],
+                     "default": cid == categoria}
+                    for cid, rotulo, desc in MENU_CATEGORIAS]}]}
+
+
+def _select_orgs(custom_id, placeholder):
+    return {"type": 1, "components": [{
+        "type": 3, "custom_id": custom_id, "placeholder": placeholder,
+        "options": [{"label": nome[:100], "value": org_id,
+                     "description": (tipo + (" · 🟢 ABERTO"
+                                      if recrutamento_aberto(org_id)
+                                      else " · 🔴 FECHADO"))[:100]}
+                    for org_id, (nome, tipo)
+                    in ORGANIZACOES_LIDER.items()]}]}
+
+
+def _linhas_botoes(botoes):
+    return [{"type": 1, "components": botoes[i:i + 5]}
+            for i in range(0, len(botoes), 5)]
+
+
+def componentes_menu(categoria=None):
+    """Menu principal (sem categoria) ou submenu da categoria.
+    No maximo 5 linhas de componentes, limite do Discord."""
+    if not categoria:
+        return [_select_menu(),
+                {"type": 1, "components": [
+                    _btn("📋 CADASTRO", "menu:cat:cadastro", 3),
+                    _btn("👑 RECRUTAMENTO", "menu:cat:recrutamento"),
+                    _btn("🛒 LOJA PIX", "menu:cat:loja", 3),
+                    _btn("🎫 TICKETS", "menu:cat:tickets"),
+                    _btn("🕐 BATE-PONTO", "menu:cat:ponto")]},
+                {"type": 1, "components": [
+                    _btn("📺 STREAMERS", "menu:cat:streamers"),
+                    _btn("🎵 MÚSICA", "menu:cat:musica"),
+                    _btn("📰 JORNAL", "menu:cat:noticias"),
+                    _btn("❓ AJUDA", "menu:cat:ajuda", 2),
+                    _btn("⬇️ BAIXAR O JOGO", "menu:cat:inicio", 3)]}]
+    voltar = _btn("⬅️ MENU PRINCIPAL", "menu:voltar", 2)
+    if categoria == "inicio":
+        linhas = [_select_menu(categoria), {"type": 1, "components": [
+            _link("🌐 SITE OFICIAL", SITE_OFICIAL_URL),
+            _link("⬇️ BAIXAR O JOGO", SITE_OFICIAL_URL),
+            _btn("🗞️ LER O JORNAL", "menu:jornal", 3),
+            _btn("🏛️ ORGANIZAÇÕES", "menu:orgs"),
+            voltar]}]
+    elif categoria == "cadastro":
+        linhas = [_select_menu(categoria),
+                  _select_orgs("menu_org_cadastro",
+                               "📋 ESCOLHA SUA ORGANIZAÇÃO / FACÇÃO"),
+                  {"type": 1, "components": [
+                      _btn("📋 MEU CADASTRO", "menu:meu-cadastro"),
+                      _btn("🏛️ VER ORGANIZAÇÕES", "menu:orgs"), voltar]}]
+    elif categoria == "recrutamento":
+        linhas = [_select_menu(categoria),
+                  _select_orgs("menu_org_lider",
+                               "👑 ESCOLHA A ORGANIZAÇÃO / FACÇÃO"),
+                  {"type": 1, "components": [
+                      _btn("📝 QUAIS ESTÃO ABERTOS?", "menu:recrutamento-status"),
+                      _link("📝 FORMULÁRIOS", _canal_link(CANAIS_MENU["formularios"])),
+                      voltar]}]
+    elif categoria == "loja":
+        botoes = [{"type": 2, "style": 3,
+                   "label": f"{p['nome']} — {dinheiro(p['preco_centavos'])}"[:80],
+                   "custom_id": f"comprar:{p['id']}"} for p in catalogo()]
+        botoes += [_btn("🧾 MEU PEDIDO", "menu:meu-pedido"), voltar]
+        linhas = [_select_menu(categoria)] + _linhas_botoes(botoes)[:4]
+    elif categoria == "tickets":
+        linhas = [_select_menu(categoria)] + botoes_ticket() + [
+            {"type": 1, "components": [
+                _btn("🎫 MEU TICKET", "menu:meu-ticket"),
+                _btn("⚖️ APELAR DE PUNIÇÃO", "menu:apelar", 2), voltar]}]
+    elif categoria == "ponto":
+        linhas = [_select_menu(categoria)] + botoes_ponto() + [
+            {"type": 1, "components": [voltar]}]
+    elif categoria == "streamers":
+        linhas = [_select_menu(categoria),
+                  {"type": 1, "components": [
+                      _btn("📺 QUERO SER STREAMER", "menu:streamer-cadastro", 3),
+                      _btn("🔴 AVISAR LIVE", "menu:live-avisar", 4),
+                      _btn("🎁 MEU CÓDIGO", "menu:streamer-codigo"),
+                      _btn("📊 MEU NÍVEL", "menu:streamer-nivel")]},
+                  {"type": 1, "components": [
+                      _btn("🎟️ USAR CÓDIGO", "menu:codigo-usar", 3),
+                      _btn("⏱️ MEUS PRÊMIOS", "menu:codigo-progresso"),
+                      voltar]}]
+    elif categoria == "musica":
+        linhas = [_select_menu(categoria),
+                  {"type": 1, "components": [{
+                      "type": 3, "custom_id": "menu_estacao",
+                      "placeholder": "🎵 ESCOLHA A ESTAÇÃO PARA TOCAR",
+                      "options": [{"label": nome[:100], "value": chave}
+                                  for chave, (nome, _u)
+                                  in musica_discord.ESTACOES.items()]}]},
+                  {"type": 1, "components": [
+                      _btn("🎶 FILA / AGORA", "menu:musica-fila"),
+                      _btn("⏭️ PULAR", "menu:musica-pular"),
+                      _btn("⏸️ PAUSAR", "menu:musica-pausar"),
+                      _btn("▶️ CONTINUAR", "menu:musica-continuar", 3)]},
+                  {"type": 1, "components": [
+                      _btn("🔗 LINK DE ÁUDIO", "menu:musica-link"),
+                      _btn("🔊 VOLUME", "menu:musica-volume"),
+                      _btn("⏹️ PARAR", "menu:musica-parar", 4),
+                      _btn("🚪 SAIR DA SALA", "menu:musica-sair", 2),
+                      voltar]}]
+    elif categoria == "noticias":
+        linhas = [_select_menu(categoria), {"type": 1, "components": [
+            _btn("🗞️ LER O JORNAL DE HOJE", "menu:jornal", 3),
+            _link("📰 BLESS NEWS", _canal_link(CANAIS_MENU["bless_news"])),
+            _link("🗞️ JORNAL IMPRESSO", _canal_link(CANAIS_MENU["jornal"])),
+            _link("🌐 SITE / NOVIDADES", SITE_OFICIAL_URL), voltar]}]
+    elif categoria == "ajuda":
+        linhas = [_select_menu(categoria), {"type": 1, "components": [
+            _link("❓ DÚVIDAS", _canal_link(CANAIS_MENU["duvidas"])),
+            _link("📚 REGRAS", _canal_link(CANAIS_MENU["regras"])),
+            _link("🚪 COMO ENTRAR", _canal_link(CANAIS_MENU["como_entrar"])),
+            _link("⬇️ BAIXAR O JOGO", _canal_link(CANAIS_MENU["baixar"])),
+            voltar]},
+            {"type": 1, "components": [
+                _btn("🎫 ABRIR TICKET", "menu:cat:tickets"),
+                _btn("📋 FAZER CADASTRO", "menu:cat:cadastro", 3),
+                _btn("⚖️ APELAR", "menu:apelar", 2)]}]
+    elif categoria == "equipe":
+        linhas = [_select_menu(categoria),
+                  {"type": 1, "components": [
+                      _btn("🎫 TICKETS ABERTOS", "menu:equipe-tickets"),
+                      _btn("📋 CADASTROS", "menu:equipe-cadastros"),
+                      _btn("📺 STREAMERS", "menu:equipe-streamers"),
+                      _btn("👑 CANDIDATURAS", "menu:equipe-candidaturas")]},
+                  {"type": 1, "components": [
+                      _btn("✅ APROVAR CADASTRO", "menu:aprovar-cadastro", 3),
+                      _btn("✅ APROVAR STREAMER", "menu:aprovar-streamer", 3),
+                      _btn("🙋 REIVINDICAR TICKET", "menu:reivindicar-ticket"),
+                      _btn("❓ PERGUNTAR NO TICKET", "menu:perguntar-ticket"),
+                      _btn("🔒 FECHAR TICKET", "menu:fechar-ticket", 4)]},
+                  {"type": 1, "components": [
+                      _btn("🤖 STATUS DA IA", "menu:equipe-ia"),
+                      _btn("⚖️ PUNIÇÕES DA IA", "menu:equipe-punicoes"),
+                      _btn("🕐 RELATÓRIO DE PONTO", "menu:equipe-ponto"),
+                      _btn("🗞️ PUBLICAR JORNAL", "menu:publicar-jornal", 3),
+                      voltar]}]
+    elif categoria == "admin":
+        linhas = [_select_menu(categoria)] + componentes_painel_admin()
+    elif categoria == "fundador":
+        linhas = [_select_menu(categoria),
+                  {"type": 1, "components": [
+                      _btn("👥 JOGADORES", "menu:fund-jogadores"),
+                      _btn("🏙️ CIDADE", "menu:fund-cidade"),
+                      _btn("🖥️ SERVIDOR", "menu:fund-servidor"),
+                      _btn("📋 RELATÓRIOS", "menu:fund-relatorios"),
+                      _btn("🏛️ ORGANIZAÇÕES", "menu:fund-orgs")]},
+                  {"type": 1, "components": [
+                      _btn("🛒 PEDIDOS PIX", "menu:fund-pedidos"),
+                      _btn("✅ CONFIRMAR PIX", "menu:confirmar-pix", 3),
+                      _btn("❌ RECUSAR PIX", "menu:recusar-pix", 4),
+                      _btn("📢 ANÚNCIO NA CIDADE", "menu:fund-anuncio")]},
+                  {"type": 1, "components": [
+                      _btn("📝 RECRUTAMENTO", "menu:fund-recrutamento"),
+                      _btn("🟢 SOLTAR RECRUTAMENTO", "menu:soltar-recrutamento", 3),
+                      _btn("🔴 FECHAR RECRUTAMENTO", "menu:fechar-recrutamento", 4),
+                      _btn("🌐 REDE DE ORGS", "menu:fund-rede"),
+                      voltar]}]
+    else:
+        return componentes_menu()
+    return linhas[:5]
+
+
+def _via_comando(interacao, nome, opts=None):
+    """Executa a mesma logica do slash a partir de botao/formulario,
+    com as mesmas travas. opts: dict nome->valor."""
+    copia = dict(interacao)
+    copia["data"] = {"name": nome, "options": [
+        {"name": k, "value": v} for k, v in (opts or {}).items()
+        if v is not None]}
+    return tratar_comando(copia)
+
+
+# acao do modal -> (titulo, [(campo, rotulo, obrigatorio, dica, longo)],
+#                   comando slash reaproveitado)
+MENU_MODAIS = {
+    "meu-pedido": ("🧾 MEU PEDIDO PIX",
+                   [("codigo", "Código do pedido (BB-...)", True, "BB-...", 0)],
+                   "pedido"),
+    "meu-ticket": ("🎫 MEU TICKET",
+                   [("codigo", "Código do ticket (TKT-...)", True, "TKT-...", 0)],
+                   "meu-ticket"),
+    "apelar": ("⚖️ APELAR DE PUNIÇÃO DA IA",
+               [("codigo", "Código da punição (IA-...)", True, "IA-...", 0),
+                ("motivo", "Explique seu apelo", True, "", 1)],
+               "apelar"),
+    "streamer-cadastro": ("📺 CADASTRO DE STREAMER",
+                          [("nick", "Nick exato na cidade", True,
+                            "Nome_Sobrenome", 0),
+                           ("link", "Link real do seu canal", True,
+                            "https://...", 0)],
+                          "streamer-cadastro"),
+    "live-avisar": ("🔴 AVISAR QUE ESTOU AO VIVO",
+                    [("link", "Link da live (vazio = seu canal)", False,
+                      "https://...", 0)],
+                    "live-avisar"),
+    "streamer-codigo": ("🎁 ESCOLHER CÓDIGO PROMOCIONAL",
+                        [("codigo", "Seu código (4 a 16 letras/números)",
+                          True, "EX.: BLESS10", 0)],
+                        "streamer-codigo"),
+    "codigo-usar": ("🎟️ USAR CÓDIGO DE STREAMER",
+                    [("nick", "Seu nick exato na cidade", True,
+                      "Nome_Sobrenome", 0),
+                     ("codigo", "Código do streamer", True, "", 0)],
+                    "codigo-usar"),
+    "codigo-progresso": ("⏱️ MEUS PRÊMIOS DO CÓDIGO",
+                         [("nick", "Seu nick exato na cidade", True,
+                           "Nome_Sobrenome", 0)],
+                         "codigo-progresso"),
+    "musica-link": ("🎵 TOCAR LINK DIRETO DE ÁUDIO",
+                    [("link", "Link direto (mp3/ogg/m3u8)", True,
+                      "https://...", 0)],
+                    "tocar"),
+    "musica-volume": ("🔊 VOLUME DA SALA SPOTIFY",
+                      [("volume", "Volume de 0 a 100", True, "50", 0)],
+                      "volume"),
+    "aprovar-cadastro": ("✅ APROVAR CADASTRO",
+                         [("codigo", "Código do cadastro (CAD-...)", True,
+                           "CAD-...", 0)],
+                         "cadastro-aprovar"),
+    "aprovar-streamer": ("✅ APROVAR STREAMER",
+                         [("codigo", "Código do streamer (STR-...)", True,
+                           "STR-...", 0)],
+                         "streamer-aprovar"),
+    "reivindicar-ticket": ("🙋 REIVINDICAR TICKET",
+                           [("codigo", "Código do ticket (TKT-...)", True,
+                             "TKT-...", 0)],
+                           "ticket-reivindicar"),
+    "perguntar-ticket": ("❓ PERGUNTAR NO TICKET",
+                         [("codigo", "Código do ticket (TKT-...)", True,
+                           "TKT-...", 0),
+                          ("pergunta", "Sua pergunta ao jogador", True, "", 1)],
+                         "ticket-perguntar"),
+    "fechar-ticket": ("🔒 FECHAR TICKET",
+                      [("codigo", "Código do ticket (TKT-...)", True,
+                        "TKT-...", 0)],
+                      "ticket-fechar"),
+    "confirmar-pix": ("✅ CONFIRMAR PAGAMENTO PIX",
+                      [("codigo", "Código do pedido (BB-...)", True,
+                        "BB-...", 0),
+                       ("conferi", "Conferiu no banco? Digite SIM", True,
+                        "SIM", 0)],
+                      "confirmar-pagamento"),
+    "recusar-pix": ("❌ RECUSAR PAGAMENTO PIX",
+                    [("codigo", "Código do pedido (BB-...)", True, "BB-...", 0),
+                     ("motivo", "Motivo", False, "", 0)],
+                    "recusar-pagamento"),
+    "fund-anuncio": ("📢 ANÚNCIO NA CIDADE",
+                     [("texto", "Texto do anúncio", True, "", 1)],
+                     "anuncio"),
+    "soltar-recrutamento": ("🟢 SOLTAR RECRUTAMENTO",
+                            [("organizacao", "ID da org/facção (ex.: roxos)",
+                              True, "roxos", 0)],
+                            "recrutamento-abrir"),
+    "fechar-recrutamento": ("🔴 FECHAR RECRUTAMENTO",
+                            [("organizacao", "ID da org/facção (ex.: roxos)",
+                              True, "roxos", 0)],
+                            "recrutamento-fechar"),
+}
+
+
+def modal_menu(acao, org_id=None):
+    if acao == "cadastro":
+        nome, _tipo = ORGANIZACOES_LIDER[org_id]
+        return {"type": 9, "data": {
+            "title": f"📋 CADASTRO — {nome}"[:45],
+            "custom_id": f"menu_modal:cadastro:{org_id}",
+            "components": [
+                {"type": 1, "components": [{
+                    "type": 4, "custom_id": "nick",
+                    "label": "Nick exato do personagem (igual ao Discord)",
+                    "style": 1, "required": True, "min_length": 3,
+                    "max_length": 24, "placeholder": "Nome_Sobrenome"}]},
+                {"type": 1, "components": [{
+                    "type": 4, "custom_id": "leis_rp",
+                    "label": "Li e aceito as leis RP? Digite SIM",
+                    "style": 1, "required": True, "min_length": 3,
+                    "max_length": 3, "placeholder": "SIM"}]}]}}
+    titulo, campos, _comando = MENU_MODAIS[acao]
+    return {"type": 9, "data": {
+        "title": titulo[:45], "custom_id": f"menu_modal:{acao}",
+        "components": [{"type": 1, "components": [{
+            "type": 4, "custom_id": cid, "label": rotulo[:45],
+            "style": 2 if longo else 1, "required": obrigatorio,
+            "max_length": 1000 if longo else 200,
+            "placeholder": dica[:100]}]}
+            for cid, rotulo, obrigatorio, dica, longo in campos]}}
+
+
+def _texto_orgs_publico():
+    linhas = ["🏛️ **ORGANIZAÇÕES, FACÇÕES E MÁFIAS DO BLESS BRASIL**", ""]
+    for org_id, (nome, tipo) in ORGANIZACOES_LIDER.items():
+        estado = "🟢 RECRUTAMENTO ABERTO" if recrutamento_aberto(org_id) \
+            else "🔴 RECRUTAMENTO FECHADO"
+        linhas.append(f"• **{nome}** ({tipo}) — {estado}")
+    linhas += ["", "PARA ENTRAR: 📋 **CADASTRO** NO MENU PRINCIPAL. "
+               "PARA LIDERAR: 👑 **RECRUTAMENTO DE LÍDER**."]
+    return "\n".join(linhas)
+
+
+def _meu_cadastro_texto(user):
+    with db() as con:
+        row = con.execute(
+            "SELECT * FROM cadastros_players WHERE discord_user_id=? "
+            "ORDER BY criado_em DESC", (str(user.get("id")),)).fetchone()
+    if not row:
+        return ("📋 VOCÊ AINDA NÃO FEZ CADASTRO. ESCOLHA SUA "
+                "ORGANIZAÇÃO/FACÇÃO NO MENU DE CADASTRO.")
+    return (f"📋 **SEU CADASTRO — `{row['id']}`**\n"
+            f"PERSONAGEM: **{row['nick']}** · {row['organizacao_nome']}\n"
+            f"STATUS: **{row['status']}** · NOME CONFERE: "
+            f"{'✅' if row['nome_confere'] else '❌'} · LEIS RP: "
+            f"{'✅' if row['leis_rp'] else '❌'}\n"
+            + ("✅ VOCÊ JÁ TEM VERIFICADO + CARGO DA ORGANIZAÇÃO."
+               if row["status"] == "APROVADO" else
+               "AGUARDE A EQUIPE APROVAR PARA RECEBER ✅ VERIFICADO + "
+               "CARGO DA ORGANIZAÇÃO."))
+
+
+def tratar_menu_componente(interacao):
+    custom = interacao.get("data", {}).get("custom_id", "")
+    member = interacao.get("member") or {}
+    user = member.get("user") or interacao.get("user") or {}
+    valores = interacao.get("data", {}).get("values") or []
+    if custom == "menu_cat":
+        categoria = valores[0] if valores else None
+        return _resposta_categoria(categoria, interacao)
+    if custom == "menu_org_cadastro":
+        org_id = valores[0] if valores else ""
+        if org_id not in ORGANIZACOES_LIDER:
+            return resposta("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+        return modal_menu("cadastro", org_id)
+    if custom == "menu_org_lider":
+        org_id = valores[0] if valores else ""
+        if org_id not in ORGANIZACOES_LIDER:
+            return resposta("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+        return resposta(texto_ia_org(org_id),
+                        components=botoes_ia_org(org_id) + [
+                            {"type": 1, "components": [
+                                _btn("⬅️ MENU PRINCIPAL", "menu:voltar", 2)]}])
+    if custom == "menu_estacao":
+        return _via_comando(interacao, "tocar",
+                            {"estacao": valores[0] if valores else None})
+    if not custom.startswith("menu:"):
+        return resposta("Botão não reconhecido.")
+    acao = custom.split(":", 1)[1]
+    if acao == "voltar":
+        return resposta(texto_menu_principal(), components=componentes_menu())
+    if acao.startswith("cat:"):
+        return _resposta_categoria(acao.split(":", 1)[1], interacao)
+    if acao in MENU_MODAIS:
+        return modal_menu(acao)
+    simples = {
+        "jornal": ("jornal", {}),
+        "streamer-nivel": ("streamer-nivel", {}),
+        "musica-fila": ("fila", {}), "musica-pular": ("pular", {}),
+        "musica-pausar": ("pausar", {}),
+        "musica-continuar": ("continuar", {}),
+        "musica-parar": ("parar-musica", {}),
+        "musica-sair": ("sair-spotify", {}),
+        "equipe-tickets": ("tickets", {}),
+        "equipe-cadastros": ("cadastros", {}),
+        "equipe-streamers": ("streamers", {}),
+        "equipe-candidaturas": ("candidaturas-lider", {}),
+        "equipe-ia": ("ia-status", {}),
+        "equipe-punicoes": ("ia-punicoes", {}),
+        "equipe-ponto": ("ponto-relatorio", {"periodo": "semana"}),
+        "publicar-jornal": ("jornal-publicar", {}),
+        "fund-jogadores": ("jogadores", {}), "fund-cidade": ("cidade", {}),
+        "fund-servidor": ("servidor", {}),
+        "fund-relatorios": ("relatorios", {}), "fund-orgs": ("orgs", {}),
+        "fund-pedidos": ("pedidos", {}),
+        "fund-recrutamento": ("recrutamento", {}),
+        "fund-rede": ("rede-status", {}),
+    }
+    if acao in simples:
+        nome, opts = simples[acao]
+        return _via_comando(interacao, nome, opts)
+    if acao == "orgs":
+        return resposta(_texto_orgs_publico(),
+                        components=componentes_menu("inicio"))
+    if acao == "recrutamento-status":
+        return resposta(_texto_orgs_publico(),
+                        components=componentes_menu("recrutamento"))
+    if acao == "meu-cadastro":
+        return resposta(_meu_cadastro_texto(user),
+                        components=componentes_menu("cadastro"))
+    return resposta("Botão não reconhecido.")
+
+
+def _resposta_categoria(categoria, interacao):
+    if categoria not in MENU_TEXTOS:
+        return resposta(texto_menu_principal(), components=componentes_menu())
+    if categoria == "equipe" and not eh_equipe_interacao(interacao):
+        return resposta("🛡️ SOMENTE A EQUIPE USA ESTA PARTE DO MENU.",
+                        components=componentes_menu())
+    if categoria == "admin" and not eh_admin_alto(interacao):
+        return resposta("👑 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO USA "
+                        "ESTA PARTE DO MENU.", components=componentes_menu())
+    if categoria == "fundador" and not eh_fundador(interacao):
+        return resposta("👑 SOMENTE O FUNDADOR USA O PAINEL DO CRIADOR.",
+                        components=componentes_menu())
+    texto = MENU_TEXTOS[categoria]
+    if categoria == "ponto":
+        texto = texto_painel_ponto()
+    elif categoria == "admin":
+        texto = texto_painel_admin()
+    return resposta(texto, components=componentes_menu(categoria))
+
+
+def tratar_menu_modal(interacao):
+    custom = interacao.get("data", {}).get("custom_id", "")
+    campos = {}
+    for row in interacao.get("data", {}).get("components", []):
+        for comp in row.get("components", []):
+            campos[comp.get("custom_id", "")] = \
+                str(comp.get("value", "")).strip()
+    if custom.startswith("menu_modal:cadastro:"):
+        org_id = custom.split(":", 2)[2]
+        return _via_comando(interacao, "cadastro", {
+            "nick": campos.get("nick"), "organizacao": org_id,
+            "leis_rp": campos.get("leis_rp", "").upper() == "SIM"})
+    acao = custom.split(":", 1)[1] if ":" in custom else ""
+    if acao not in MENU_MODAIS:
+        return resposta("Formulário não reconhecido.")
+    _titulo, _campos, comando = MENU_MODAIS[acao]
+    opts = dict(campos)
+    if acao == "musica-volume":
+        try:
+            opts["volume"] = int(float(opts.get("volume") or 0))
+        except ValueError:
+            return resposta("VOLUME INVÁLIDO: DIGITE UM NÚMERO DE 0 A 100.")
+    if acao == "confirmar-pix":
+        opts["conferi_no_banco"] = \
+            campos.get("conferi", "").upper() == "SIM"
+        opts.pop("conferi", None)
+    return _via_comando(interacao, comando, opts)
+
+
+
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     if custom == "adm_cat" or custom.startswith("adm_act:"):
         return tratar_admin_componente(interacao)
+    if custom == "menu_cat" or custom.startswith(
+            ("menu:", "menu_org_", "menu_estacao")):
+        return tratar_menu_componente(interacao)
 
     if custom == "ponto_org":
         valores = interacao.get("data", {}).get("values") or []
@@ -4151,6 +4681,8 @@ def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     if custom.startswith("adm_modal:"):
         return tratar_admin_modal(interacao)
+    if custom.startswith("menu_modal:"):
+        return tratar_menu_modal(interacao)
     if custom.startswith("lider_prova_modal:"):
         codigo = custom.split(":", 1)[1]
         respostas = {}
@@ -4267,7 +4799,7 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
-COMANDOS_RAPIDOS = {"jornal", "jornal-publicar", "admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
+COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal", "jornal-publicar", "admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
@@ -4351,13 +4883,17 @@ def tratar_interacao(interacao):
                       "rede-sincronizar", "cadastro", "loja", "catalogo",
                       "tocar", "fila", "agora", "pular", "pausar",
                       "continuar", "parar-musica", "volume",
-                      "sair-spotify"}
+                      "sair-spotify", "menu", "inicio", "ajuda", "ponto",
+                      "ponto-entrar", "ponto-sair", "ponto-pausa",
+                      "ponto-status", "recrutamento-org",
+                      "formulario-lider", "jornal", "comprar", "pedido",
+                      "cadastro", "apelar"}
         nome_interacao = interacao.get("data", {}).get("name", "")
         custom_interacao = interacao.get("data", {}).get("custom_id", "")
         if tipo == 2 and nome_interacao not in permitidos:
             return resposta("Use este comando no Discord geral Bless Brasil.")
         if tipo in (3, 5) and not custom_interacao.startswith(
-                ("ticket", "comprar")):
+                ("ticket", "comprar", "menu", "ponto", "lider")):
             return resposta("Use este botão/formulário no Discord geral Bless Brasil.")
     if tipo == 2:
         nome = interacao.get("data", {}).get("name", "")
@@ -4365,10 +4901,21 @@ def tratar_interacao(interacao):
             return _responder_depois(interacao)
         return tratar_comando(interacao)
     if tipo == 3:
+        custom_c = interacao.get("data", {}).get("custom_id", "")
+        if interacao.get("token") and custom_c.startswith(
+                ("menu:fund-", "menu:equipe-", "menu:publicar-jornal")):
+            return _responder_depois(interacao, tratar_componente)
         return tratar_componente(interacao)
     if tipo == 5:
         custom = interacao.get("data", {}).get("custom_id", "")
-        if (stone_pix.ativo() or custom.startswith("ticket_modal:")) \
+        if (stone_pix.ativo() or custom.startswith(
+                ("ticket_modal:", "menu_modal:streamer-cadastro",
+                 "menu_modal:live-avisar", "menu_modal:confirmar-pix",
+                 "menu_modal:recusar-pix", "menu_modal:fund-anuncio",
+                 "menu_modal:soltar-recrutamento",
+                 "menu_modal:fechar-recrutamento",
+                 "menu_modal:aprovar-cadastro",
+                 "menu_modal:aprovar-streamer"))) \
                 and interacao.get("token"):
             return _responder_depois(interacao, tratar_modal)
         return tratar_modal(interacao)
@@ -4406,7 +4953,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/health":
             return self.responder(200, {"ok": True, "servico": "discord-painel-loja",
-                                        "pix_configurado": bool(pix_key()),
+                                        "pix_configurado": bool(pix_key()), "menu_clicavel": True,
                                         "assinatura_configurada": bool(PUBLIC_KEY_HEX)})
         return self.responder(404, {"erro": "nao encontrado"})
 
