@@ -660,6 +660,9 @@ class Handler(BaseHTTPRequestHandler):
                 "manutencao_unificada": True,
                 "manutencao_unificada_privada_paulo": True,
                 "personagem_testador": True,
+                "corretor_bots": True,
+                "corretor_bots_privado_paulo": True,
+                "corretor_bots_autocorrecao_segura": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/.well-known/bless-ia.json":
@@ -841,8 +844,18 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 print(f"[discord] erro {type(exc).__name__} comando={nome}",
                       flush=True)
+                try:
+                    import corretor_bots
+                    corretor_bots.registrar_erro(
+                        "principal",
+                        f"Erro na interação {nome or 'componente'}",
+                        f"{type(exc).__name__}: {exc}", "alta",
+                        ator="discord:interacao")
+                except Exception:
+                    pass
                 resultado = {"type": 4, "data": {
-                    "content": "⚠️ Erro interno registrado. Nada foi liberado.",
+                    "content": "⚠️ Erro interno registrado no 🩺 "
+                               "CORRETOR DOS BOTS. Nada foi liberado.",
                     "flags": 64}}
             rotulo = nome or (interacao.get("data") or {}).get(
                 "custom_id", "")
@@ -984,6 +997,8 @@ if __name__ == "__main__":
             midia_publicacao.iniciar()
             import manutencao_ia
             manutencao_ia.iniciar()
+            import corretor_bots
+            corretor_bots.iniciar()
             import jornal_bless
             jornal_bless.iniciar(
                 escritor_jogo=optik_write if OPT_KEY else None,

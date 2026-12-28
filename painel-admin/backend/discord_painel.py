@@ -38,6 +38,7 @@ import cartorio_justica
 import avisos_admin
 import bot_manutencao
 import bate_ponto
+import corretor_bots
 import ia_discord
 import ia_hub
 import musica_discord
@@ -3333,6 +3334,45 @@ ACOES_ADMIN = {
                                  True,
                                  [_campo("codigo", "Código COR-..."),
                                   _CONFIRMAR]),
+    "bots-status": ("corretor_bots", "🩺 STATUS DOS BOTS", 1,
+                    True, None),
+    "bots-diagnosticar": ("corretor_bots",
+                          "🔎 DIAGNOSTICAR BOTS", 1, True, None),
+    "bots-autocorrigir": ("corretor_bots",
+                          "🛠️ AUTOCORRIGIR SEGURO", 3, True,
+                          [_campo("reparar_permissoes",
+                                  "Reparar canais privados? "
+                                  "SIM/NAO", False),
+                           _CONFIRMAR]),
+    "bots-erros": ("corretor_bots", "🐞 ERROS ABERTOS", 2,
+                   True, None),
+    "bots-registrar-erro": ("corretor_bots",
+                            "➕ REGISTRAR ERRO DE BOT", 3, True,
+                            [_campo("bot",
+                                    "Bot/sistema: principal/lari/"
+                                    "guardia/tickets/musica"),
+                             _campo("titulo",
+                                    "Erro em poucas palavras"),
+                             _campo("detalhe", "Detalhe do erro",
+                                    False, "", True),
+                             _campo("severidade",
+                                    "baixa/media/alta/critica",
+                                    False)]),
+    "bots-resolver-erro": ("corretor_bots",
+                           "✅ RESOLVER ERRO BOT-...", 3, True,
+                           [_campo("codigo", "Código BOT-..."),
+                            _campo("motivo", "Como resolveu",
+                                   False, "", True),
+                            _CONFIRMAR]),
+    "bots-aprovar-correcao": ("corretor_bots",
+                              "✅ APROVAR CORREÇÃO CBOT-...", 3,
+                              True,
+                              [_campo("codigo", "Código CBOT-..."),
+                               _CONFIRMAR]),
+    "bots-logs": ("corretor_bots", "📜 LOGS DOS BOTS", 2,
+                  True, None),
+    "bots-historico": ("corretor_bots",
+                       "📜 HISTÓRICO DO CORRETOR", 2, True, None),
 }
 CATEGORIAS_ADMIN = [
     ("cidade", "🏙️ CIDADE E SERVIDOR", "JOGADORES, ANÚNCIO, TELEPORTE E STATUS"),
@@ -3354,6 +3394,8 @@ CATEGORIAS_ADMIN = [
      "ATUALIZAR E CORRIGIR BUGS DE VÁRIOS SISTEMAS NUM LUGAR SÓ"),
     ("manutencao_unificada", "🧭 MANUTENÇÃO UNIFICADA — SÓ PAULO",
      "APK, SITE, CIDADE E TODOS OS SERVIÇOS INTERLIGADOS"),
+    ("corretor_bots", "🩺 CORRETOR DOS BOTS — SÓ PAULO",
+     "DIAGNÓSTICO, AUTOCORREÇÃO SEGURA, ERROS E LOGS"),
 ]
 
 
@@ -3411,6 +3453,7 @@ manutencao_unificada.CONECTE_DADOS = lambda: ia_hub.conectar_todos(
 manutencao_unificada.CONECTE_TEXTO = lambda: ia_hub.texto_conecte(
     painel.contexto_ia_hub(), forcar=True)
 manutencao_unificada.AVISOS = avisos_admin
+manutencao_unificada.CORRETOR_BOTS = corretor_bots
 manutencao_unificada.AUDITAR = auditar
 manutencao_unificada.LOG_ADMIN = _log_admin
 
@@ -3435,6 +3478,7 @@ lari.RESUMO_CIDADE = resumo_texto
 lari.BOT_MANUTENCAO = bot_manutencao
 lari.GUARDIA = manutencao_ia
 lari.APK_MANUTENCAO = apk_manutencao
+lari.CORRETOR_BOTS = corretor_bots
 lari.AUDITAR = auditar
 
 
@@ -3458,6 +3502,139 @@ ia_discord.AO_ORDEM_LARI = lambda ordem, autor_id: (
                         ator=f"discord:{autor_id}"),
     lari.componentes())
 personagem_testador.LARI_LOG = _lari_log_escritorio
+
+
+# CORRETOR DOS BOTS: diagnostico, autocorrecao segura e logs.
+# Somente Paulo; codigo/token/intent/cargo nunca mudam sozinhos.
+def _corretor_filas():
+    filas = {}
+    try:
+        filas["avisos_admin"] = avisos_admin.status().get(
+            "pendentes", 0)
+    except Exception:
+        pass
+    try:
+        with db() as con:
+            filas["tickets"] = con.execute(
+                "SELECT COUNT(*) c FROM tickets_players WHERE "
+                "status IN ('ABERTO','EM_ATENDIMENTO') AND "
+                "(canal_id IS NULL OR canal_id='' OR "
+                "log_publicado_em IS NULL OR "
+                "fila_publicada_em IS NULL)").fetchone()["c"]
+    except Exception:
+        pass
+    try:
+        filas["redacao_midias"] = midia_publicacao.status().get(
+            "pendentes", 0)
+    except Exception:
+        pass
+    return filas
+
+
+def _corretor_processar_filas():
+    return {
+        "avisos_admin": processar_avisos_admin_jogo,
+        "tickets": processar_fila_tickets_jogo,
+        "bate_ponto": processar_fila_ponto_jogo,
+        "cartorio": cartorio_justica.processar_fila_jogo,
+        "redacao": midia_publicacao.processar_fila,
+        "recrutamento": lambda: processar_anuncios_recrutamento(),
+    }
+
+
+def _corretor_religar_workers():
+    return {
+        "guardia": manutencao_ia.iniciar,
+        "tickets": iniciar_sincronizacao_tickets_jogo,
+        "avisos_admin": iniciar_sincronizacao_avisos_admin,
+        "lari": iniciar_sincronizacao_lari,
+        "recrutamento": lambda: iniciar_agendador_recrutamento(),
+        "redacao": midia_publicacao.iniciar,
+        "jornal": lambda: jornal_bless.iniciar(
+            escritor_jogo=(painel.optik_write
+                           if painel.OPT_KEY else None)),
+    }
+
+
+def _corretor_reparar_permissoes_privadas():
+    """Reaplica privado somente nas categorias privadas conhecidas.
+
+    Nao mexe em canal publico, cargo, token ou intent. Cargo com
+    Administrador continua vendo por regra do Discord.
+    """
+    if not BOT_TOKEN:
+        raise ValueError("sem DISCORD_BOT_TOKEN no Render")
+    canais = _discord_rest(
+        "GET", f"/guilds/{GUILD_ID}/channels",
+        motivo="Corretor dos bots: canais privados") or []
+    cargos = _discord_rest(
+        "GET", f"/guilds/{GUILD_ID}/roles",
+        motivo="Corretor dos bots: cargos") or []
+    bot = _discord_rest(
+        "GET", "/users/@me",
+        motivo="Corretor dos bots: bot") or {}
+    membro = _discord_rest(
+        "GET", f"/guilds/{GUILD_ID}/members/{bot.get('id')}",
+        motivo="Corretor dos bots: membro bot") or {}
+    nomes_privados = (
+        "ARQUIVO DO CRIADOR", "ACESSOS DO PAULO",
+        "MANUTENÇÃO DO APK", "MANUTENCAO DO APK",
+        "ESCRITÓRIO DA LARI", "ESCRITORIO DA LARI",
+        "MANUTENÇÃO UNIFICADA", "MANUTENCAO UNIFICADA",
+        "CORRETOR DOS BOTS")
+    categorias = {
+        str(c["id"]) for c in canais
+        if c.get("type") == 4 and any(
+            nome in str(c.get("name", "")).upper()
+            for nome in nomes_privados)}
+    if not categorias:
+        return {"canais_reparados": 0,
+                "detalhe": "nenhuma categoria privada conhecida"}
+    cargos_bot = [str(r) for r in membro.get("roles", [])]
+    overwrites = [{
+        "id": str(GUILD_ID), "type": 0,
+        "allow": "0", "deny": "1024"}]
+    if OWNER_ID:
+        overwrites.append({
+            "id": str(OWNER_ID), "type": 1,
+            "allow": "1024", "deny": "0"})
+    for cargo in cargos:
+        if str(cargo.get("id")) in cargos_bot:
+            overwrites.append({
+                "id": str(cargo["id"]), "type": 0,
+                "allow": "1024", "deny": "0"})
+    reparados = 0
+    for canal in canais:
+        if str(canal.get("id")) not in categorias and \
+                str(canal.get("parent_id")) not in categorias:
+            continue
+        _discord_rest(
+            "PATCH", f"/channels/{canal['id']}",
+            {"permission_overwrites": overwrites},
+            "Corretor dos bots: reparar privado")
+        reparados += 1
+    return {"canais_reparados": reparados,
+            "categorias": len(categorias)}
+
+
+corretor_bots.DISCORD_REST = (
+    (lambda metodo, caminho, corpo=None, motivo="Corretor":
+     _discord_rest(metodo, caminho, corpo, motivo))
+    if BOT_TOKEN else None)
+corretor_bots.GUILD_ID = GUILD_ID
+corretor_bots.APP_ID = APP_ID
+corretor_bots.OWNER_ID = OWNER_ID
+corretor_bots.AUDITAR = auditar
+corretor_bots.LOG_ADMIN = _log_admin
+corretor_bots.GUARDIA = manutencao_ia
+corretor_bots.FILAS = _corretor_filas
+corretor_bots.PROCESSAR_FILAS = _corretor_processar_filas()
+corretor_bots.RELIGAR_WORKERS = _corretor_religar_workers()
+corretor_bots.REPARAR_PERMISSOES = lambda: (
+    "canais privados reparados: "
+    f"{_corretor_reparar_permissoes_privadas()}")
+corretor_bots.CONECTE_DADOS = lambda: ia_hub.conectar_todos(
+    painel.contexto_ia_hub(), forcar=False)
 
 
 def _sistema_bloqueado(sistema):
@@ -3621,6 +3798,43 @@ def _executar_unificada(acao, campos, ator):
     raise ValueError("Ação da manutenção unificada não reconhecida.")
 
 
+def _executar_corretor_bots(acao, campos, ator):
+    if acao == "bots-status":
+        return corretor_bots.texto_status()
+    if acao == "bots-diagnosticar":
+        return corretor_bots.texto_diagnostico(ator)
+    if acao == "bots-autocorrigir":
+        reparar = str(campos.get(
+            "reparar_permissoes", "")).strip().upper() == "SIM"
+        return corretor_bots.autocorrigir(
+            ator, confirmar=reparar)
+    if acao == "bots-erros":
+        return corretor_bots.texto_erros()
+    if acao == "bots-registrar-erro":
+        return corretor_bots.registrar_erro_manual(
+            campos.get("bot", "principal"),
+            campos.get("titulo", ""),
+            campos.get("detalhe", ""),
+            campos.get("severidade") or "media",
+            ator)
+    if acao == "bots-resolver-erro":
+        erro = corretor_bots.resolver_erro(
+            campos.get("codigo", ""),
+            campos.get("motivo", "") or "resolvido pelo Paulo",
+            ator)
+        return f"✅ Erro `{erro['codigo']}` resolvido."
+    if acao == "bots-aprovar-correcao":
+        cor = corretor_bots.aprovar_correcao(
+            campos.get("codigo", ""), ator)
+        return (f"✅ Correção `{cor['codigo']}` aprovada: "
+                f"{cor['status'].replace('_', ' ')}.")
+    if acao == "bots-logs":
+        return corretor_bots.texto_logs()
+    if acao == "bots-historico":
+        return corretor_bots.texto_historico()
+    raise ValueError("Ação do corretor dos bots não reconhecida.")
+
+
 def _executar_admin(acao, campos, interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
@@ -3655,6 +3869,10 @@ def _executar_admin(acao, campos, interacao):
         if acao.startswith("uni-"):
             return resposta(_executar_unificada(acao, campos, ator),
                             components=manutencao_unificada.componentes())
+        if acao.startswith("bots-"):
+            return resposta(
+                _executar_corretor_bots(acao, campos, ator),
+                components=corretor_bots.componentes())
         if acao == "avisos-cidade":
             return resposta(avisos_admin.texto_ultimos())
         if acao == "avisos-status":
@@ -3813,8 +4031,15 @@ def _executar_admin(acao, campos, interacao):
         return resposta("⚠️ " + str(exc))
     except Exception as exc:
         auditar(ator, "erro_admin", f"{acao} {type(exc).__name__}")
-        return resposta("⚠️ Erro interno registrado na auditoria. "
-                        "Nada foi liberado.")
+        try:
+            corretor_bots.registrar_erro(
+                "principal", f"Erro na ação admin {acao}",
+                f"{type(exc).__name__}: {exc}", "alta",
+                ator=ator)
+        except Exception:
+            pass
+        return resposta("⚠️ Erro interno registrado no 🩺 "
+                        "CORRETOR DOS BOTS. Nada foi liberado.")
     auditar(ator, f"admin:{acao}",
             str(campos.get("nick") or campos.get("codigo") or "")[:80])
     _log_admin(f"👑 **{rotulo}** por <@{user.get('id')}> — {resultado}")
@@ -5520,6 +5745,7 @@ def tratar_componente(interacao):
         ordens_l = {"status": "Lari status",
                     "monitorar": "Lari monitora tudo",
                     "bugs": "Lari procura bugs",
+                    "bots": "Lari corrige os bots",
                     "tarefas": "Lari tarefas",
                     "historico": "Lari historico"}
         if acao_l in ordens_l:
@@ -5528,6 +5754,49 @@ def tratar_componente(interacao):
                 identidade=str(user.get("id")), ator=ator),
                 components=lari.componentes())
         return resposta("Botao da Lari nao reconhecido.")
+    if custom.startswith("corretor:"):
+        if not eh_paulo(interacao):
+            return resposta("🔒 O 🩺 **CORRETOR DOS BOTS** É "
+                            "SOMENTE DO PAULO.")
+        acao_c = custom.split(":", 1)[1]
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        modais_c = {
+            "autocorrigir": "bots-autocorrigir",
+            "registrar-erro": "bots-registrar-erro",
+            "resolver-erro": "bots-resolver-erro",
+            "aprovar-correcao": "bots-aprovar-correcao"}
+        if acao_c in modais_c:
+            return modal_admin(modais_c[acao_c])
+        if acao_c == "unificada":
+            return resposta(
+                manutencao_unificada.texto_status(ator),
+                components=manutencao_unificada.componentes())
+        if acao_c == "lari":
+            return resposta(
+                lari.executar_ordem(
+                    "Lari status", origem="discord",
+                    identidade=str(user.get("id")), ator=ator),
+                components=lari.componentes())
+        if acao_c == "bot-manutencao":
+            return resposta(bot_manutencao.texto_status(),
+                            components=corretor_bots.componentes())
+        leituras_c = {
+            "status": "bots-status",
+            "diagnosticar": "bots-diagnosticar",
+            "erros": "bots-erros",
+            "logs": "bots-logs",
+            "historico": "bots-historico"}
+        if acao_c in leituras_c:
+            try:
+                return resposta(
+                    _executar_corretor_bots(
+                        leituras_c[acao_c], {}, ator),
+                    components=corretor_bots.componentes())
+            except ValueError as exc:
+                return resposta("⚠️ " + str(exc))
+        return resposta("Botão do corretor não reconhecido.")
     if custom.startswith("cartjust:"):
         return cartorio_justica.tratar_componente(
             interacao, resposta, eh_fundador(interacao))
@@ -5908,7 +6177,17 @@ def _responder_depois(interacao, funcao=None):
         except Exception as exc:
             print(f"[discord] deferido erro {type(exc).__name__} "
                   f"interacao={rotulo}", flush=True)
-            corpo = {"content": "⚠️ Erro interno. Nada foi liberado."}
+            try:
+                corretor_bots.registrar_erro(
+                    "principal",
+                    f"Erro deferido na interação {rotulo}",
+                    f"{type(exc).__name__}: {exc}", "alta",
+                    ator="discord:deferido")
+            except Exception:
+                pass
+            corpo = {"content": "⚠️ Erro interno registrado no "
+                                "🩺 CORRETOR DOS BOTS. "
+                                "Nada foi liberado."}
         for tentativa in (1, 2):
             req = urllib.request.Request(
                 f"https://discord.com/api/v10/webhooks/{app_id}/{token}"
@@ -5955,7 +6234,14 @@ def _componente_lento(custom):
                           "apkmanut:correcoes", "apkmanut:tarefas",
                           "apkmanut:historico", "apkmanut:sistemas",
                           "lari:status", "lari:monitorar",
-                          "lari:bugs")):
+                          "lari:bugs", "lari:bots",
+                          "corretor:status",
+                          "corretor:diagnosticar",
+                          "corretor:erros", "corretor:logs",
+                          "corretor:historico",
+                          "corretor:unificada",
+                          "corretor:lari",
+                          "corretor:bot-manutencao")):
         return True
     if custom == "menu_estacao":
         return True

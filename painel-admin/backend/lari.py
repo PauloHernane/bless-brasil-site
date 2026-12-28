@@ -49,6 +49,7 @@ RESUMO_CIDADE = None        # (tipo) -> texto jogadores/cidade/orgs
 BOT_MANUTENCAO = None       # modulo bot_manutencao
 GUARDIA = None              # modulo manutencao_ia
 APK_MANUTENCAO = None       # modulo apk_manutencao
+CORRETOR_BOTS = None        # modulo corretor_bots
 TESTADOR = None             # modulo personagem_testador
 AUDITAR = None
 LOG_ESCRITORIO = None       # (texto) -> posta no escritorio da Lari
@@ -160,6 +161,8 @@ def texto_ajuda():
         "• `Lari anuncia na cidade …`\n"
         "• `Lari quem está online` / `Lari organizações`\n"
         "• `Lari procura bugs` / `Lari status do apk`\n"
+        "• `Lari diagnostica os bots` / `Lari corrige os bots` / "
+        "`Lari por que o bot não responde`\n"
         "• `Lari ativa/desativa o sistema tickets` (desativar pede "
         "confirmação)\n"
         "• `Lari ativa/desativa a org roxos`\n"
@@ -180,6 +183,7 @@ def componentes():
         {"type": 1, "components": [
             btn("🔎 PESQUISAR NA INTERNET", "lari:pesquisar"),
             btn("🐞 PROCURAR BUGS", "lari:bugs", 2),
+            btn("🩺 CORRIGIR BOTS", "lari:bots", 3),
             btn("📋 TAREFAS", "lari:tarefas"),
             btn("📜 HISTÓRICO", "lari:historico", 2)]},
     ]
@@ -382,6 +386,39 @@ def executar_ordem(texto, origem="discord", identidade="", ator=None):
             r = (APK_MANUTENCAO.texto_status() if APK_MANUTENCAO else
                  "📱 Manutenção do APK não ligada agora.")
             _registrar(origem, bruto, "apk_status", r, ator)
+            return r
+        if any(k in t for k in (
+                "corrige os bots", "corrigir os bots",
+                "autocorrige", "autocorrigir",
+                "conserta os bots", "consertar os bots")):
+            if not CORRETOR_BOTS:
+                r = "🩺 Corretor dos bots não ligado agora."
+            else:
+                r = ("👑 **LARI** — mandei o 🩺 CORRETOR DOS "
+                     "BOTS diagnosticar e autocorrigir só o "
+                     "seguro.\n" + CORRETOR_BOTS.autocorrigir(ator))
+            _registrar(origem, bruto, "corretor_bots", r, ator)
+            return r
+        if any(k in t for k in (
+                "diagnostica os bots", "diagnosticar os bots",
+                "por que o bot nao responde",
+                "porque o bot nao responde",
+                "bot nao responde", "bots nao respondem",
+                "status dos bots", "erros dos bots",
+                "logs dos bots", "corretor dos bots")):
+            if not CORRETOR_BOTS:
+                r = "🩺 Corretor dos bots não ligado agora."
+            elif "logs" in t:
+                r = CORRETOR_BOTS.texto_logs()
+            elif "erros" in t:
+                r = CORRETOR_BOTS.texto_erros()
+            elif "status" in t:
+                r = CORRETOR_BOTS.texto_status()
+            else:
+                r = ("👑 **LARI** — diagnóstico do 🩺 CORRETOR "
+                     "DOS BOTS:\n" +
+                     CORRETOR_BOTS.texto_diagnostico(ator))
+            _registrar(origem, bruto, "corretor_bots", r, ator)
             return r
         if any(k in t for k in ("bug", "erro", "guardia")):
             if BOT_MANUTENCAO:

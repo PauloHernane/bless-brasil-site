@@ -31,6 +31,7 @@ DB_PATH = Path(os.environ.get("MANUTENCAO_UNIFICADA_DB",
 APK = None            # apk_manutencao
 BOT = None            # bot_manutencao
 GUARDIA = None        # manutencao_ia
+CORRETOR_BOTS = None  # corretor_bots
 CONECTE_DADOS = None  # () -> dict ia_hub.conectar_todos
 CONECTE_TEXTO = None  # () -> texto /conecte
 AVISOS = None         # avisos_admin
@@ -96,6 +97,9 @@ SERVICOS = {
     "testador": ("🧪 Testador_Bless (personagem ficticio)",
                  "rota entrada/cidade/locais/saida", "",
                  "Lari, Guardia, bot, fila segura de correcao"),
+    "corretor_bots": ("🩺 Corretor dos Bots",
+                      "diagnostico/autocorrecao segura/logs", "",
+                      "Discord, Lari, Guardia, filas, permissoes"),
 }
 _lock = threading.Lock()
 
@@ -145,7 +149,8 @@ def _servico(texto):
                "news": "bless_news", "brasilia": "jogo_proprio",
                "painel": "render", "hub": "ia_hub",
                "conecte": "ia_hub", "justica": "cartorio",
-               "avisos": "avisos_admin", "arquivo": "arquivo_privado"}
+               "avisos": "avisos_admin", "arquivo": "arquivo_privado",
+               "bots": "corretor_bots", "corretor": "corretor_bots"}
     sid = aliases.get(sid, sid)
     if sid not in SERVICOS:
         raise ValueError("SERVICO NAO ENCONTRADO. Use um destes: "
@@ -213,6 +218,15 @@ def texto_status(ator=""):
             linhas.append("⚙️ Sistemas da cidade: "
                           + (f"desligados: {', '.join(desligados)}"
                              if desligados else "todos ligados"))
+        except Exception:
+            pass
+    if CORRETOR_BOTS:
+        try:
+            st = CORRETOR_BOTS.status()
+            linhas.append(
+                f"🩺 Corretor dos Bots: {st['erros_abertos']} erro(s) "
+                f"aberto(s), {st['correcoes_abertas']} correção(ões) "
+                f"na fila, {st['bots_vigiados']} bots/sistemas")
         except Exception:
             pass
     if AVISOS:
@@ -340,5 +354,6 @@ def componentes():
         {"type": 1, "components": [
             btn("🧪 RODAR TESTADOR", "unif:testador-rodar", 3),
             btn("🧪 STATUS TESTADOR", "unif:testador-status"),
-            btn("🧪 ROTAS DO TESTADOR", "unif:testador-historico")]},
+            btn("🧪 ROTAS DO TESTADOR", "unif:testador-historico"),
+            btn("🩺 CORRETOR DOS BOTS", "corretor:status", 3)]},
     ]
