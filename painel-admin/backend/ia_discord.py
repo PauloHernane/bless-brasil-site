@@ -529,6 +529,11 @@ def _responder_no_chat(msg, autor):
     return {"ok": True, "respondeu": topico, "canal_certo": canal_id}
 
 
+# Gancho dos tickets: discord_painel registra aqui para gravar as
+# respostas do jogador no log (so admins superiores veem o historico).
+AO_MENSAGEM_TICKET = None
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -539,6 +544,12 @@ def processar_mensagem(msg):
     eh_equipe = bool(roles & STAFF_ROLE_IDS)
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    if AO_MENSAGEM_TICKET is not None:
+        try:
+            if AO_MENSAGEM_TICKET(msg.get("channel_id"), autor, content):
+                return {"ok": True, "ticket_resposta_registrada": True}
+        except Exception:
+            pass
     achado = analisar_mensagem(
         content, len(msg.get("mentions") or []),
         bool(msg.get("mention_everyone")))

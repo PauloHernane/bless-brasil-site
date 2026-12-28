@@ -58,6 +58,8 @@ TICKET_CATEGORIA_ID = os.environ.get(
     "DISCORD_TICKET_CATEGORIA_ID", "1586021649852006530")  # SUPORTE
 TICKET_LOG_CHANNEL_ID = os.environ.get(
     "DISCORD_TICKET_LOG_CHANNEL_ID", "1586141794737987754")  # TICKETS-ABERTOS
+TICKET_HISTORICO_CHANNEL_ID = os.environ.get(
+    "DISCORD_TICKET_HISTORICO_CHANNEL_ID", "1586144221080064091")
 TICKET_ARQUIVO_CATEGORIA_ID = os.environ.get(
     "DISCORD_TICKET_ARQUIVO_CATEGORIA_ID", "1586953266120626226")
 SALA_ESPERA_ENTREVISTA_ID = os.environ.get(
@@ -270,6 +272,15 @@ def db():
         discord_user_id TEXT, discord_username TEXT, canal_id TEXT,
         status TEXT NOT NULL, criado_em INTEGER, fechado_por TEXT,
         fechado_em INTEGER)""")
+    colunas_tkt = {r[1] for r in con.execute(
+        "PRAGMA table_info(tickets_players)")}
+    for nome_c, tipo_c in (("protocolo", "INTEGER"),
+                           ("reivindicado_por", "TEXT"),
+                           ("reivindicado_em", "INTEGER"),
+                           ("perguntas", "TEXT")):
+        if nome_c not in colunas_tkt:
+            con.execute(
+                f"ALTER TABLE tickets_players ADD COLUMN {nome_c} {tipo_c}")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -1269,6 +1280,32 @@ TIPOS_TICKET = {
 }
 
 
+def protocolo_texto(row):
+    numero = row["protocolo"] if "protocolo" in row.keys() else None
+    return (f"PROTOCOLO Nº {int(numero):04d} · `{row['id']}`"
+            if numero else f"`{row['id']}`")
+
+
+def botoes_atendimento(codigo):
+    return [{"type": 1, "components": [
+        {"type": 2, "style": 1, "label": "🙋 REIVINDICAR ATENDIMENTO",
+         "custom_id": f"ticket_claim:{codigo}"},
+        {"type": 2, "style": 4, "label": "🔒 FECHAR TICKET",
+         "custom_id": f"ticket_close:{codigo}"},
+    ]}]
+
+
+def _log_ticket(texto):
+    """Log completo so no canal de historico (admins superiores)."""
+    try:
+        _discord_rest(
+            "POST", f"/channels/{TICKET_HISTORICO_CHANNEL_ID}/messages",
+            {"content": texto[:1900], "allowed_mentions": {"parse": []}},
+            "Log de ticket")
+    except Exception:
+        pass
+
+
 def botoes_ticket():
     return [{"type": 1, "components": [
         {"type": 2, "style": estilo, "label": rotulo,
@@ -1364,6 +1401,10 @@ def criar_ticket(tipo, nick, descricao, user):
                 f"`{aberto['id']}`. AGUARDE A EQUIPE OU FECHE COM A EQUIPE.")
     codigo = "TKT-" + "".join(secrets.choice(
         "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+    with db() as con:
+        protocolo = (con.execute(
+            "SELECT COALESCE(MAX(protocolo),0)+1 AS n FROM tickets_players"
+        ).fetchone()["n"])
     prioridade = _prioridade_ticket(tipo, descricao)
     rotulo = TIPOS_TICKET[tipo][0]
     canal_id = ""
@@ -1374,21 +1415,24 @@ def criar_ticket(tipo, nick, descricao, user):
             canal = _discord_rest("POST", f"/guilds/{GUILD_ID}/channels", {
                 "name": nome_canal[:90], "type": 0,
                 "parent_id": TICKET_CATEGORIA_ID,
-                "topic": (f"{rotulo} {codigo} | {nick} | PRIORIDADE "
-                          f"{prioridade} | PRIVADO: JOGADOR + EQUIPE")[:1024],
+                "topic": (f"{rotulo} PROTOCOLO Nº {protocolo:04d} {codigo} "
+                          f"| {nick} | PRIORIDADE {prioridade} | PRIVADO: "
+                          "JOGADOR + EQUIPE")[:1024],
                 "permission_overwrites": _overwrites_ticket(user.get("id")),
             }, f"Ticket {codigo}")
             canal_id = str(canal.get("id", ""))
             if canal_id:
                 _discord_rest("POST", f"/channels/{canal_id}/messages", {
                     "content": (
-                        f"🎫 **{rotulo} — `{codigo}`** · PRIORIDADE "
-                        f"**{prioridade}**\n<@{user.get('id')}> · "
-                        f"personagem **{nick}**\n\n{descricao[:1500]}\n\n"
-                        "🤖 IA: ticket registrado e triado. Equipe, "
-                        "respondam aqui; para encerrar: "
-                        f"`/ticket-fechar codigo:{codigo}`. "
-                        "Jogador: mande foto/print aqui se tiver."),
+                        f"🎫 **{rotulo} — PROTOCOLO Nº {protocolo:04d} · "
+                        f"`{codigo}`** · PRIORIDADE **{prioridade}**\n"
+                        f"<@{user.get('id')}> · personagem **{nick}**\n\n"
+                        f"❓ **PERGUNTA/RELATO DO JOGADOR:**\n"
+                        f"{descricao[:1500]}\n\n"
+                        "🤖 IA: ticket registrado e triado. **Admin: toque "
+                        "em REIVINDICAR para assumir o atendimento.** "
+                        "Jogador: responda aqui e mande foto/print se tiver."),
+                    "components": botoes_atendimento(codigo),
                     "allowed_mentions": {"users": [str(user.get("id"))]},
                 }, f"Ticket {codigo}")
         except Exception:
@@ -1396,20 +1440,27 @@ def criar_ticket(tipo, nick, descricao, user):
     with db() as con:
         con.execute(
             "INSERT INTO tickets_players(id,tipo,nick,descricao,prioridade,"
-            "discord_user_id,discord_username,canal_id,status,criado_em) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "discord_user_id,discord_username,canal_id,status,criado_em,"
+            "protocolo) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (codigo, tipo, nick, descricao[:1000], prioridade,
              str(user.get("id")), str(user.get("username", "")), canal_id,
-             "ABERTO", int(time.time())))
+             "ABERTO", int(time.time()), protocolo))
     auditar(f"discord:{user.get('id')}", "ticket_criado",
-            f"{codigo} {tipo} {nick} {prioridade} canal={canal_id or '-'}")
+            f"{codigo} protocolo={protocolo} {tipo} {nick} {prioridade} "
+            f"canal={canal_id or '-'}")
+    _log_ticket(
+        f"🎫 **LOG TICKET — PROTOCOLO Nº {protocolo:04d} · `{codigo}`**\n"
+        f"{rotulo} · PRIORIDADE **{prioridade}** · **{nick}** "
+        f"(<@{user.get('id')}>)\n❓ PERGUNTA/RELATO: {descricao[:900]}")
     try:
         _discord_rest("POST", f"/channels/{TICKET_LOG_CHANNEL_ID}/messages", {
-            "content": (f"🎫 **NOVO TICKET `{codigo}`** — {rotulo} · "
+            "content": (f"🎫 **NOVO TICKET — PROTOCOLO Nº {protocolo:04d} "
+                        f"· `{codigo}`** — {rotulo} · "
                         f"PRIORIDADE **{prioridade}** · **{nick}** "
                         f"(<@{user.get('id')}>)"
                         + (f" · <#{canal_id}>" if canal_id else
                            " · sem canal privado (falta token no Render)")),
+            "components": botoes_atendimento(codigo),
             "allowed_mentions": {"parse": []},
         }, f"Ticket {codigo}")
     except Exception:
@@ -1420,7 +1471,8 @@ def criar_ticket(tipo, nick, descricao, user):
 def texto_tickets_abertos(limite=15):
     with db() as con:
         rows = con.execute(
-            "SELECT * FROM tickets_players WHERE status='ABERTO' "
+            "SELECT * FROM tickets_players WHERE status IN "
+            "('ABERTO','EM_ATENDIMENTO') "
             "ORDER BY CASE prioridade WHEN 'ALTA' THEN 0 WHEN 'MEDIA' "
             "THEN 1 ELSE 2 END, criado_em LIMIT ?", (limite,)).fetchall()
     if not rows:
@@ -1428,9 +1480,11 @@ def texto_tickets_abertos(limite=15):
     linhas = ["**🎫 TICKETS ABERTOS** (ALTA primeiro)"]
     for r in rows:
         linhas.append(
-            f"• `{r['id']}` {TIPOS_TICKET[r['tipo']][0]} · "
+            f"• {protocolo_texto(r)} {TIPOS_TICKET[r['tipo']][0]} · "
             f"**{r['prioridade']}** · {r['nick']} — "
-            f"{r['descricao'][:70]}"
+            f"{r['descricao'][:60]}"
+            + (f" · 🙋 <@{r['reivindicado_por']}>" if r["reivindicado_por"]
+               else " · ⏳ sem admin")
             + (f" · <#{r['canal_id']}>" if r["canal_id"] else ""))
     linhas.append("FECHAR: `/ticket-fechar codigo:TKT-XXXXXXXX`")
     return "\n".join(linhas)[:1900]
@@ -1443,7 +1497,7 @@ def fechar_ticket(codigo, ator):
                           (codigo,)).fetchone()
         if not row:
             raise ValueError("TICKET NÃO ENCONTRADO.")
-        if row["status"] != "ABERTO":
+        if row["status"] == "FECHADO":
             return row, "JÁ ESTAVA FECHADO."
         con.execute(
             "UPDATE tickets_players SET status='FECHADO', fechado_por=?, "
@@ -1466,8 +1520,104 @@ def fechar_ticket(codigo, ator):
         except Exception:
             pass
     auditar(ator, "ticket_fechado", codigo)
+    _log_ticket(
+        f"🔒 **LOG TICKET FECHADO — {protocolo_texto(row)}**\n"
+        f"{TIPOS_TICKET[row['tipo']][0]} · **{row['nick']}** · "
+        f"atendido por "
+        f"{'<@' + str(row['reivindicado_por']) + '>' if row['reivindicado_por'] else '—'}"
+        f" · fechado por {ator}\n❓ PERGUNTA/RELATO: "
+        f"{row['descricao'][:600]}"
+        + (f"\n💬 PERGUNTAS E RESPOSTAS:\n{row['perguntas'][:900]}"
+           if row["perguntas"] else ""))
     return row, "FECHADO E ARQUIVADO (histórico preservado)."
 
+
+
+def reivindicar_ticket(codigo, admin_user):
+    codigo = str(codigo or "").strip().upper()
+    with db() as con:
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("TICKET NÃO ENCONTRADO.")
+        if row["status"] == "FECHADO":
+            raise ValueError("TICKET JÁ FECHADO.")
+        if row["reivindicado_por"] and \
+                str(row["reivindicado_por"]) != str(admin_user.get("id")):
+            raise ValueError(
+                f"JÁ REIVINDICADO POR <@{row['reivindicado_por']}>.")
+        con.execute(
+            "UPDATE tickets_players SET status='EM_ATENDIMENTO', "
+            "reivindicado_por=?, reivindicado_em=? WHERE id=?",
+            (str(admin_user.get("id")), int(time.time()), codigo))
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
+    auditar(f"discord:{admin_user.get('id')}", "ticket_reivindicado", codigo)
+    if row["canal_id"]:
+        try:
+            _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
+                "content": (f"🙋 **ATENDIMENTO REIVINDICADO** — "
+                            f"{protocolo_texto(row)}\n"
+                            f"<@{row['discord_user_id']}>, o admin "
+                            f"<@{admin_user.get('id')}> assumiu seu ticket "
+                            "e vai te responder aqui."),
+                "allowed_mentions": {"users": [str(row["discord_user_id"]),
+                                               str(admin_user.get("id"))]},
+            }, f"Reivindicar {codigo}")
+        except Exception:
+            pass
+    _log_ticket(f"🙋 **LOG TICKET REIVINDICADO — {protocolo_texto(row)}** "
+                f"por <@{admin_user.get('id')}> · {row['nick']}")
+    return row
+
+
+def perguntar_ticket(codigo, pergunta, admin_user):
+    """Admin pergunta no canal do ticket; pergunta e resposta ficam no log."""
+    codigo = str(codigo or "").strip().upper()
+    pergunta = str(pergunta or "").strip()
+    if len(pergunta) < 3:
+        raise ValueError("ESCREVA A PERGUNTA.")
+    with db() as con:
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("TICKET NÃO ENCONTRADO.")
+        if row["status"] == "FECHADO":
+            raise ValueError("TICKET JÁ FECHADO.")
+        registro = (f"❓ ADMIN <@{admin_user.get('id')}>: {pergunta[:500]}")
+        con.execute(
+            "UPDATE tickets_players SET perguntas=COALESCE(perguntas,'') "
+            "|| ? WHERE id=?", (registro + "\n", codigo))
+    if row["canal_id"] and BOT_TOKEN:
+        _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
+            "content": (f"❓ **PERGUNTA DO ADMIN** — "
+                        f"{protocolo_texto(row)}\n"
+                        f"<@{row['discord_user_id']}>, {pergunta[:900]}\n"
+                        "Responda aqui neste canal."),
+            "allowed_mentions": {"users": [str(row["discord_user_id"])]},
+        }, f"Pergunta {codigo}")
+    _log_ticket(f"❓ **LOG PERGUNTA — {protocolo_texto(row)}**\n{registro}")
+    return row
+
+
+def registrar_resposta_ticket(canal_id, user, conteudo):
+    """Resposta do jogador no canal do ticket entra no log (superiores)."""
+    with db() as con:
+        row = con.execute(
+            "SELECT * FROM tickets_players WHERE canal_id=? AND "
+            "status IN ('ABERTO','EM_ATENDIMENTO')", (str(canal_id),)
+        ).fetchone()
+        if not row or str(row["discord_user_id"]) != str(user.get("id")):
+            return None
+        registro = f"💬 JOGADOR {row['nick']}: {str(conteudo)[:500]}"
+        con.execute(
+            "UPDATE tickets_players SET perguntas=COALESCE(perguntas,'') "
+            "|| ? WHERE id=?", (registro + "\n", row["id"]))
+    _log_ticket(f"💬 **LOG RESPOSTA — {protocolo_texto(row)}**\n{registro}")
+    return row
+
+
+ia_discord.AO_MENSAGEM_TICKET = registrar_resposta_ticket
 
 
 def tratar_comando(interacao):
@@ -1487,15 +1637,35 @@ def tratar_comando(interacao):
         if not row or str(row["discord_user_id"]) != str(user.get("id")):
             return resposta("TICKET NÃO ENCONTRADO PARA VOCÊ.")
         return resposta(
-            f"🎫 `{row['id']}` {TIPOS_TICKET[row['tipo']][0]} — "
+            f"🎫 {protocolo_texto(row)} {TIPOS_TICKET[row['tipo']][0]} — "
             f"**{row['status']}** · PRIORIDADE **{row['prioridade']}**"
             + (f" · <#{row['canal_id']}>" if row["canal_id"] else ""))
-    if nome in ("tickets", "ticket-fechar"):
+    if nome in ("tickets", "ticket-fechar", "ticket-reivindicar",
+                "ticket-perguntar"):
         roles = {str(r) for r in member.get("roles", [])}
         if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
             return resposta("SOMENTE A EQUIPE VÊ E FECHA TICKETS.")
         if nome == "tickets":
             return resposta(texto_tickets_abertos())
+        if nome == "ticket-reivindicar":
+            try:
+                row = reivindicar_ticket(opts.get("codigo"), user)
+            except ValueError as exc:
+                return resposta(str(exc))
+            return resposta(
+                f"🙋 **VOCÊ REIVINDICOU** {protocolo_texto(row)} — "
+                f"{TIPOS_TICKET[row['tipo']][0]} de **{row['nick']}**."
+                + (f" Atenda em <#{row['canal_id']}>" if row["canal_id"]
+                   else ""))
+        if nome == "ticket-perguntar":
+            try:
+                row = perguntar_ticket(opts.get("codigo"),
+                                       opts.get("pergunta"), user)
+            except ValueError as exc:
+                return resposta(str(exc))
+            return resposta(
+                f"❓ Pergunta enviada no {protocolo_texto(row)}. "
+                "A resposta do jogador entra no log dos superiores.")
         try:
             _row, msg = fechar_ticket(opts.get("codigo"), ator)
         except ValueError as exc:
@@ -2332,6 +2502,23 @@ def tratar_componente(interacao):
         if row["status"] != "APROVADO_PROVA":
             return resposta("FAÇA E PASSE NA FASE 2 (90%) ANTES DA FASE 3.")
         return modal_fase3(codigo, row["organizacao_id"])
+    if custom.startswith(("ticket_claim:", "ticket_close:")):
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE REIVINDICA/FECHA TICKETS.")
+        codigo = custom.split(":", 1)[1]
+        try:
+            if custom.startswith("ticket_claim:"):
+                row = reivindicar_ticket(codigo, user)
+                return resposta(
+                    f"🙋 **VOCÊ REIVINDICOU** {protocolo_texto(row)} — "
+                    f"atenda **{row['nick']}** aqui.")
+            _row, msg = fechar_ticket(codigo, f"discord:{user.get('id')}")
+            return resposta(f"🔒 `{codigo}` — {msg}")
+        except ValueError as exc:
+            return resposta(str(exc))
     if custom.startswith("ticket:"):
         tipo = custom.split(":", 1)[1]
         if tipo not in TIPOS_TICKET:
@@ -2446,6 +2633,7 @@ def tratar_modal(interacao):
                  "\nA equipe foi avisada; guarde o código.")
         return resposta(
             f"🎫 **TICKET ABERTO — `{codigo}`**\n"
+            "Guarde o código: ele é o seu protocolo de atendimento.\n"
             f"{TIPOS_TICKET[tipo][0]} · PRIORIDADE **{prioridade}** "
             f"(triagem da IA){extra}\n"
             f"Conferir depois: `/meu-ticket codigo:{codigo}`")
@@ -2475,7 +2663,8 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios",
-                    "ticket", "meu-ticket", "tickets", "ticket-fechar"}
+                    "ticket", "meu-ticket", "tickets", "ticket-fechar",
+                    "ticket-reivindicar", "ticket-perguntar"}
 
 
 def _comando_rapido(nome):
