@@ -8,8 +8,8 @@
   Golpe, ameaca e exposicao de dados pessoais entram direto em timeout
   maior e geram alerta para a equipe revisar banimento (a IA nao bane
   sozinha: falso positivo nao pode expulsar jogador para sempre).
-- Equipe (Fundador/Admin/Moderador/Staff/Helper), bots e o dono da guild
-  nunca sao punidos pela IA.
+- Somente Paulo (dono da guild) e bots nunca sao punidos pela IA;
+  cargo/permissao de equipe nao da imunidade nem autoriza ordens.
 - Toda punicao fica registrada (codigo IA-XXXX) no canal de auto-moderacao
   e o jogador pode apelar com /apelar codigo motivo; a equipe decide.
 - Recrutamento: avalia as respostas das Fases 1 e 3 (completude,
@@ -50,6 +50,7 @@ ANALISE_CHANNEL_ID = os.environ.get(
     "DISCORD_RECRUTAMENTO_ANALISE_CHANNEL_ID", "1586943209152581854")
 IA_ATIVA = os.environ.get("IA_DISCORD_ATIVA", "1") == "1"
 IA_MODO = os.environ.get("IA_DISCORD_MODO", "punir").lower()  # punir|observar
+OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
 STAFF_ROLE_IDS = {
     "1586169380738441406", "1586918077742714980", "1586021557568929875",
     "1586021561431892039", "1586918079760306341",
@@ -578,8 +579,7 @@ def processar_mensagem(msg):
         perms = int(member.get("permissions") or 0)
     except Exception:
         perms = 0
-    eh_equipe = bool(roles & STAFF_ROLE_IDS) or bool(
-        perms & (8 | 32 | 8192 | (1 << 40)))
+    eh_paulo = bool(OWNER_ID and str(autor.get("id")) == str(OWNER_ID))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
     if AO_MENSAGEM_TICKET is not None:
@@ -593,7 +593,7 @@ def processar_mensagem(msg):
         bool(msg.get("mention_everyone")))
     if not achado and eh_spam(autor.get("id"), content):
         achado = ("spam/flood", 2)
-    if eh_equipe:
+    if eh_paulo:
         achado = None
     if not achado:
         return _responder_no_chat(msg, autor)

@@ -17,7 +17,7 @@ STAFF = '1586021561431892039'
 def inter(tipo, data, roles=(), channel=None, nick='Teste_Silva'):
     return {'type': tipo, 'guild_id': d.GUILD_ID,
             'channel_id': channel or '1586958733064278176',
-            'member': {'nick': nick, 'user': {'id': '333',
+            'member': {'nick': nick, 'user': {'id': d.OWNER_ID if FUNDADOR in roles else '333',
                        'username': 'teste'}, 'roles': list(roles)},
             'data': data}
 
@@ -69,9 +69,9 @@ class T(unittest.TestCase):
             r = d.tratar_interacao(comp('menu_cat', [], [categoria]))
             self.assertIn('SOMENTE', r['data']['content'], categoria)
         r = d.tratar_interacao(comp('menu_cat', [STAFF], ['equipe']))
-        self.assertIn('EQUIPE', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
         r = d.tratar_interacao(comp('menu_cat', [ADMIN], ['admin']))
-        self.assertIn('NÍVEL ALTO', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
 
     def test_cadastro_pelo_menu(self):
         r = d.tratar_interacao(comp('menu_org_cadastro', [], ['roxos']))
@@ -118,9 +118,9 @@ class T(unittest.TestCase):
 
     def test_equipe_e_fundador_executam_pelo_menu(self):
         r = d.tratar_interacao(comp('menu:equipe-tickets', []))
-        self.assertIn('SOMENTE A EQUIPE', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
         r = d.tratar_interacao(comp('menu:equipe-ia', [STAFF]))
-        self.assertNotIn('SOMENTE', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
         # fundador fora do canal do criador continua barrado
         r = d.tratar_interacao(comp('menu:fund-pedidos', [FUNDADOR]))
         self.assertIn('canal privado', r['data']['content'])

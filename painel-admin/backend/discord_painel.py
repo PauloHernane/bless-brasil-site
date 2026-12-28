@@ -4,8 +4,8 @@
 Um unico servico HTTPS recebe as interacoes do bot (slash commands,
 botoes e modais), confere a assinatura Ed25519 do Discord e:
 
-- Painel do criador: somente o dono da guild (ou cargo Fundador
-  configurado) no canal privado do painel. As acoes reaproveitam a
+- Ordens sensiveis: somente Paulo, dono da guild, identificado
+  pelo ID da conta dele. Cargo/permissao de outra pessoa nao autoriza. As acoes reaproveitam a
   ponte painel_admin.inc via painel.executar_acao (lista fechada).
 - Loja Pix MANUAL (escolha do Paulo, sem Mercado Pago/provedor):
   o jogador gera o pedido, paga na chave Pix direta e o FUNDADOR
@@ -83,7 +83,7 @@ STAFF_ROLE_IDS = {
     "1586918079760306341",  # HELPER
 }
 FOUNDER_ROLE_ID = os.environ.get("DISCORD_FUNDADOR_ROLE_ID", "1586169380738441406")
-OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "")
+OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
 APP_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
 PIX_KEY = os.environ.get("LOJA_PIX_CHAVE", "")
 
@@ -642,12 +642,19 @@ def opcoes(interacao):
     return out
 
 
-def eh_fundador(interacao):
+def eh_paulo(interacao):
+    """Unico autorizado a dar ordens sensiveis ao bot: Paulo/dono.
+
+    Nao aceita cargo FUNDADOR/ADMIN/MASTER nem permissao Discord de
+    outra conta; a identidade e o ID imutavel da conta do dono.
+    """
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
-    if OWNER_ID and str(user.get("id")) == OWNER_ID:
-        return True
-    return FOUNDER_ROLE_ID in [str(r) for r in member.get("roles", [])]
+    return bool(OWNER_ID and str(user.get("id")) == str(OWNER_ID))
+
+
+def eh_fundador(interacao):
+    return eh_paulo(interacao)
 
 
 def no_canal_painel(interacao):
@@ -656,7 +663,7 @@ def no_canal_painel(interacao):
 
 def exigir_fundador(interacao):
     if not eh_fundador(interacao):
-        return resposta("Somente o Fundador pode usar o painel do criador.")
+        return resposta("🔒 SOMENTE O PAULO, DONO DO BLESS BRASIL, DÁ ORDENS AO BOT.")
     if not no_canal_painel(interacao):
         return resposta("Use este comando no canal privado do painel do criador.")
     return None
@@ -1580,8 +1587,8 @@ def _overwrites_ticket(user_id):
     if user_id:
         ow.append({"id": str(user_id), "type": 1,
                    "allow": str(ver), "deny": "0"})
-    for cargo in sorted(STAFF_ROLE_IDS):
-        ow.append({"id": cargo, "type": 0,
+    if OWNER_ID and str(OWNER_ID) != str(user_id):
+        ow.append({"id": str(OWNER_ID), "type": 1,
                    "allow": str(ver | 8192 | 16384), "deny": "0"})
     return ow
 
@@ -1611,7 +1618,7 @@ def _publicar_ticket_discord(codigo):
                 "parent_id": TICKET_CATEGORIA_ID,
                 "topic": (f"{rotulo} {protocolo_texto(row)} | {row['nick']} | "
                           f"PRIORIDADE {row['prioridade']} | {origem_txt} | "
-                          "PRIVADO: JOGADOR + EQUIPE")[:1024],
+                          "PRIVADO: JOGADOR + PAULO")[:1024],
                 "permission_overwrites": _overwrites_ticket(
                     row["discord_user_id"]),
             }, f"Ticket {codigo}")
@@ -2694,16 +2701,9 @@ def tratar_comando_rede(nome, opts, interacao, user, ator):
 
 
 def eh_equipe_interacao(interacao):
-    member = interacao.get("member") or {}
-    roles = {str(r) for r in member.get("roles", [])}
-    if eh_fundador(interacao) or roles & STAFF_ROLE_IDS:
-        return True
-    try:
-        perms = int(member.get("permissions") or 0)
-    except Exception:
-        perms = 0
-    # Administrator, Manage Guild, Manage Messages, Moderate Members.
-    return bool(perms & (8 | 32 | 8192 | (1 << 40)))
+    # Nome historico mantido para os chamadores: atendimento e ordens
+    # sensiveis sao somente do Paulo, mesmo para quem tem cargo/permissao.
+    return eh_paulo(interacao)
 
 
 
@@ -2931,11 +2931,8 @@ bot_manutencao.RECRUTAMENTO = lambda org_id, aberto, ator: \
 
 
 def eh_admin_alto(interacao):
-    if eh_fundador(interacao):
-        return True
-    member = interacao.get("member") or {}
-    roles = {str(r) for r in member.get("roles", [])}
-    return bool(roles & ADMIN_ALTO_ROLE_IDS)
+    # Nome historico mantido: administracao pelo bot = somente Paulo.
+    return eh_paulo(interacao)
 
 
 def _campo(cid, rotulo, obrigatorio=True, dica="", longo=False):
@@ -3398,6 +3395,9 @@ def _executar_admin(acao, campos, interacao):
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
     _cat, rotulo, _estilo, so_fundador, _campos = ACOES_ADMIN[acao]
+    if not eh_paulo(interacao):
+        return resposta("🔒 SOMENTE O PAULO, DONO DO BLESS BRASIL, "
+                        "DÁ ORDENS AO BOT.")
     if so_fundador and not eh_fundador(interacao):
         return resposta(f"🔒 **{rotulo}** — SOMENTE O FUNDADOR EXECUTA "
                         "ESTA AÇÃO.")
@@ -3602,9 +3602,8 @@ def modal_admin(acao):
 def tratar_admin_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     if not eh_admin_alto(interacao):
-        return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
-                        "(FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR, ADMIN) "
-                        "USA ESTE ESPAÇO.")
+        return resposta("🔒 SOMENTE O PAULO, DONO DO BLESS BRASIL, "
+                        "DÁ ORDENS AO BOT.")
     if custom == "adm_cat":
         valores = interacao.get("data", {}).get("values") or []
         categoria = valores[0] if valores else None
@@ -3627,8 +3626,8 @@ def tratar_admin_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     acao = custom.split(":", 1)[1] if ":" in custom else ""
     if not eh_admin_alto(interacao):
-        return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
-                        "EXECUTA ESTE COMANDO.")
+        return resposta("🔒 SOMENTE O PAULO, DONO DO BLESS BRASIL, "
+                        "DÁ ORDENS AO BOT.")
     if acao not in ACOES_ADMIN:
         return resposta("Formulario nao reconhecido.")
     campos = {}
@@ -3647,8 +3646,7 @@ def tratar_comando(interacao):
     ator = f"discord:{user.get('id')}"
     if nome == "conecte":
         if not eh_admin_alto(interacao):
-            return resposta("🔒 O **/conecte** É DA ADMINISTRAÇÃO DE "
-                            "NÍVEL ALTO.")
+            return resposta("🔒 O **/conecte** É SOMENTE DO PAULO.")
         auditar(ator, "conecte", "todos os sistemas")
         return resposta(ia_hub.texto_conecte(
             painel.contexto_ia_hub(), forcar=True))
@@ -3659,8 +3657,7 @@ def tratar_comando(interacao):
                 "guardia-resolver-bug", "guardia-relatorio",
                 "guardia-correcoes", "guardia-aprovar-correcao"):
         if not eh_admin_alto(interacao):
-            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
-                            "ADMINISTRAÇÃO DE NÍVEL ALTO.")
+            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE AO PAULO.")
         if nome == "guardia":
             return resposta(manutencao_ia.texto_status(),
                             components=manutencao_ia.componentes())
@@ -3714,9 +3711,7 @@ def tratar_comando(interacao):
         return resposta("✅ Bug resolvido." if ok else "Bug não encontrado.")
     if nome == "admin-comandos":
         if not eh_admin_alto(interacao):
-            return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
-                            "(FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR, "
-                            "ADMIN) USA ESTE ESPAÇO.")
+            return resposta("🔒 SOMENTE O PAULO USA ESTE ESPAÇO.")
         return resposta(texto_painel_admin(),
                         components=componentes_painel_admin())
 
@@ -3752,10 +3747,8 @@ def tratar_comando(interacao):
             return resposta("⚠️ " + str(exc))
     if nome in ("redacao", "publicar-materia"):
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS
-                or roles & midia_publicacao.CARGOS_MIDIA):
-            return resposta("✍️ SOMENTE O JORNAL/MÍDIA (BLESS NEWS) E A "
-                            "EQUIPE PUBLICAM MATÉRIA PARA A CIDADE.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO PUBLICA MATÉRIA PELO BOT.")
         if nome == "redacao":
             return resposta(midia_publicacao.texto_redacao(),
                             components=midia_publicacao.componentes_redacao())
@@ -3791,8 +3784,8 @@ def tratar_comando(interacao):
                         ephemeral=False, embeds=payload["embeds"])
     if nome == "jornal-publicar":
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
-            return resposta("SOMENTE A EQUIPE PUBLICA O JORNAL.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO PUBLICA O JORNAL PELO BOT.")
         resultado = jornal_bless.publicar(
             escritor_jogo=painel.optik_write if painel.OPT_KEY else None,
             forcar=bool(opts.get("forcar")))
@@ -3810,7 +3803,7 @@ def tratar_comando(interacao):
     if nome == "ponto-relatorio":
         roles = {str(r) for r in member.get("roles", [])}
         org_id = opts.get("organizacao")
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+        if not eh_paulo(interacao):
             return resposta(bate_ponto.texto_status(nick_membro(member, user)))
         return resposta(bate_ponto.texto_relatorio(
             opts.get("periodo") or "semana", org_id))
@@ -3833,7 +3826,7 @@ def tratar_comando(interacao):
     if nome in ("tickets", "ticket-fechar", "ticket-reivindicar",
                 "ticket-perguntar"):
         if not eh_equipe_interacao(interacao):
-            return resposta("SOMENTE A EQUIPE VÊ E FECHA TICKETS.")
+            return resposta("🔒 SOMENTE O PAULO VÊ E FECHA TICKETS.")
         if nome == "tickets":
             return resposta(texto_tickets_abertos())
         if nome == "ticket-reivindicar":
@@ -3951,8 +3944,8 @@ def tratar_comando(interacao):
             "E DENTRO DO JOGO COM **/live**.")
     if nome in ("streamers", "streamer-aprovar"):
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
-            return resposta("SOMENTE A EQUIPE APROVA STREAMERS.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO APROVA STREAMERS.")
         if nome == "streamers":
             with db() as con:
                 rows = con.execute(
@@ -4007,8 +4000,8 @@ def tratar_comando(interacao):
             "DISCORD IGUAL AO DO PERSONAGEM.")
     if nome in ("cadastros", "cadastro-aprovar"):
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
-            return resposta("SOMENTE A EQUIPE APROVA CADASTROS.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO APROVA CADASTROS.")
         if nome == "cadastros":
             return resposta(texto_cadastros())
         try:
@@ -4029,14 +4022,14 @@ def tratar_comando(interacao):
                         "A EQUIPE VAI REVISAR E TE RESPONDE NO DISCORD.")
     if nome in ("ia-status", "ia-punicoes"):
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
-            return resposta("SOMENTE A EQUIPE PODE VER A IA MODERADORA.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO VÊ A IA MODERADORA.")
         return resposta(ia_discord.texto_status() if nome == "ia-status"
                         else ia_discord.texto_punicoes())
     if nome == "candidaturas-lider":
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
-            return resposta("SOMENTE A EQUIPE PODE VER AS CANDIDATURAS.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO VÊ AS CANDIDATURAS.")
         if str(interacao.get("channel_id")) != RECRUIT_ANALYSIS_CHANNEL_ID:
             return resposta("USE ESTE COMANDO NO CANAL PRIVADO DE ANÁLISE DE LÍDERES.")
         return resposta(texto_candidaturas_lider())
@@ -5150,10 +5143,8 @@ def tratar_menu_componente(interacao):
         if bot_chave not in midia_publicacao.BOTS:
             return resposta("Bot da mídia não reconhecido.")
         roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS
-                or roles & midia_publicacao.CARGOS_MIDIA):
-            return resposta("✍️ SOMENTE O JORNAL/MÍDIA (BLESS NEWS) E A "
-                            "EQUIPE PUBLICAM MATÉRIA PARA A CIDADE.")
+        if not eh_paulo(interacao):
+            return resposta("🔒 SOMENTE O PAULO PUBLICA MATÉRIA PELO BOT.")
         bot_midia = midia_publicacao.BOTS[bot_chave]
         return {"type": 9, "data": {
             "title": f"📣 PUBLICAR — {bot_midia['nome']}"[:45],
@@ -5220,11 +5211,10 @@ def _resposta_categoria(categoria, interacao):
     if categoria not in MENU_TEXTOS:
         return resposta(texto_menu_principal(), components=componentes_menu())
     if categoria == "equipe" and not eh_equipe_interacao(interacao):
-        return resposta("🛡️ SOMENTE A EQUIPE USA ESTA PARTE DO MENU.",
+        return resposta("🔒 SOMENTE O PAULO USA ESTA PARTE DO MENU.",
                         components=componentes_menu())
     if categoria == "admin" and not eh_admin_alto(interacao):
-        return resposta("👑 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO USA "
-                        "ESTA PARTE DO MENU.", components=componentes_menu())
+        return resposta("🔒 SOMENTE O PAULO USA ESTA PARTE DO MENU.", components=componentes_menu())
     if categoria == "fundador" and not eh_fundador(interacao):
         return resposta("👑 SOMENTE O FUNDADOR USA O PAINEL DO CRIADOR.",
                         components=componentes_menu())
@@ -5311,8 +5301,7 @@ def tratar_componente(interacao):
         return resposta("Botao nao reconhecido.")
     if custom.startswith("guardia:"):
         if not eh_admin_alto(interacao):
-            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
-                            "ADMINISTRAÇÃO DE NÍVEL ALTO.")
+            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE AO PAULO.")
         acao_g = custom.split(":", 1)[1]
         if acao_g == "bugs":
             return resposta(manutencao_ia.texto_bugs())
@@ -5389,7 +5378,7 @@ def tratar_componente(interacao):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         if not eh_equipe_interacao(interacao):
-            return resposta("SOMENTE A EQUIPE REIVINDICA/FECHA TICKETS.")
+            return resposta("🔒 SOMENTE O PAULO REIVINDICA/FECHA TICKETS.")
         codigo = custom.split(":", 1)[1]
         try:
             if custom.startswith("ticket_claim:"):

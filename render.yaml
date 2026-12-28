@@ -54,6 +54,8 @@ services:
         value: "1586919208317620224"
       - key: DISCORD_FUNDADOR_ROLE_ID
         value: "1586169380738441406"
+      - key: DISCORD_OWNER_ID
+        value: "1571870753819730053"
       - key: LOJA_PIX_CHAVE
         sync: false
       - key: LOJA_PIX_RECEBEDOR

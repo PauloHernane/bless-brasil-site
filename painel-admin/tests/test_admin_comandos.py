@@ -12,50 +12,53 @@ MODERADOR = '1586021557568929875'
 HELPER = '1586918079760306341'
 
 
-def inter(tipo, data, roles):
+def inter(tipo, data, roles, paulo=False):
     return {'type': tipo, 'guild_id': d.GUILD_ID,
             'channel_id': d.ADMIN_COMANDOS_CHANNEL_ID,
-            'member': {'user': {'id': '222'}, 'roles': roles},
+            'member': {'user': {'id': d.OWNER_ID if paulo else '222'},
+                       'roles': roles, 'permissions': '8'},
             'data': data}
 
 
-def slash(roles):
-    return inter(2, {'name': 'admin-comandos', 'options': []}, roles)
+def slash(roles, paulo=False):
+    return inter(2, {'name': 'admin-comandos', 'options': []}, roles, paulo)
 
 
-def componente(custom, roles, values=None):
+def componente(custom, roles, values=None, paulo=False):
     data = {'custom_id': custom}
     if values:
         data['values'] = values
-    return inter(3, data, roles)
+    return inter(3, data, roles, paulo)
 
 
-def modal(acao, campos, roles):
+def modal(acao, campos, roles, paulo=False):
     return inter(5, {'custom_id': f'adm_modal:{acao}', 'components': [
         {'components': [{'custom_id': k, 'value': v}]}
-        for k, v in campos.items()]}, roles)
+        for k, v in campos.items()]}, roles, paulo)
 
 
 class T(unittest.TestCase):
     def test_so_admin_alto(self):
         for roles in ([], [MODERADOR], [HELPER]):
             r = d.tratar_interacao(slash(roles))
-            self.assertIn('NÍVEL ALTO', r['data']['content'])
+            self.assertIn('SOMENTE O PAULO', r['data']['content'])
             r = d.tratar_interacao(componente('adm_cat', roles, ['cidade']))
-            self.assertIn('NÍVEL ALTO', r['data']['content'])
+            self.assertIn('SOMENTE O PAULO', r['data']['content'])
         for cargo in d.ADMIN_ALTO_ROLE_IDS:
             r = d.tratar_interacao(slash([cargo]))
-            self.assertIn('COMANDOS DA ADMINISTRAÇÃO', r['data']['content'])
-            opcoes = r['data']['components'][0]['components'][0]['options']
-            self.assertEqual(len(opcoes), 10)  # + BLESS GUARDIA
+            self.assertIn('SOMENTE O PAULO', r['data']['content'])
+        r = d.tratar_interacao(slash([], paulo=True))
+        self.assertIn('COMANDOS DA ADMINISTRAÇÃO', r['data']['content'])
+        opcoes = r['data']['components'][0]['components'][0]['options']
+        self.assertGreaterEqual(len(opcoes), 12)
 
     def test_categoria_botoes_e_modal(self):
-        r = d.tratar_interacao(componente('adm_cat', [ADMIN], ['punicoes']))
+        r = d.tratar_interacao(componente('adm_cat', [ADMIN], ['punicoes'], paulo=True))
         ids = [c['custom_id'] for row in r['data']['components'][1:]
                for c in row['components']]
         self.assertIn('adm_act:banir', ids)
         self.assertIn('adm_act:cadeia', ids)
-        r = d.tratar_interacao(componente('adm_act:banir', [ADMIN]))
+        r = d.tratar_interacao(componente('adm_act:banir', [ADMIN], paulo=True))
         self.assertEqual(r['type'], 9)
         self.assertEqual(r['data']['custom_id'], 'adm_modal:banir')
 
@@ -66,7 +69,7 @@ class T(unittest.TestCase):
             'ok': True, 'msg': 'banido'}
         try:
             r = d.tratar_interacao(modal(
-                'banir', {'nick': 'Teste_Silva', 'motivo': 'RDM'}, [ADMIN]))
+                'banir', {'nick': 'Teste_Silva', 'motivo': 'RDM'}, [ADMIN], paulo=True))
         finally:
             d.painel.executar_acao = original
         self.assertIn('banido', r['data']['content'])
@@ -74,13 +77,13 @@ class T(unittest.TestCase):
         self.assertEqual(chamadas[0][1], 'Teste_Silva')
         # jogador comum nao executa nem pelo modal
         r = d.tratar_interacao(modal('banir', {'nick': 'Teste_Silva'}, []))
-        self.assertIn('NÍVEL ALTO', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
 
     def test_sensivel_so_fundador_e_confirmacao(self):
         campos = {'nick': 'Teste_Silva', 'quantidade': '100',
                   'confirmar': 'CONFIRMAR'}
         r = d.tratar_interacao(modal('eco-coins', campos, [ADMIN]))
-        self.assertIn('SOMENTE O FUNDADOR', r['data']['content'])
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
         chamadas = []
         original = d.painel.executar_acao
         d.painel.executar_acao = lambda *a: chamadas.append(a) or {
@@ -88,11 +91,11 @@ class T(unittest.TestCase):
         try:
             sem = dict(campos, confirmar='sim')
             r = d.tratar_interacao(modal('eco-coins', sem,
-                                         [d.FOUNDER_ROLE_ID]))
+                                         [d.FOUNDER_ROLE_ID], paulo=True))
             self.assertIn('NÃO EXECUTADO', r['data']['content'])
             self.assertEqual(chamadas, [])
             r = d.tratar_interacao(modal('eco-coins', campos,
-                                         [d.FOUNDER_ROLE_ID]))
+                                         [d.FOUNDER_ROLE_ID], paulo=True))
             self.assertIn('coins entregues', r['data']['content'])
             self.assertEqual(chamadas[0][0], 'dar_coins')
         finally:
