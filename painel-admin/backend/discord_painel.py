@@ -809,11 +809,12 @@ def anunciar_live(user, link):
     return row
 
 
-# Premios do codigo promocional: 1 por vez, a cada hora jogada (5h total)
+# Premios do codigo promocional: 4 premios, 1 por vez, em 5h jogadas.
 PREMIOS_CODIGO = [
-    (1, "R$ 50.000 na cidade"), (2, "5 Bless Coins"),
-    (3, "10 diamantes"), (4, "VIP Bronze 7 dias"),
-    (5, "15 Bless Coins + skin exclusiva do streamer"),
+    (1, "R$ 10.000 em mãos"),
+    (2, "R$ 10.000 na conta Pix"),
+    (3, "+1 level dentro do jogo"),
+    (5, "1 carro"),
 ]
 
 
@@ -876,10 +877,10 @@ def texto_codigo_progresso(nick):
                           (str(nick or "").strip(),)).fetchone()
     if not uso:
         return "NENHUM CÓDIGO ATIVO PARA ESTE NICK. USE `/codigo-usar`."
-    liberados = min(5, int(uso["horas"]))
+    liberados = sum(1 for hora, _ in PREMIOS_CODIGO if uso["horas"] >= hora)
     linhas = [f"🎁 **CÓDIGO {uso['codigo']} — {uso['nick']}**",
               f"HORAS JOGADAS: **{uso['horas']:.1f}h / 5h** · PRÊMIOS "
-              f"LIBERADOS: **{liberados}/5** (1 POR VEZ, A CADA HORA)"]
+              f"LIBERADOS: **{liberados}/4** (1 POR VEZ)"]
     for hora, premio in PREMIOS_CODIGO:
         estado = "✅ LIBERADO" if uso["horas"] >= hora else f"🔒 {hora}h"
         linhas.append(f"• {hora}h — {premio} [{estado}]")
@@ -943,8 +944,8 @@ def tratar_comando(interacao):
             f"🎁 **CÓDIGO PROMOCIONAL CRIADO: `{codigo}`** (STREAMER {nick})\n"
             "JOGADOR NOVO USA NO JOGO COM **/usarcodigo " + codigo + "** OU "
             "NO DISCORD COM `/codigo-usar`. JOGANDO **5 HORAS**, OS PRÊMIOS "
-            "LIBERAM **1 POR VEZ, A CADA HORA**: R$50 MIL → 5 COINS → 10 "
-            "DIAMANTES → VIP BRONZE 7 DIAS → 15 COINS + SKIN.")
+            "LIBERAM **1 POR VEZ**: 1H R$10 MIL EM MÃOS → 2H R$10 MIL "
+            "NA CONTA PIX → 3H +1 LEVEL → 5H 1 CARRO.")
     if nome == "codigo-usar":
         try:
             promo = usar_codigo_promo(user, opts.get("nick"),
@@ -954,7 +955,8 @@ def tratar_comando(interacao):
         return resposta(
             f"🎁 **CÓDIGO ATIVADO — {str(opts.get('codigo')).upper()}** DO "
             f"STREAMER **{promo['streamer_nick']}**\nJOGUE **5 HORAS** NA "
-            "CIDADE: A CADA HORA LIBERA **1 PRÊMIO**, RESGATE COM **/premio** "
+            "CIDADE: OS PRÊMIOS LIBERAM **1 POR VEZ** (1H, 2H, 3H E 5H), "
+            "RESGATE COM **/premio** "
             "DENTRO DO JOGO. PROGRESSO: `/codigo-progresso`.")
     if nome == "codigo-progresso":
         return resposta(texto_codigo_progresso(opts.get("nick")))
