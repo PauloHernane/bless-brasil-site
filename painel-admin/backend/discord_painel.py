@@ -43,6 +43,7 @@ import ia_hub
 import musica_discord
 import painel
 import jornal_bless
+import lari
 import manutencao_ia
 import midia_publicacao
 import pix_direto
@@ -2838,6 +2839,67 @@ def processar_avisos_admin_jogo(baixar=None, poster=None):
 _SINC_AVISOS_INICIADO = False
 
 
+# LARI na cidade: /lari do Dg_Games grava scriptfiles/Lari/ordem.ini;
+# aqui executa (somente Paulo) e grava resposta.ini para o jogo entregar.
+_LARI_CIDADE_SEQ = {"ultimo": 0}
+_SINC_LARI_INICIADO = False
+
+
+def processar_ordem_lari_cidade(baixar=None, escrever=None):
+    baixar = baixar or painel.optik_download
+    escrever = escrever or painel.optik_write
+    try:
+        dados = painel.parse_ini(baixar(
+            "/scriptfiles/Lari/ordem.ini").decode("utf-8", "replace"))
+    except Exception:
+        return {"processadas": 0}
+    try:
+        seq = int(dados.get("seq", 0))
+    except (TypeError, ValueError):
+        return {"processadas": 0}
+    if not seq or seq == _LARI_CIDADE_SEQ["ultimo"]:
+        return {"processadas": 0}
+    _LARI_CIDADE_SEQ["ultimo"] = seq
+    ordem = str(dados.get("ordem", "")).strip()
+    nick = str(dados.get("nick", "")).strip()
+    resposta = lari.executar_ordem(
+        ordem, origem="cidade", identidade=nick,
+        ator=f"cidade:{nick}")
+    # chat do jogo: sem markdown, uma linha
+    limpa = re.sub(r"[*_`#]", "", resposta).replace("\n", " | ")
+    corpo = (f"seq={seq}\r\nresposta={limpa[:480]}\r\n"
+             f"hora={int(time.time())}\r\n")
+    try:
+        escrever("/scriptfiles/Lari/resposta.ini",
+                 corpo.encode("utf-8", "replace"))
+    except Exception as exc:
+        return {"processadas": 1, "erro_resposta": type(exc).__name__}
+    return {"processadas": 1, "seq": seq}
+
+
+def iniciar_sincronizacao_lari():
+    global _SINC_LARI_INICIADO
+    if _SINC_LARI_INICIADO:
+        return False
+    _SINC_LARI_INICIADO = True
+    intervalo = max(10, int(os.environ.get("LARI_CIDADE_INTERVALO_SEG",
+                                           "15")))
+
+    def loop():
+        while True:
+            try:
+                r = processar_ordem_lari_cidade()
+                if r.get("processadas"):
+                    print(f"[lari] ordem da cidade seq={r.get('seq')}",
+                          flush=True)
+            except Exception as exc:
+                print(f"[lari] erro {type(exc).__name__}", flush=True)
+            time.sleep(intervalo)
+
+    threading.Thread(target=loop, daemon=True, name="lari-cidade").start()
+    return True
+
+
 def iniciar_sincronizacao_cartorio():
     cartorio_justica.iniciar_sincronizacao()
 
@@ -3285,6 +3347,34 @@ apk_manutencao.CONECTE = lambda: ia_hub.texto_conecte(
 apk_manutencao.AUDITAR = auditar
 apk_manutencao.LOG_ADMIN = _log_admin
 
+# LARI: IA maior, somente ordens do Paulo; manda no bot e nas IAs.
+LARI_ORDENS_CHANNEL_ID = os.environ.get(
+    "DISCORD_LARI_ORDENS_CHANNEL_ID", "1587168982962544892")
+lari.CONECTE_TEXTO = lambda: ia_hub.texto_conecte(
+    painel.contexto_ia_hub(), forcar=True)
+lari.CONECTE_DADOS = lambda: ia_hub.conectar_todos(
+    painel.contexto_ia_hub(), forcar=True)
+lari.EXECUTAR_JOGO = lambda acao, alvo, valor, motivo, ator: \
+    painel.executar_acao(acao, alvo, valor, motivo, ator)
+lari.RESUMO_CIDADE = resumo_texto
+lari.BOT_MANUTENCAO = bot_manutencao
+lari.GUARDIA = manutencao_ia
+lari.APK_MANUTENCAO = apk_manutencao
+lari.AUDITAR = auditar
+
+
+def _lari_log_escritorio(texto):
+    if not BOT_TOKEN:
+        return
+    _discord_rest("POST",
+                  f"/channels/{LARI_ORDENS_CHANNEL_ID}/messages",
+                  {"content": texto[:1900],
+                   "allowed_mentions": {"parse": []}},
+                  "Escritorio da Lari")
+
+
+lari.LOG_ESCRITORIO = _lari_log_escritorio
+
 
 def _sistema_bloqueado(sistema):
     """BOT MANUTENCAO desligou: sistema para de responder."""
@@ -3664,6 +3754,16 @@ def tratar_comando(interacao):
         auditar(ator, "conecte", "todos os sistemas")
         return resposta(ia_hub.texto_conecte(
             painel.contexto_ia_hub(), forcar=True))
+    if nome == "lari":
+        if not eh_paulo(interacao):
+            return resposta("🔒 A **LARI** SÓ OBEDECE AO PAULO.")
+        ordem = str(opts.get("ordem") or "").strip()
+        if not ordem:
+            return resposta(lari.texto_ajuda(),
+                            components=lari.componentes())
+        return resposta(lari.executar_ordem(
+            ordem, origem="discord", identidade=str(user.get("id")),
+            ator=ator), components=lari.componentes())
     if nome in ("menu", "inicio", "ajuda"):
         return resposta(texto_menu_principal(), components=componentes_menu())
     if nome in ("guardia", "guardia-bugs", "guardia-varredura",
@@ -5278,6 +5378,26 @@ def tratar_menu_modal(interacao):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("lari:"):
+        if not eh_paulo(interacao):
+            return resposta("🔒 A **LARI** SÓ OBEDECE AO PAULO.")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        acao_l = custom.split(":", 1)[1]
+        if acao_l in ("falar", "pesquisar"):
+            return {"type": 9, "data": lari.modal(acao_l)}
+        ordens_l = {"status": "Lari status",
+                    "monitorar": "Lari monitora tudo",
+                    "bugs": "Lari procura bugs",
+                    "tarefas": "Lari tarefas",
+                    "historico": "Lari historico"}
+        if acao_l in ordens_l:
+            return resposta(lari.executar_ordem(
+                ordens_l[acao_l], origem="discord",
+                identidade=str(user.get("id")), ator=ator),
+                components=lari.componentes())
+        return resposta("Botao da Lari nao reconhecido.")
     if custom.startswith("cartjust:"):
         return cartorio_justica.tratar_componente(
             interacao, resposta, eh_fundador(interacao))
@@ -5429,6 +5549,24 @@ def tratar_componente(interacao):
 
 def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("lari_modal:"):
+        if not eh_paulo(interacao):
+            return resposta("🔒 A **LARI** SÓ OBEDECE AO PAULO.")
+        respostas = {}
+        for row in interacao.get("data", {}).get("components", []):
+            for comp in row.get("components", []):
+                respostas[comp.get("custom_id", "")] = comp.get("value", "")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        if custom == "lari_modal:pesquisar":
+            ordem = "Lari pesquisa na internet " + str(
+                respostas.get("consulta", ""))
+        else:
+            ordem = str(respostas.get("ordem", ""))
+        return resposta(lari.executar_ordem(
+            ordem, origem="discord", identidade=str(user.get("id")),
+            ator=ator), components=lari.componentes())
     if custom.startswith("cartjust_modal:"):
         return cartorio_justica.tratar_modal(
             interacao, resposta, eh_fundador(interacao))
@@ -5646,7 +5784,9 @@ def _componente_lento(custom):
                           "guardia:varredura", "guardia:correcoes",
                           "apkmanut:status", "apkmanut:bugs",
                           "apkmanut:correcoes", "apkmanut:tarefas",
-                          "apkmanut:historico", "apkmanut:sistemas")):
+                          "apkmanut:historico", "apkmanut:sistemas",
+                          "lari:status", "lari:monitorar",
+                          "lari:bugs")):
         return True
     if custom == "menu_estacao":
         return True

@@ -655,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_somente_paulo": True,
                 "apk_manutencao": True,
                 "apk_manutencao_privado_fundador": True,
+                "lari_ia_maior": True,
+                "lari_somente_paulo": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/.well-known/bless-ia.json":
@@ -963,6 +965,7 @@ if __name__ == "__main__":
             discord_painel.iniciar_sincronizacao_ponto_jogo()
             discord_painel.iniciar_sincronizacao_avisos_admin()
             discord_painel.iniciar_sincronizacao_cartorio()
+            discord_painel.iniciar_sincronizacao_lari()
             import ia_discord
             ia_discord.iniciar_ia()
             import musica_discord
