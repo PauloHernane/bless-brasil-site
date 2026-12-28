@@ -45,6 +45,7 @@ import painel
 import jornal_bless
 import lari
 import manutencao_ia
+import manutencao_unificada
 import midia_publicacao
 import pix_direto
 import stone_pix
@@ -3275,6 +3276,50 @@ ACOES_ADMIN = {
                       None),
     "apk-sistemas": ("apk_manutencao",
                      "⚙️ SISTEMAS NESTA PASTA", 2, True, None),
+    "uni-status": ("manutencao_unificada",
+                   "🧭 STATUS DE TUDO (UNIFICADO)", 1, True, None),
+    "uni-conecte": ("manutencao_unificada",
+                    "🔌 CONECTE TUDO", 3, True, None),
+    "uni-mapa": ("manutencao_unificada",
+                 "🗺️ MAPA DE TODOS OS SERVIÇOS", 2, True, None),
+    "uni-varredura": ("manutencao_unificada",
+                      "🔎 VARREDURA GERAL UNIFICADA", 1, True,
+                      [_CONFIRMAR]),
+    "uni-bugs": ("manutencao_unificada", "🐞 BUGS ABERTOS", 2, True, None),
+    "uni-registrar-bug": ("manutencao_unificada",
+                          "➕ REGISTRAR BUG DE UM SERVIÇO", 3, True,
+                          [_campo("sistema",
+                                  "Serviço: apk/site/cidade/discord/"
+                                  "render/github/loja_pix/jornal"),
+                           _campo("titulo", "Bug em poucas palavras"),
+                           _campo("detalhe", "Detalhe do bug",
+                                  False, "", True),
+                           _campo("severidade",
+                                  "baixa/media/alta/critica", False)]),
+    "uni-corrigir": ("manutencao_unificada",
+                     "✅ CORRIGIR BUG (APROVAR COR-...)", 3, True,
+                     [_campo("codigo", "Código COR-..."), _CONFIRMAR]),
+    "uni-atualizacao": ("manutencao_unificada",
+                        "🔄 PEDIR ATUALIZAÇÃO DE UM SERVIÇO", 1, True,
+                        [_campo("sistema",
+                                "Serviço: apk/site/cidade/discord/"
+                                "render/github/loja_pix/jornal"),
+                         _campo("descricao", "O que a atualização muda",
+                                True, "", True), _CONFIRMAR]),
+    "uni-tarefas": ("manutencao_unificada", "📥 TAREFAS ABERTAS", 2,
+                    True, None),
+    "uni-historico": ("manutencao_unificada",
+                      "📜 HISTÓRICO UNIFICADO", 2, True, None),
+    "uni-sistema-ativar": ("manutencao_unificada",
+                           "🟢 ATIVAR SISTEMA", 3, True,
+                           [_campo("sistema", "ID do serviço/sistema"),
+                            _CONFIRMAR]),
+    "uni-sistema-desativar": ("manutencao_unificada",
+                              "🔴 DESATIVAR SISTEMA", 4, True,
+                              [_campo("sistema", "ID do serviço/sistema"),
+                               _campo("nome_exato",
+                                      "Digite o ID EXATO do serviço"),
+                               _CONFIRMAR]),
     "guardia-aprovar-correcao": ("manutencao",
                                  "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
                                  True,
@@ -3299,6 +3344,8 @@ CATEGORIAS_ADMIN = [
      "ACESSO TOTAL: BUGS, ORGS, FACÇÕES, MÁFIAS, SISTEMAS, CARGOS"),
     ("apk_manutencao", "📱 MANUTENÇÃO DO APK — SÓ PAULO",
      "ATUALIZAR E CORRIGIR BUGS DE VÁRIOS SISTEMAS NUM LUGAR SÓ"),
+    ("manutencao_unificada", "🧭 MANUTENÇÃO UNIFICADA — SÓ PAULO",
+     "APK, SITE, CIDADE E TODOS OS SERVIÇOS INTERLIGADOS"),
 ]
 
 
@@ -3346,6 +3393,18 @@ apk_manutencao.CONECTE = lambda: ia_hub.texto_conecte(
     painel.contexto_ia_hub(), forcar=False)
 apk_manutencao.AUDITAR = auditar
 apk_manutencao.LOG_ADMIN = _log_admin
+
+# MANUTENCAO UNIFICADA: central privada interligando todos os servicos.
+manutencao_unificada.APK = apk_manutencao
+manutencao_unificada.BOT = bot_manutencao
+manutencao_unificada.GUARDIA = manutencao_ia
+manutencao_unificada.CONECTE_DADOS = lambda: ia_hub.conectar_todos(
+    painel.contexto_ia_hub(), forcar=True)
+manutencao_unificada.CONECTE_TEXTO = lambda: ia_hub.texto_conecte(
+    painel.contexto_ia_hub(), forcar=True)
+manutencao_unificada.AVISOS = avisos_admin
+manutencao_unificada.AUDITAR = auditar
+manutencao_unificada.LOG_ADMIN = _log_admin
 
 # LARI: IA maior, somente ordens do Paulo; manda no bot e nas IAs.
 LARI_ORDENS_CHANNEL_ID = os.environ.get(
@@ -3494,6 +3553,43 @@ def _executar_apk_manutencao(acao, campos, ator):
     raise ValueError("Ação da manutenção do APK não reconhecida.")
 
 
+def _executar_unificada(acao, campos, ator):
+    """MANUTENCAO UNIFICADA: somente fundador (trava em _executar_admin)."""
+    if acao == "uni-status":
+        return manutencao_unificada.texto_status(ator)
+    if acao == "uni-conecte":
+        return manutencao_unificada.texto_conecte(ator)
+    if acao == "uni-mapa":
+        return manutencao_unificada.texto_mapa()
+    if acao == "uni-varredura":
+        return manutencao_unificada.varredura(ator)
+    if acao == "uni-bugs":
+        return manutencao_ia.texto_bugs()
+    if acao == "uni-registrar-bug":
+        return manutencao_unificada.registrar_bug(
+            campos.get("sistema"), campos.get("titulo"),
+            campos.get("detalhe"), campos.get("severidade"), ator)
+    if acao == "uni-corrigir":
+        return manutencao_unificada.corrigir(campos.get("codigo"), ator)
+    if acao == "uni-atualizacao":
+        return manutencao_unificada.pedir_atualizacao(
+            campos.get("sistema"), campos.get("descricao"), ator)
+    if acao == "uni-tarefas":
+        return manutencao_unificada.texto_tarefas()
+    if acao == "uni-historico":
+        return manutencao_unificada.texto_historico()
+    if acao in ("uni-sistema-ativar", "uni-sistema-desativar"):
+        sid = manutencao_unificada._servico(campos.get("sistema"))
+        if acao == "uni-sistema-desativar" and \
+                str(campos.get("nome_exato", "")).strip().lower() != sid:
+            raise ValueError(
+                f"NÃO EXECUTADO: digite o ID exato **{sid}** para "
+                "desativar o sistema.")
+        return manutencao_unificada.sistema_definir(
+            sid, acao == "uni-sistema-ativar", ator)
+    raise ValueError("Ação da manutenção unificada não reconhecida.")
+
+
 def _executar_admin(acao, campos, interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
@@ -3525,6 +3621,9 @@ def _executar_admin(acao, campos, interacao):
             return resposta(_executar_apk_manutencao(
                 acao, campos, ator),
                 components=apk_manutencao.componentes())
+        if acao.startswith("uni-"):
+            return resposta(_executar_unificada(acao, campos, ator),
+                            components=manutencao_unificada.componentes())
         if acao == "avisos-cidade":
             return resposta(avisos_admin.texto_ultimos())
         if acao == "avisos-status":
@@ -5403,6 +5502,37 @@ def tratar_componente(interacao):
             interacao, resposta, eh_fundador(interacao))
     if custom == "adm_cat" or custom.startswith("adm_act:"):
         return tratar_admin_componente(interacao)
+    if custom.startswith("unif:"):
+        if not eh_paulo(interacao):
+            return resposta("🔒 A MANUTENÇÃO UNIFICADA É SOMENTE DO "
+                            "PAULO.")
+        acao_u = custom.split(":", 1)[1]
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        modais_u = {"registrar-bug": "uni-registrar-bug",
+                    "corrigir": "uni-corrigir",
+                    "atualizacao": "uni-atualizacao",
+                    "varredura": "uni-varredura",
+                    "sistema-ativar": "uni-sistema-ativar",
+                    "sistema-desativar": "uni-sistema-desativar"}
+        if acao_u in modais_u:
+            return modal_admin(modais_u[acao_u])
+        if acao_u == "bot-manutencao":
+            return resposta(bot_manutencao.texto_status(),
+                            components=manutencao_unificada.componentes())
+        leituras_u = {"status": "uni-status", "conecte": "uni-conecte",
+                      "mapa": "uni-mapa", "bugs": "uni-bugs",
+                      "tarefas": "uni-tarefas",
+                      "historico": "uni-historico"}
+        if acao_u in leituras_u:
+            try:
+                return resposta(
+                    _executar_unificada(leituras_u[acao_u], {}, ator),
+                    components=manutencao_unificada.componentes())
+            except ValueError as exc:
+                return resposta("⚠️ " + str(exc))
+        return resposta("Botao nao reconhecido.")
     if custom.startswith("apkmanut:"):
         if not eh_fundador(interacao):
             return resposta("🔒 A MANUTENÇÃO DO APK É SOMENTE DO "
@@ -5782,6 +5912,9 @@ def _componente_lento(custom):
                           "menu:publicar-jornal", "menu:musica-",
                           "guardia:bugs", "guardia:status",
                           "guardia:varredura", "guardia:correcoes",
+                          "unif:status", "unif:conecte", "unif:mapa",
+                          "unif:bugs", "unif:tarefas", "unif:historico",
+                          "unif:bot-manutencao",
                           "apkmanut:status", "apkmanut:bugs",
                           "apkmanut:correcoes", "apkmanut:tarefas",
                           "apkmanut:historico", "apkmanut:sistemas",
