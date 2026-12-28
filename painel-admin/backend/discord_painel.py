@@ -38,6 +38,7 @@ import ia_discord
 import musica_discord
 import painel
 import jornal_bless
+import midia_publicacao
 import pix_direto
 import stone_pix
 
@@ -3168,6 +3169,37 @@ def tratar_comando(interacao):
                 guild_id, opts.get("volume")))
         except ValueError as exc:
             return resposta("⚠️ " + str(exc))
+    if nome in ("redacao", "publicar-materia"):
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS
+                or roles & midia_publicacao.CARGOS_MIDIA):
+            return resposta("✍️ SOMENTE O JORNAL/MÍDIA (BLESS NEWS) E A "
+                            "EQUIPE PUBLICAM MATÉRIA PARA A CIDADE.")
+        if nome == "redacao":
+            return resposta(midia_publicacao.texto_redacao(),
+                            components=midia_publicacao.componentes_redacao())
+        try:
+            materia = midia_publicacao.publicar_materia(
+                str(opts.get("bot") or ""), opts.get("titulo"),
+                opts.get("texto"), opts.get("participantes"),
+                autor_id=user.get("id"),
+                autor_nome=nick_membro(member, user))
+        except ValueError as exc:
+            return resposta("⚠️ " + str(exc))
+        bot_midia = midia_publicacao.BOTS[materia["bot"]]
+        auditar(ator, "publicar_materia",
+                f"{materia['codigo']} {materia['bot']}")
+        if materia["publicado"]:
+            return resposta(
+                f"📣 **MATÉRIA PUBLICADA — `{materia['codigo']}`**\n"
+                f"{bot_midia['nome']} ({bot_midia['apelido']}) em "
+                f"<#{materia['canal_id']}> com **@here** e os "
+                "participantes creditados.")
+        return resposta(
+            f"🕐 **MATÉRIA NA FILA — `{materia['codigo']}`**\n"
+            f"{bot_midia['nome']} ({bot_midia['apelido']}): sai em "
+            f"<#{materia['canal_id']}> com **@here** assim que o token "
+            "do bot estiver ativo no servidor do painel.")
     if nome == "jornal":
         edicao = jornal_bless.edicao_atual()
         payload = jornal_bless.payload_discord(edicao)
@@ -4092,6 +4124,8 @@ CANAIS_MENU = {
     "baixar": "1586918124320591935", "como_entrar": "1586918126694572093",
     "site": "1586959869179731990", "bless_news": "1586956385822965791",
     "jornal": "1586960826227494942", "compras": "1586920684573958245",
+    "materias": midia_publicacao.MATERIAS_CHANNEL_ID,
+    "redacao": midia_publicacao.REDACAO_CHANNEL_ID,
     "formularios": FORMULARIOS_CHANNEL_ID,
     "abrir_ticket": "1586918149050335274",
     "bate_ponto": "1586958733064278176",
@@ -4271,7 +4305,13 @@ def componentes_menu(categoria=None):
             _btn("🗞️ LER O JORNAL DE HOJE", "menu:jornal", 3),
             _link("📰 BLESS NEWS", _canal_link(CANAIS_MENU["bless_news"])),
             _link("🗞️ JORNAL IMPRESSO", _canal_link(CANAIS_MENU["jornal"])),
-            _link("🌐 SITE / NOVIDADES", SITE_OFICIAL_URL), voltar]}]
+            _link("🌐 SITE / NOVIDADES", SITE_OFICIAL_URL), voltar]},
+                  {"type": 1, "components": [
+                      _link("📣 MATÉRIAS DA CIDADE",
+                            _canal_link(CANAIS_MENU["materias"])),
+                      _btn("✍️ REDAÇÃO: PUBLICAR MATÉRIA", "menu:redacao", 3),
+                      _link("✍️ CANAL DA REDAÇÃO",
+                            _canal_link(CANAIS_MENU["redacao"]))]}]
     elif categoria == "ajuda":
         linhas = [_select_menu(categoria), {"type": 1, "components": [
             _link("❓ DÚVIDAS", _canal_link(CANAIS_MENU["duvidas"])),
@@ -4515,6 +4555,36 @@ def tratar_menu_componente(interacao):
         return resposta(texto_menu_principal(), components=componentes_menu())
     if acao.startswith("cat:"):
         return _resposta_categoria(acao.split(":", 1)[1], interacao)
+    if acao.startswith("midia-publicar:"):
+        bot_chave = acao.split(":", 1)[1]
+        if bot_chave not in midia_publicacao.BOTS:
+            return resposta("Bot da mídia não reconhecido.")
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS
+                or roles & midia_publicacao.CARGOS_MIDIA):
+            return resposta("✍️ SOMENTE O JORNAL/MÍDIA (BLESS NEWS) E A "
+                            "EQUIPE PUBLICAM MATÉRIA PARA A CIDADE.")
+        bot_midia = midia_publicacao.BOTS[bot_chave]
+        return {"type": 9, "data": {
+            "title": f"📣 PUBLICAR — {bot_midia['nome']}"[:45],
+            "custom_id": f"menu_modal:midia:{bot_chave}",
+            "components": [
+                {"type": 1, "components": [{
+                    "type": 4, "custom_id": "titulo",
+                    "label": "Título da matéria", "style": 1,
+                    "required": True, "min_length": 4, "max_length": 140,
+                    "placeholder": "Ex.: Praça cheia no Réveillon"}]},
+                {"type": 1, "components": [{
+                    "type": 4, "custom_id": "texto",
+                    "label": "Texto da matéria", "style": 2,
+                    "required": True, "min_length": 10, "max_length": 1800,
+                    "placeholder": "Conte o que aconteceu na cidade..."}]},
+                {"type": 1, "components": [{
+                    "type": 4, "custom_id": "participantes",
+                    "label": "Quem participou da matéria?", "style": 1,
+                    "required": True, "max_length": 500,
+                    "placeholder": "Nomes ou @ separados por vírgula"}]},
+            ]}}
     if acao in MENU_MODAIS:
         return modal_menu(acao)
     simples = {
@@ -4533,6 +4603,7 @@ def tratar_menu_componente(interacao):
         "equipe-punicoes": ("ia-punicoes", {}),
         "equipe-ponto": ("ponto-relatorio", {"periodo": "semana"}),
         "publicar-jornal": ("jornal-publicar", {}),
+        "redacao": ("redacao", {}),
         "fund-jogadores": ("jogadores", {}), "fund-cidade": ("cidade", {}),
         "fund-servidor": ("servidor", {}),
         "fund-relatorios": ("relatorios", {}), "fund-orgs": ("orgs", {}),
@@ -4587,6 +4658,12 @@ def tratar_menu_modal(interacao):
         return _via_comando(interacao, "cadastro", {
             "nick": campos.get("nick"), "organizacao": org_id,
             "leis_rp": campos.get("leis_rp", "").upper() == "SIM"})
+    if custom.startswith("menu_modal:midia:"):
+        bot_chave = custom.split(":", 2)[2]
+        return _via_comando(interacao, "publicar-materia", {
+            "bot": bot_chave, "titulo": campos.get("titulo"),
+            "texto": campos.get("texto"),
+            "participantes": campos.get("participantes")})
     acao = custom.split(":", 1)[1] if ":" in custom else ""
     if acao not in MENU_MODAIS:
         return resposta("Formulário não reconhecido.")
@@ -4828,7 +4905,7 @@ def tratar_modal(interacao):
 # recebe o "pensando" (type 5) na hora e a resposta e editada depois.
 # "formulario-lider" precisa ser imediato porque a resposta e um modal
 # (type 9); modal nao pode ser aberto depois de deferir a interacao.
-COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal",
+COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal", "redacao",
                     "admin-comandos", "ponto", "ponto-entrar", "ponto-sair",
                     "ponto-pausa", "ponto-status", "ponto-relatorio",
                     "painel", "loja", "catalogo", "comprar", "pedido",
