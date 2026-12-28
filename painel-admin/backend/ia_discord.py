@@ -365,6 +365,8 @@ CANAIS = {
     "loja": "1586920684573958245", "formularios": "1586943964714377336",
     "recrutamento_staff": "1586124605288882326",
     "ticket": "1586021683540533272",
+    "lives": "1586947694646001734",
+    "streamers": "1586947710689222686",
 }
 
 # (topico, canal, palavras-chave, resposta)
@@ -434,6 +436,10 @@ TOPICOS = [
      ["sugestao", "ideia", "melhoria"],
      "MANDE SUA IDEIA NO CANAL DE SUGESTÕES: O QUE É, ONDE FICA NA CIDADE "
      "E COMO AJUDA OS JOGADORES."),
+    ("streamers/lives", "lives",
+     ["live", "streamer", "stream", "transmissao", "divulgar minha"],
+     "DIVULGUE SUA LIVE DO BLESS BRASIL NO CANAL DE LIVES AO VIVO. "
+     "STREAMERS OFICIAIS FICAM NO CANAL DE STREAMERS OFICIAIS."),
     ("suporte", "ajuda",
      ["suporte", "ajuda", "ticket", "denuncia", "denunciar"],
      "ABRA UM TICKET NO CANAL DE PEDIR AJUDA COM FOTO/PRINT E A "

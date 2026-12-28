@@ -872,6 +872,27 @@ def definir_recrutamento(org_id, aberto=None, anunciar=None, ator="painel"):
     return next(i for i in recrutamento_status() if i["id"] == org_id)
 
 
+def sanitizar_anuncio(payload):
+    """Regra do Paulo: TODO anuncio no Discord sai com @here e SEM IP
+    (o APK ja entra direto). Remove IP:porta de qualquer texto e garante
+    o @here com mencao liberada."""
+    ip = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b")
+    def limpar(valor):
+        if isinstance(valor, str):
+            return ip.sub("", valor).replace("  ", " ").strip()
+        if isinstance(valor, list):
+            return [limpar(v) for v in valor]
+        if isinstance(valor, dict):
+            return {k: limpar(v) for k, v in valor.items()}
+        return valor
+    payload = limpar(payload)
+    conteudo = str(payload.get("content") or "")
+    if "@here" not in conteudo:
+        payload["content"] = ("@here " + conteudo).strip()
+    payload["allowed_mentions"] = {"parse": ["everyone"]}
+    return payload
+
+
 def anuncio_recrutamento_payload(org_id):
     nome, tipo = ORGANIZACOES_LIDER[org_id]
     cor, slogan, foco = TEMAS_RECRUTAMENTO[org_id]
@@ -908,6 +929,7 @@ def _postar_anuncio_discord(payload):
     if not BOT_TOKEN:
         raise ValueError("DISCORD_BOT_TOKEN nao configurado no backend")
     token = BOT_TOKEN if BOT_TOKEN.startswith("Bot ") else "Bot " + BOT_TOKEN
+    payload = sanitizar_anuncio(payload)
     req = urllib.request.Request(
         f"https://discord.com/api/v10/channels/{ANUNCIOS_CHANNEL_ID}/messages",
         data=json.dumps(payload, ensure_ascii=False).encode(), method="POST")
