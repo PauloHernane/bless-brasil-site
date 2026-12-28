@@ -579,6 +579,7 @@ class Handler(BaseHTTPRequestHandler):
                 "rede_orgs_discord": True, "bate_ponto": True,
                 "bless_news_ia": True, "musica_spotify": True,
                 "bless_news_site_discord_cidade": True,
+                "jornal_bless_brasil": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/bless-news.json":
@@ -587,6 +588,17 @@ class Handler(BaseHTTPRequestHandler):
                 "Access-Control-Allow-Origin":
                     "https://paulohernane.github.io",
                 "Cache-Control": "public, max-age=60"})
+        if rota == "/jornal.json":
+            import jornal_bless
+            return self.responder(200, jornal_bless.feed_publico(), extras={
+                "Access-Control-Allow-Origin":
+                    "https://paulohernane.github.io",
+                "Cache-Control": "public, max-age=300"})
+        if rota == "/jornal.html":
+            import jornal_bless
+            return self.responder(
+                200, jornal_bless.html_jornal().encode(), "text/html",
+                extras={"Cache-Control": "public, max-age=300"})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -820,6 +832,12 @@ if __name__ == "__main__":
                      (status_ponte() or {}).get("online", 0)),
             anunciador_cidade=lambda texto: executar_acao(
                 "anuncio", "", texto, "Bless News", "BlessNews").get("ok"))
+        import jornal_bless
+        jornal_bless.iniciar(
+            escritor_jogo=optik_write if OPT_KEY else None,
+            anunciador_cidade=lambda texto: executar_acao(
+                "anuncio", "", texto, "Jornal Bless Brasil",
+                "JornalBless").get("ok"))
         print("Agendador de recrutamento ligado (anuncio a cada 30 min "
               "para org/faccao solta).")
     except Exception as exc:

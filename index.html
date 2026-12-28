@@ -84,7 +84,7 @@
 <header>
   <div class="logo">Bless <span>Brasil</span><small>Roleplay · Rio de Janeiro</small></div>
   <nav>
-    <a href="#baixar">Baixar</a><a href="#novidades">Novidades</a><a href="#cidade">A Cidade</a>
+    <a href="#baixar">Baixar</a><a href="#novidades">Novidades</a><a href="#jornal">Jornal</a><a href="#cidade">A Cidade</a>
     <a href="#guia">Guia</a><a href="#regras">Regras</a><a href="#duvidas">Dúvidas</a>
     <a class="cta" href="#baixar">▶ Jogar agora</a>
   </nav>
@@ -158,6 +158,12 @@
     <div class="card"><h3>📱 Celular completo</h3><p>Banco, Pix, OLX, Instagram, TikTok, DETRAN, Uber e até falar com a Muse de dentro do jogo.</p></div>
     <div class="card"><h3>🏛️ Prefeito de verdade</h3><p>O prefeito controla impostos, salários e preços da cidade inteira. Política que mexe no seu bolso.</p></div>
   </div>
+</section>
+<section id="jornal">
+  <h2>🗞️ Jornal Bless Brasil</h2>
+  <p>O jornal impresso da cidade: edição diária às 8h com manchete e seções. Leia aqui, no Discord e nas bancas da cidade.</p>
+  <div id="jornal-bless" class="cards" aria-live="polite"></div>
+  <p><a class="btn alt" target="_blank" rel="noopener" href="https://bless-brasil-painel-admin.onrender.com/jornal.html">Abrir a folha completa (imprimir)</a></p>
 </section>
 
 <section id="cidade" class="alt">
@@ -268,6 +274,30 @@ fetch('https://bless-brasil-painel-admin.onrender.com/bless-news.json')
         p.textContent=i.titulo+(i.descricao?' — '+i.descricao:'');
         card.appendChild(h);card.appendChild(p);box.appendChild(card);
       });
+    });
+  }).catch(function(){});
+
+// Jornal Bless Brasil: edicao diaria do backend.
+fetch('https://bless-brasil-painel-admin.onrender.com/jornal.json')
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(d){
+    if(!d||!d.manchete)return;
+    var box=document.getElementById('jornal-bless');box.innerHTML='';
+    var capa=document.createElement('div');capa.className='card';
+    var h=document.createElement('h3');
+    h.textContent='🗞️ Edição Nº '+d.numero+' • '+d.data_extenso;
+    var p=document.createElement('p');p.textContent=d.manchete;
+    capa.appendChild(h);capa.appendChild(p);box.appendChild(capa);
+    (d.secoes||[]).slice(0,4).forEach(function(sec){
+      var card=document.createElement('div');card.className='card';
+      var hh=document.createElement('h3');hh.textContent=sec.titulo;
+      card.appendChild(hh);
+      (sec.itens||[]).slice(0,3).forEach(function(i){
+        var pp=document.createElement('p');
+        pp.textContent='• '+i.titulo+(i.descricao?' — '+i.descricao:'');
+        card.appendChild(pp);
+      });
+      box.appendChild(card);
     });
   }).catch(function(){});
 </script>

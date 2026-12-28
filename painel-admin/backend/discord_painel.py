@@ -37,6 +37,7 @@ import bate_ponto
 import ia_discord
 import musica_discord
 import painel
+import jornal_bless
 import pix_direto
 import stone_pix
 
@@ -3121,6 +3122,24 @@ def tratar_comando(interacao):
                 guild_id, opts.get("volume")))
         except ValueError as exc:
             return resposta("⚠️ " + str(exc))
+    if nome == "jornal":
+        edicao = jornal_bless.edicao_atual()
+        payload = jornal_bless.payload_discord(edicao)
+        return resposta(payload["content"].replace("@here\n", ""),
+                        ephemeral=False, embeds=payload["embeds"])
+    if nome == "jornal-publicar":
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE PUBLICA O JORNAL.")
+        resultado = jornal_bless.publicar(
+            escritor_jogo=painel.optik_write if painel.OPT_KEY else None,
+            forcar=bool(opts.get("forcar")))
+        return resposta(
+            f"🗞️ JORNAL BLESS BRASIL Nº {resultado['numero']} "
+            f"({resultado['data']}): Discord="
+            f"{'publicado' if resultado['discord'] else 'aguardando token'}"
+            f" • Jogo={'sincronizado' if resultado['jogo'] else 'pendente'}"
+            " • Site=publicado.")
     if nome == "ponto":
         return resposta(texto_painel_ponto(), components=botoes_ponto())
     if nome in ("ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status"):
@@ -4184,7 +4203,7 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
-COMANDOS_RAPIDOS = {"admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
+COMANDOS_RAPIDOS = {"jornal", "jornal-publicar", "admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
