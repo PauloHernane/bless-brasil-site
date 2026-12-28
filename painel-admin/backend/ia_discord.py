@@ -33,6 +33,7 @@ import threading
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict, deque
 from pathlib import Path
@@ -780,3 +781,69 @@ def verificar_nome_cadastro(nick_jogo, member):
         if cand and _nome_norm(cand) == alvo:
             return True, cand
     return False, candidatos[0] or user.get("username") or "?"
+
+
+# ---------------- Recrutamento de streamers: IA confere link real ----
+
+PLATAFORMAS_STREAM = {
+    "youtube.com": "YouTube", "www.youtube.com": "YouTube",
+    "m.youtube.com": "YouTube", "twitch.tv": "Twitch",
+    "www.twitch.tv": "Twitch", "tiktok.com": "TikTok",
+    "www.tiktok.com": "TikTok", "kwai.com": "Kwai",
+    "www.kwai.com": "Kwai", "kick.com": "Kick", "www.kick.com": "Kick",
+}
+
+
+def validar_link_streamer(link, nick, fetcher=None):
+    """Rigoroso: so plataforma conhecida, link de PERFIL/CANAL (nao video
+    solto nem encurtador), pagina responde e o nome/handle confere com o
+    nick ou com o @ do link. Retorna dict com nota e motivos."""
+    motivos = []
+    try:
+        url = urllib.parse.urlparse(str(link or "").strip())
+    except Exception:
+        return {"ok": False, "nota": 0, "motivos": ["link invalido"]}
+    host = (url.hostname or "").lower()
+    plataforma = PLATAFORMAS_STREAM.get(host)
+    if url.scheme not in ("http", "https") or not plataforma:
+        return {"ok": False, "nota": 0,
+                "motivos": ["plataforma nao aceita (use YouTube, Twitch, "
+                            "TikTok, Kwai ou Kick, sem encurtador)"]}
+    caminho = url.path.strip("/")
+    partes = [p for p in caminho.split("/") if p]
+    if not partes:
+        return {"ok": False, "nota": 10,
+                "motivos": ["link sem canal/perfil"]}
+    if plataforma == "YouTube" and partes[0] in ("watch", "shorts", "live"):
+        return {"ok": False, "nota": 20,
+                "motivos": ["mande o link do CANAL, nao de um video/live"]}
+    handle = partes[-1].lstrip("@")
+    nota = 40
+    if _nome_norm(handle) and _nome_norm(handle) in _nome_norm(nick) or \
+            _nome_norm(nick) in _nome_norm(handle):
+        nota += 25
+    else:
+        motivos.append("handle do link diferente do nick do personagem")
+    # Pagina real responde?
+    try:
+        if fetcher:
+            status, corpo = fetcher(str(link))
+        else:
+            req = urllib.request.Request(
+                str(link), headers={"User-Agent": "Mozilla/5.0 BlessBrasilIA"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                status = resp.status
+                corpo = resp.read(200000).decode("utf-8", "ignore")
+        if status == 200:
+            nota += 25
+            if _nome_norm(handle) in _nome_norm(corpo[:50000]):
+                nota += 10
+            else:
+                motivos.append("nome do canal nao confirmado na pagina")
+        else:
+            motivos.append(f"pagina respondeu {status}")
+    except Exception:
+        motivos.append("pagina do canal nao respondeu (link morto?)")
+    nota = max(0, min(100, nota))
+    return {"ok": nota >= 70, "nota": nota, "plataforma": plataforma,
+            "handle": handle, "motivos": motivos}

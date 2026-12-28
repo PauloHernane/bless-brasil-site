@@ -228,6 +228,10 @@ def db():
         organizacao_nome TEXT, discord_user_id TEXT, discord_username TEXT,
         nome_confere INTEGER, status TEXT, criado_em INTEGER,
         aprovado_por TEXT, aprovado_em INTEGER)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS streamers_cadastro(
+        id TEXT PRIMARY KEY, nick TEXT, plataforma TEXT, link TEXT,
+        nota_ia INTEGER, motivos TEXT, discord_user_id TEXT, status TEXT,
+        criado_em INTEGER, aprovado_por TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
         organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
         anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
@@ -674,6 +678,129 @@ def texto_cadastros(limite=10):
     return "\n".join(linhas)[:1900]
 
 
+CARGO_STREAMER = "1586021564405780520"
+CANAL_STREAMERS_ID = "1586947710689222686"
+CANAL_LIVES_ID = "1586947694646001734"
+
+
+def _dar_cargo(user_id, cargo, motivo):
+    if not BOT_TOKEN:
+        raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA DAR O CARGO.")
+    token = BOT_TOKEN if BOT_TOKEN.lower().startswith("bot ") else "Bot " + BOT_TOKEN
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/guilds/{GUILD_ID}/members/"
+        f"{user_id}/roles/{cargo}", method="PUT")
+    req.add_header("Authorization", token)
+    req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+    req.add_header("X-Audit-Log-Reason", urllib.request.quote(motivo[:120]))
+    with urllib.request.urlopen(req, timeout=15):
+        pass
+
+
+def criar_cadastro_streamer(nick, link, member):
+    nick = str(nick or "").strip()
+    if not NICK_OK.match(nick) or "_" not in nick:
+        raise ValueError("NICK INVÁLIDO. USE O PERSONAGEM EXATO Nome_Sobrenome.")
+    confere, nome_discord = ia_discord.verificar_nome_cadastro(nick, member)
+    if not confere:
+        raise ValueError(
+            f"NOME DO DISCORD ({nome_discord}) DIFERENTE DO PERSONAGEM "
+            f"({nick}). TROQUE O APELIDO PARA O NICK EXATO E TENTE DE NOVO.")
+    analise = ia_discord.validar_link_streamer(link, nick)
+    codigo = "STR-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+    user = member.get("user") or {}
+    with db() as con:
+        con.execute(
+            "INSERT INTO streamers_cadastro(id,nick,plataforma,link,nota_ia,"
+            "motivos,discord_user_id,status,criado_em) VALUES(?,?,?,?,?,?,?,?,?)",
+            (codigo, nick, analise.get("plataforma", "?"), str(link)[:300],
+             analise["nota"], "; ".join(analise["motivos"]),
+             str(user.get("id")),
+             "AGUARDANDO_APROVACAO" if analise["ok"] else "REPROVADO_IA",
+             int(time.time())))
+    auditar(f"discord:{user.get('id')}", "streamer_cadastro",
+            f"{codigo} {nick} nota={analise['nota']}")
+    return codigo, analise
+
+
+def aprovar_streamer(codigo, ator):
+    codigo = str(codigo or "").strip().upper()
+    with db() as con:
+        row = con.execute("SELECT * FROM streamers_cadastro WHERE id=?",
+                          (codigo,)).fetchone()
+    if not row:
+        raise ValueError("CADASTRO DE STREAMER NÃO ENCONTRADO.")
+    if row["status"] == "APROVADO":
+        return row, "JÁ ESTAVA APROVADO."
+    if row["status"] != "AGUARDANDO_APROVACAO":
+        raise ValueError("IA REPROVOU ESTE LINK. O STREAMER PRECISA MANDAR "
+                         "LINK REAL DO CANAL COM NOME CONFERINDO.")
+    try:
+        _dar_cargo(row["discord_user_id"], CARGO_STREAMER,
+                   f"Streamer aprovado {codigo}")
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("DISCORD RECUSOU O CARGO STREAMER (hierarquia do "
+                         f"bot). [{type(exc).__name__}]")
+    with db() as con:
+        con.execute("UPDATE streamers_cadastro SET status='APROVADO', "
+                    "aprovado_por=? WHERE id=?", (ator, codigo))
+    # anuncio no canal de streamers oficiais, @here e sem IP
+    payload = sanitizar_anuncio({
+        "content": f"@here 📺 **NOVO STREAMER OFICIAL — {row['nick']}** ➤ "
+                   f"{row['plataforma']}: {row['link']}"})
+    if BOT_TOKEN:
+        token = BOT_TOKEN if BOT_TOKEN.lower().startswith("bot ") else "Bot " + BOT_TOKEN
+        req = urllib.request.Request(
+            f"https://discord.com/api/v10/channels/{CANAL_STREAMERS_ID}/messages",
+            data=json.dumps(payload, ensure_ascii=False).encode(), method="POST")
+        req.add_header("Authorization", token)
+        req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=15):
+                pass
+        except Exception:
+            pass
+    auditar(ator, "streamer_aprovado", f"{codigo} {row['nick']}")
+    return row, (f"STREAMER {row['nick']} APROVADO: CARGO ➤ STREAMER + "
+                 "ANÚNCIO NO CANAL DE STREAMERS OFICIAIS.")
+
+
+def anunciar_live(user, link):
+    """Influenciador/streamer aprovado avisa a live: anuncio Discord com
+    link do perfil/live, @here e sem IP."""
+    with db() as con:
+        row = con.execute(
+            "SELECT * FROM streamers_cadastro WHERE discord_user_id=? AND "
+            "status='APROVADO' ORDER BY criado_em DESC",
+            (str(user.get("id")),)).fetchone()
+    if not row:
+        raise ValueError("SÓ STREAMER/INFLUENCIADOR APROVADO PODE ANUNCIAR "
+                         "LIVE. FAÇA `/streamer-cadastro` PRIMEIRO.")
+    link = str(link or row["link"]).strip()
+    analise = ia_discord.validar_link_streamer(link, row["nick"])
+    if not analise.get("plataforma"):
+        raise ValueError("LINK DE LIVE INVÁLIDO: " +
+                         "; ".join(analise["motivos"]))
+    payload = sanitizar_anuncio({
+        "content": f"@here 🔴 **{row['nick']} ESTÁ AO VIVO NO BLESS BRASIL!** "
+                   f"➤ {analise['plataforma']}: {link}"})
+    if not BOT_TOKEN:
+        raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA ANUNCIAR.")
+    token = BOT_TOKEN if BOT_TOKEN.lower().startswith("bot ") else "Bot " + BOT_TOKEN
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/channels/{CANAL_LIVES_ID}/messages",
+        data=json.dumps(payload, ensure_ascii=False).encode(), method="POST")
+    req.add_header("Authorization", token)
+    req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=15):
+        pass
+    auditar(f"discord:{user.get('id')}", "live_anunciada", row["nick"])
+    return row
+
+
 ADMIN_ACOES = {
     "expulsar": "kick", "banir": "ban", "desbanir": "desban",
     "congelar": "congelar", "descongelar": "descongelar", "curar": "curar",
@@ -721,6 +848,55 @@ def tratar_comando(interacao):
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
+    if nome == "streamer-cadastro":
+        try:
+            codigo, analise = criar_cadastro_streamer(
+                opts.get("nick"), opts.get("link"), member)
+        except ValueError as exc:
+            return resposta(str(exc))
+        if not analise["ok"]:
+            return resposta(
+                f"❌ **REPROVADO PELA IA — `{codigo}` (NOTA {analise['nota']}/100)**\n"
+                + "\n".join("• " + m for m in analise["motivos"])
+                + "\nMANDE O LINK REAL DO SEU CANAL, COM O NOME IGUAL AO "
+                  "PERSONAGEM, E TENTE DE NOVO.")
+        ia_discord._postar_log(
+            f"📺 **STREAMER** `{codigo}` <@{user.get('id')}> — "
+            f"{opts.get('nick')} nota IA {analise['nota']}/100 "
+            f"({analise['plataforma']}). EQUIPE: `/streamer-aprovar`.")
+        return resposta(
+            f"✅ **LINK CONFERIDO PELA IA — `{codigo}` (NOTA {analise['nota']}/100)**\n"
+            "AGUARDE A EQUIPE APROVAR: VOCÊ RECEBE O CARGO ➤ STREAMER E O "
+            "ANÚNCIO COM SEU PERFIL. DEPOIS, ANUNCIE LIVE COM `/live-avisar` "
+            "E DENTRO DO JOGO COM **/live**.")
+    if nome in ("streamers", "streamer-aprovar"):
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE APROVA STREAMERS.")
+        if nome == "streamers":
+            with db() as con:
+                rows = con.execute(
+                    "SELECT * FROM streamers_cadastro ORDER BY criado_em DESC "
+                    "LIMIT 10").fetchall()
+            if not rows:
+                return resposta("NENHUM CADASTRO DE STREAMER.")
+            return resposta("**📺 STREAMERS**\n" + "\n".join(
+                f"• `{r['id']}` **{r['nick']}** {r['plataforma']} nota "
+                f"{r['nota_ia']}/100 | {r['status']}" for r in rows))
+        try:
+            row, msg = aprovar_streamer(opts.get("codigo"), ator)
+        except ValueError as exc:
+            return resposta("⚠️ " + str(exc))
+        return resposta(f"✅ `{row['id']}` — {msg}")
+    if nome == "live-avisar":
+        try:
+            row = anunciar_live(user, opts.get("link", ""))
+        except ValueError as exc:
+            return resposta(str(exc))
+        except Exception as exc:
+            return resposta(f"⚠️ NÃO CONSEGUI ANUNCIAR ({type(exc).__name__}).")
+        return resposta(f"🔴 **LIVE ANUNCIADA, {row['nick']}!** @here NO "
+                        "CANAL DE LIVES AO VIVO.")
     if nome == "cadastro":
         try:
             codigo, confere, nome_discord, nome_org = criar_cadastro(
@@ -1548,7 +1724,8 @@ def tratar_modal(interacao):
 
 COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
-                    "cadastros", "cadastro-aprovar",
+                    "cadastros", "cadastro-aprovar", "streamer-cadastro",
+                    "streamers", "streamer-aprovar", "live-avisar",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios"}
