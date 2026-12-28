@@ -572,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
                 "tickets_jogo_discord": True,
+                "rede_orgs_discord": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):

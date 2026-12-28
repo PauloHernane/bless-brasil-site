@@ -61,6 +61,8 @@ CANAIS_SEM_APAGAR = {LOG_CHANNEL_ID, ANALISE_CHANNEL_ID,
 
 ESTADO = {"gateway": "desligado", "ultimo_evento": None, "mensagens": 0,
           "punicoes": 0, "erro": None}
+# discord_painel registra: guild_id -> registro da org vinculada ou None.
+REDE_GUILD_INFO = None
 
 
 def _token():
@@ -83,6 +85,9 @@ def db():
         id TEXT PRIMARY KEY, discord_user_id TEXT, username TEXT,
         canal_id TEXT, categoria TEXT, gravidade INTEGER, acao TEXT,
         timeout_seg INTEGER, trecho TEXT, status TEXT, criado_em INTEGER)""")
+    colunas = {r[1] for r in con.execute("PRAGMA table_info(ia_punicoes)")}
+    if "guild_id" not in colunas:
+        con.execute("ALTER TABLE ia_punicoes ADD COLUMN guild_id TEXT")
     con.execute("""CREATE TABLE IF NOT EXISTS ia_apelos(
         id INTEGER PRIMARY KEY AUTOINCREMENT, punicao_id TEXT,
         discord_user_id TEXT, motivo TEXT, status TEXT, criado_em INTEGER)""")
@@ -90,15 +95,18 @@ def db():
 
 
 def registrar_punicao(user_id, username, canal_id, categoria, gravidade,
-                      acao, timeout_seg, trecho):
+                      acao, timeout_seg, trecho, guild_id=None):
     codigo = "IA-" + "".join(secrets.choice(
         "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
     with db() as con:
         con.execute(
-            "INSERT INTO ia_punicoes VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO ia_punicoes(id,discord_user_id,username,canal_id,"
+            "categoria,gravidade,acao,timeout_seg,trecho,status,criado_em,"
+            "guild_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (codigo, str(user_id), str(username)[:60], str(canal_id),
              categoria, gravidade, acao, timeout_seg,
-             str(trecho)[:200], "ativa", int(time.time())))
+             str(trecho)[:200], "ativa", int(time.time()),
+             str(guild_id or GUILD_ID)))
     ESTADO["punicoes"] += 1
     return codigo
 
@@ -170,7 +178,9 @@ def texto_status():
             "GOLPE/AMEAÇA/DADOS PESSOAIS: TIMEOUT MAIOR + ALERTA À EQUIPE.\n"
             "• EQUIPE E BOTS NUNCA SÃO PUNIDOS. APELO: `/apelar`.\n"
             "• RECRUTAMENTO: FASE 2 SÓ PASSA COM **90%+**; FASES 1 E 3 "
-            "RECEBEM PARECER DA IA NO CANAL DE ANÁLISE.")
+            "RECEBEM PARECER DA IA NO CANAL DE ANÁLISE.\n"
+            "• REDE: A MESMA IA ATENDE O DISCORD GERAL E OS DISCORDS "
+            "VINCULADOS DAS ORGANIZAÇÕES/FACÇÕES.")
 
 
 # ---------------- Analise de mensagem ----------------
@@ -487,19 +497,29 @@ def _rest(metodo, caminho, payload=None, motivo=None):
         return json.loads(corpo) if corpo else {}
 
 
-def _postar_log(texto):
-    try:
-        _rest("POST", f"/channels/{LOG_CHANNEL_ID}/messages",
-              {"content": texto[:1900],
-               "allowed_mentions": {"parse": []}})
-    except Exception as exc:
-        print(f"[ia] log falhou {type(exc).__name__}", flush=True)
+def _postar_log(texto, guild_id=None):
+    destinos = [LOG_CHANNEL_ID]
+    if guild_id and str(guild_id) != str(GUILD_ID) and REDE_GUILD_INFO:
+        try:
+            rede = REDE_GUILD_INFO(str(guild_id)) or {}
+            canal = (rede.get("canais") or {}).get("ia_logs")
+            if canal:
+                destinos.append(str(canal))
+        except Exception:
+            pass
+    for canal_id in destinos:
+        try:
+            _rest("POST", f"/channels/{canal_id}/messages",
+                  {"content": texto[:1900],
+                   "allowed_mentions": {"parse": []}})
+        except Exception as exc:
+            print(f"[ia] log falhou {type(exc).__name__}", flush=True)
 
 
-def _timeout(user_id, segundos, motivo):
+def _timeout(user_id, segundos, motivo, guild_id=None):
     from datetime import datetime, timedelta, timezone
     ate = (datetime.now(timezone.utc) + timedelta(seconds=segundos))
-    _rest("PATCH", f"/guilds/{GUILD_ID}/members/{user_id}",
+    _rest("PATCH", f"/guilds/{guild_id or GUILD_ID}/members/{user_id}",
           {"communication_disabled_until":
            ate.strftime("%Y-%m-%dT%H:%M:%S.000Z")}, motivo=motivo)
 
@@ -516,7 +536,10 @@ def _responder_no_chat(msg, autor):
         return {"ok": True, "resposta_segurada": topico}
     _ULTIMA_RESPOSTA[chave] = agora
     texto = f"🤖 <@{autor.get('id')}> {resposta}"
-    if str(msg.get("channel_id")) != canal_id:
+    if str(msg.get("guild_id")) != str(GUILD_ID):
+        texto += ("\n👉 ESTE DISCORD É INTERLIGADO AO GERAL BLESS BRASIL; "
+                  "PARA ATENDIMENTO USE O CANAL ABRIR-TICKET DAQUI.")
+    elif str(msg.get("channel_id")) != canal_id:
         texto += f"\n👉 CANAL CERTO PARA ISSO: <#{canal_id}>"
     if configurada() and IA_MODO == "punir":
         try:
@@ -537,11 +560,26 @@ AO_MENSAGEM_TICKET = None
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
-    if autor.get("bot") or str(msg.get("guild_id")) != str(GUILD_ID):
+    guild_id = str(msg.get("guild_id") or "")
+    rede = None
+    if guild_id != str(GUILD_ID):
+        if REDE_GUILD_INFO:
+            try:
+                rede = REDE_GUILD_INFO(guild_id)
+            except Exception:
+                rede = None
+        if not rede:
+            return {"ignorado": "bot/fora da guild"}
+    if autor.get("bot"):
         return {"ignorado": "bot/fora da guild"}
     member = msg.get("member") or {}
     roles = {str(r) for r in member.get("roles", [])}
-    eh_equipe = bool(roles & STAFF_ROLE_IDS)
+    try:
+        perms = int(member.get("permissions") or 0)
+    except Exception:
+        perms = 0
+    eh_equipe = bool(roles & STAFF_ROLE_IDS) or bool(
+        perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
     if AO_MENSAGEM_TICKET is not None:
@@ -564,7 +602,7 @@ def processar_mensagem(msg):
     acao, timeout, alerta = decidir_punicao(gravidade, anteriores)
     codigo = registrar_punicao(
         autor.get("id"), autor.get("username"), msg.get("channel_id"),
-        categoria, gravidade, acao, timeout, content)
+        categoria, gravidade, acao, timeout, content, guild_id)
     resultado = {"codigo": codigo, "categoria": categoria,
                  "gravidade": gravidade, "acao": acao, "timeout": timeout,
                  "alerta_equipe": alerta, "apagou": False,
@@ -586,7 +624,7 @@ def processar_mensagem(msg):
     if timeout:
         try:
             _timeout(autor.get("id"), timeout,
-                     f"IA Bless {codigo}: {categoria}")
+                     f"IA Bless {codigo}: {categoria}", guild_id)
             resultado["timeout_aplicado"] = True
         except Exception as exc:
             # Sem permissao MODERATE_MEMBERS ou hierarquia: registra e avisa.
@@ -607,7 +645,7 @@ def processar_mensagem(msg):
         + (f" · ⚠️ timeout não aplicado ({resultado['erro_timeout']}): "
            "falta permissão/hierarquia do bot"
            if resultado.get("erro_timeout") else "")
-        + f"\nTrecho: {str(content)[:160]}")
+        + f"\nTrecho: {str(content)[:160]}", guild_id)
     return resultado
 
 

@@ -33,6 +33,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import bate_ponto
 import ia_discord
 import painel
 import pix_direto
@@ -305,6 +306,22 @@ def db():
             # Banco antigo com duplicidade nao pode derrubar o backend;
             # a reserva nova usa BEGIN IMMEDIATE e nao cria outra.
             pass
+    con.execute("""CREATE TABLE IF NOT EXISTS rede_orgs(
+        organizacao_id TEXT PRIMARY KEY, guild_id TEXT UNIQUE,
+        guild_nome TEXT, invite_url TEXT, canais TEXT, cargos TEXT,
+        status TEXT NOT NULL DEFAULT 'NAO_VINCULADO',
+        criado_por TEXT, atualizado_em INTEGER)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS rede_ticket_mirrors(
+        ticket_id TEXT NOT NULL, organizacao_id TEXT NOT NULL,
+        message_id TEXT, criado_em INTEGER,
+        PRIMARY KEY(ticket_id, organizacao_id))""")
+    colunas_rede = {r[1] for r in con.execute(
+        "PRAGMA table_info(tickets_players)")}
+    for nome_c, tipo_c in (("origem_guild_id", "TEXT"),
+                           ("organizacao_id", "TEXT")):
+        if nome_c not in colunas_rede:
+            con.execute(
+                f"ALTER TABLE tickets_players ADD COLUMN {nome_c} {tipo_c}")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -662,6 +679,113 @@ CARGOS_ORG = {
     "mafia-da-colina": "1586948819168403476",
     "mafia-do-litoral": "1586948821718667406",
 }
+
+
+
+# ---------------- Bate-ponto (orgs + administracao) ----------------
+
+def nick_membro(member, user):
+    nick = str(member.get("nick") or user.get("global_name")
+               or user.get("username") or "").strip()
+    return nick[:24]
+
+
+def org_do_membro(member):
+    """Org pelo cargo do Discord; equipe cai na administracao."""
+    roles = {str(r) for r in member.get("roles", [])}
+    for org_id, cargo in CARGOS_ORG.items():
+        if cargo in roles:
+            return bate_ponto.normalizar_org(org_id)
+    if roles & STAFF_ROLE_IDS:
+        return "administracao"
+    return None
+
+
+def pode_ponto(member, org_id):
+    roles = {str(r) for r in member.get("roles", [])}
+    if org_id == "administracao":
+        return bool(roles & STAFF_ROLE_IDS)
+    cargo = next((c for o, c in CARGOS_ORG.items()
+                  if bate_ponto.normalizar_org(o) == org_id), None)
+    return bool(cargo and cargo in roles) or bool(roles & STAFF_ROLE_IDS)
+
+
+def botoes_ponto():
+    return [{"type": 1, "components": [
+        {"type": 3, "custom_id": "ponto_org",
+         "placeholder": "🕐 ESCOLHA SUA ORGANIZAÇÃO / FACÇÃO",
+         "options": [{"label": nome[:100], "value": org_id,
+                      "description": tipo[:100]}
+                     for org_id, (nome, tipo)
+                     in bate_ponto.ORGANIZACOES.items()]}]},
+        {"type": 1, "components": [
+            {"type": 2, "style": 4, "label": "🔴 SAIR DE SERVIÇO",
+             "custom_id": "ponto:sair"},
+            {"type": 2, "style": 2, "label": "⏸️ PAUSA / VOLTAR",
+             "custom_id": "ponto:pausa"},
+            {"type": 2, "style": 1, "label": "🕐 MEU PONTO",
+             "custom_id": "ponto:status"}]}]
+
+
+def texto_painel_ponto():
+    return ("🕐 **BATE-PONTO — BLESS BRASIL**\n"
+            "TODAS AS ORGANIZAÇÕES, FACÇÕES, MÁFIAS E A ADMINISTRAÇÃO.\n\n"
+            "🟢 **ENTRAR:** escolha sua organização/facção no menu abaixo.\n"
+            "⏸️ **PAUSA:** pausa não conta hora. Toque de novo para voltar.\n"
+            "🔴 **SAIR:** fecha o turno e soma suas horas.\n"
+            "📊 **MEU PONTO:** horas de hoje, da semana e do mês.\n\n"
+            "TAMBÉM NO JOGO: **/ponto** (clicável), **/pontoentrar**, "
+            "**/pontosair**, **/pontohoras**.\n"
+            "⚠️ TURNO ESQUECIDO ABERTO HÁ MAIS DE 12H FECHA SOZINHO "
+            "CONTANDO NO MÁXIMO 12H.")
+
+
+def acao_ponto(acao, member, user, org_id=None):
+    nick = nick_membro(member, user)
+    if not nick:
+        return resposta("TROQUE SEU APELIDO NO DISCORD PARA O NICK EXATO "
+                        "DO JOGO E TENTE DE NOVO.")
+    try:
+        if acao == "entrar":
+            org_id = bate_ponto.normalizar_org(org_id or org_do_membro(member))
+            if not org_id:
+                return resposta("VOCÊ AINDA NÃO TEM CARGO DE ORGANIZAÇÃO. "
+                                "FAÇA O `/cadastro` E AGUARDE APROVAÇÃO.")
+            if not pode_ponto(member, org_id):
+                nome = bate_ponto.ORGANIZACOES[org_id][0]
+                return resposta(f"VOCÊ NÃO TEM O CARGO DA {nome}. "
+                                "BATA PONTO SÓ NA SUA ORGANIZAÇÃO.")
+            row, _ = bate_ponto.entrar(nick, org_id,
+                                       discord_user_id=str(user.get("id")))
+            auditar(f"discord:{user.get('id')}", "ponto_entrada",
+                    f"{nick} {org_id}")
+            return resposta(
+                f"🟢 **ENTRADA REGISTRADA — {row['organizacao_nome']}**\n"
+                f"**{nick}** de serviço desde "
+                f"{bate_ponto.hora_texto(row['entrada_em'])}. Bom trabalho!\n"
+                + bate_ponto.texto_status(nick))
+        if acao == "sair":
+            row, _ = bate_ponto.sair(nick)
+            auditar(f"discord:{user.get('id')}", "ponto_saida", nick)
+            return resposta(
+                f"🔴 **SAÍDA REGISTRADA — {row['organizacao_nome']}**\n"
+                f"Turno de **{bate_ponto.tempo_texto(row['trabalhado_seg'])}** "
+                f"({bate_ponto.hora_texto(row['entrada_em'])} → "
+                f"{bate_ponto.hora_texto(row['saida_em'])}).\n"
+                + bate_ponto.texto_status(nick))
+        if acao == "pausa":
+            aberto = bate_ponto.turno_aberto(nick)
+            if aberto and aberto["pausa_inicio"]:
+                bate_ponto.voltar(nick)
+                return resposta("▶️ **VOLTOU DA PAUSA.** O relógio voltou a "
+                                "contar.\n" + bate_ponto.texto_status(nick))
+            bate_ponto.pausar(nick)
+            return resposta("⏸️ **PAUSA REGISTRADA.** Pausa não conta hora. "
+                            "Toque de novo para voltar.")
+        return resposta(bate_ponto.texto_status(nick),
+                        components=botoes_ponto())
+    except ValueError as exc:
+        return resposta(str(exc))
 
 
 def criar_cadastro(nick, org_id, member):
@@ -1511,7 +1635,8 @@ def _publicar_ticket_discord(codigo):
 
 
 def criar_ticket(tipo, nick, descricao, user=None, origem="discord",
-                 origem_id=None, contexto=""):
+                 origem_id=None, contexto="", origem_guild_id=None,
+                 organizacao_id=None):
     if tipo not in TIPOS_TICKET:
         raise ValueError("categoria de ticket invalida")
     if origem not in ("discord", "jogo"):
@@ -1572,11 +1697,13 @@ def criar_ticket(tipo, nick, descricao, user=None, origem="discord",
         con.execute(
             "INSERT INTO tickets_players(id,tipo,nick,descricao,prioridade,"
             "discord_user_id,discord_username,canal_id,status,criado_em,"
-            "protocolo,origem,origem_id,contexto,atualizado_em) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "protocolo,origem,origem_id,contexto,atualizado_em,"
+            "origem_guild_id,organizacao_id) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (codigo, tipo, nick, descricao[:1000], prioridade,
              str(user.get("id") or ""), str(user.get("username", "")), "",
-             "ABERTO", agora, protocolo, origem, origem_id, contexto, agora))
+             "ABERTO", agora, protocolo, origem, origem_id, contexto, agora,
+             str(origem_guild_id or GUILD_ID), organizacao_id))
         con.commit()
     except Exception:
         con.rollback()
@@ -1981,6 +2108,592 @@ def iniciar_sincronizacao_tickets_jogo():
 ia_discord.AO_MENSAGEM_TICKET = registrar_resposta_ticket
 
 
+# ---------------- Rede de Discords das organizacoes ----------------
+# Um unico bot/IA/backend atende o Discord geral e os Discords de cada
+# organizacao/faccao. O Discord so deixa o bot CRIAR servidor enquanto
+# ele estiver em menos de 10 guilds e o servidor nasce do bot; por isso
+# /rede-criar cria quando possivel e, no limite, /rede-convite +
+# /rede-vincular liga um servidor criado pelo fundador/lider com o
+# mesmo bot. Nada e apagado: configurar e idempotente.
+REDE_PERM_BASICA = 1024 | 2048 | 65536 | 32768 | 64 | (1 << 20) | (1 << 21)
+REDE_PERM_MOD = REDE_PERM_BASICA | 8192 | 16384 | 2 | (1 << 22) | (1 << 24) | (1 << 40)
+REDE_PERM_ADMIN = 8
+REDE_BOT_PERMISSIONS = (8 | 16 | 32 | 1 | 8192 | 131072 | 268435456
+                        | (1 << 40))
+
+
+def _rede_norm(nome):
+    return ia_discord._norm(nome).replace(" ", "")
+
+
+def rede_convite_bot():
+    return ("https://discord.com/oauth2/authorize?client_id=" + APP_ID +
+            "&scope=bot%20applications.commands&permissions=" +
+            str(REDE_BOT_PERMISSIONS))
+
+
+def rede_por_guild(guild_id):
+    if not guild_id or str(guild_id) == GUILD_ID:
+        return None
+    try:
+        with db() as con:
+            row = con.execute(
+                "SELECT * FROM rede_orgs WHERE guild_id=? AND status='ATIVO'",
+                (str(guild_id),)).fetchone()
+    except Exception:
+        return None
+    if not row:
+        return None
+    item = dict(row)
+    for campo in ("canais", "cargos"):
+        try:
+            item[campo] = json.loads(item.get(campo) or "{}")
+        except Exception:
+            item[campo] = {}
+    return item
+
+
+def rede_registro(org_id):
+    with db() as con:
+        row = con.execute("SELECT * FROM rede_orgs WHERE organizacao_id=?",
+                          (org_id,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    for campo in ("canais", "cargos"):
+        try:
+            item[campo] = json.loads(item.get(campo) or "{}")
+        except Exception:
+            item[campo] = {}
+    return item
+
+
+def _rede_salvar(org_id, guild_id, guild_nome, invite_url, canais, cargos,
+                 ator):
+    with db() as con:
+        con.execute(
+            "INSERT INTO rede_orgs(organizacao_id,guild_id,guild_nome,"
+            "invite_url,canais,cargos,status,criado_por,atualizado_em) "
+            "VALUES(?,?,?,?,?,?,'ATIVO',?,?) "
+            "ON CONFLICT(organizacao_id) DO UPDATE SET guild_id=excluded.guild_id,"
+            "guild_nome=excluded.guild_nome,invite_url=excluded.invite_url,"
+            "canais=excluded.canais,cargos=excluded.cargos,status='ATIVO',"
+            "atualizado_em=excluded.atualizado_em",
+            (org_id, str(guild_id), guild_nome, invite_url,
+             json.dumps(canais), json.dumps(cargos), ator, int(time.time())))
+
+
+def _rede_garantir_cargo(guild_id, roles, nome, cor, permissoes):
+    achado = next((r for r in roles
+                   if _rede_norm(r.get("name")) == _rede_norm(nome)), None)
+    if achado:
+        return achado
+    try:
+        novo = _discord_rest("POST", f"/guilds/{guild_id}/roles", {
+            "name": nome, "color": cor, "hoist": True, "mentionable": True,
+            "permissions": str(permissoes)}, "Rede Bless Brasil: cargo")
+    except Exception:
+        # Sem poder conceder Administrator etc.: cria basico e a equipe
+        # ajusta a hierarquia; nunca derruba a configuracao inteira.
+        novo = _discord_rest("POST", f"/guilds/{guild_id}/roles", {
+            "name": nome, "color": cor, "hoist": True, "mentionable": True,
+            "permissions": str(REDE_PERM_BASICA)}, "Rede Bless Brasil: cargo")
+    roles.append(novo)
+    return novo
+
+
+def _rede_overwrites(guild_id, cargos, modo):
+    ver = 1024 | 65536
+    enviar = ver | 2048 | 32768 | 64
+    if modo == "aberto":
+        return []
+    ow = [{"id": str(guild_id), "type": 0, "allow": "0", "deny": "1024"}]
+    if modo == "readonly":
+        ow[0] = {"id": str(guild_id), "type": 0, "allow": str(ver),
+                 "deny": "2048"}
+        nomes = ("fundador", "administrador", "moderador", "lider")
+    elif modo == "membros":
+        nomes = ("fundador", "administrador", "moderador", "lider",
+                 "sublider", "membro")
+    elif modo == "equipe":
+        nomes = ("fundador", "administrador", "moderador", "lider")
+    else:  # superiores
+        nomes = ("fundador", "administrador", "moderador")
+    for nome in nomes:
+        if cargos.get(nome):
+            ow.append({"id": str(cargos[nome]), "type": 0,
+                       "allow": str(enviar | 8192 | 16384), "deny": "0"})
+    return ow
+
+
+def _rede_garantir_canal(guild_id, channels, nome, tipo, parent_id,
+                         cargos, modo, topico=""):
+    achado = next((c for c in channels if c.get("type") == tipo
+                   and _rede_norm(c.get("name")) == _rede_norm(nome)), None)
+    corpo = {"name": nome, "type": tipo,
+             "permission_overwrites": _rede_overwrites(guild_id, cargos, modo)}
+    if parent_id:
+        corpo["parent_id"] = str(parent_id)
+    if topico and tipo == 0:
+        corpo["topic"] = topico[:1024]
+    if achado:
+        try:
+            atualizado = _discord_rest(
+                "PATCH", f"/channels/{achado['id']}",
+                {k: v for k, v in corpo.items() if k != "type"},
+                "Rede Bless Brasil: configurar canal")
+            achado.update(atualizado)
+        except Exception:
+            pass
+        return achado
+    novo = _discord_rest("POST", f"/guilds/{guild_id}/channels", corpo,
+                         "Rede Bless Brasil: canal")
+    channels.append(novo)
+    return novo
+
+
+def _rede_comandos_guild(guild_id):
+    def cmd(nome, desc, opcoes=None, admin=False):
+        item = {"name": nome, "description": desc[:100], "type": 1,
+                "dm_permission": False}
+        if admin:
+            item["default_member_permissions"] = "32"
+        if opcoes:
+            item["options"] = opcoes
+        return item
+
+    def opt(nome, desc, tipo=3, obrig=True, escolhas=None):
+        item = {"name": nome, "description": desc[:100], "type": tipo,
+                "required": obrig}
+        if escolhas:
+            item["choices"] = [{"name": n, "value": v} for n, v in escolhas]
+        return item
+
+    orgs = [(re.sub(r"^[^\w]+", "", nome).strip(), org_id)
+            for org_id, (nome, _t) in ORGANIZACOES_LIDER.items()]
+    comandos = [
+        cmd("ticket", "Abrir ticket denuncia/bug/geral com protocolo"),
+        cmd("meu-ticket", "Ver status do seu ticket",
+            [opt("codigo", "Codigo TKT-XXXXXXXX")]),
+        cmd("tickets", "Fila de tickets da equipe", admin=True),
+        cmd("ticket-reivindicar", "Admin reivindica o ticket",
+            [opt("codigo", "Codigo TKT-XXXXXXXX")], admin=True),
+        cmd("ticket-perguntar", "Perguntar ao jogador no ticket",
+            [opt("codigo", "Codigo TKT-XXXXXXXX"),
+             opt("pergunta", "Pergunta para o jogador")], admin=True),
+        cmd("ticket-fechar", "Fechar ticket com protocolo",
+            [opt("codigo", "Codigo TKT-XXXXXXXX")], admin=True),
+        cmd("cadastro", "Cadastrar personagem e pedir cargo da org",
+            [opt("nick", "Nick exato Nome_Sobrenome"),
+             opt("organizacao", "Organizacao ou faccao", escolhas=orgs)]),
+        cmd("apelar", "Apelar de punicao da IA",
+            [opt("codigo", "Codigo IA-XXXXXX"), opt("motivo", "Motivo")]),
+        cmd("ia-status", "Status da IA moderadora", admin=True),
+        cmd("ia-punicoes", "Punicoes e apelos da IA", admin=True),
+        cmd("rede-status", "Rede de Discords das organizacoes"),
+        cmd("rede-sincronizar", "Sincronizar cargos/anuncios/tickets",
+            [opt("organizacao", "Organizacao ou faccao", escolhas=orgs)],
+            admin=True),
+        cmd("loja", "Catalogo da loja Pix do Discord geral"),
+    ]
+    return _discord_rest(
+        "PUT", f"/applications/{APP_ID}/guilds/{guild_id}/commands",
+        comandos, "Rede Bless Brasil: comandos")
+
+
+def rede_configurar(org_id, guild_id, ator):
+    if org_id not in ORGANIZACOES_LIDER:
+        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    if not BOT_TOKEN:
+        raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA CONFIGURAR A REDE.")
+    nome_org, tipo_org = ORGANIZACOES_LIDER[org_id]
+    cor = TEMAS_RECRUTAMENTO.get(org_id, (0x5865F2, "", ""))[0]
+    guild = _discord_rest("GET", f"/guilds/{guild_id}", None,
+                          "Rede Bless Brasil: conferir servidor")
+    roles = _discord_rest("GET", f"/guilds/{guild_id}/roles", None,
+                          "Rede Bless Brasil: cargos")
+    channels = _discord_rest("GET", f"/guilds/{guild_id}/channels", None,
+                             "Rede Bless Brasil: canais")
+    cargos = {}
+    for chave, nome, cor_cargo, perms in (
+            ("fundador", "👑 FUNDADOR", 0xFFD700, REDE_PERM_ADMIN),
+            ("administrador", "🛡️ ADMINISTRADOR", 0xE53935, REDE_PERM_ADMIN),
+            ("moderador", "🔨 MODERADOR", 0xFB8C00, REDE_PERM_MOD),
+            ("lider", "👑 LÍDER", cor, REDE_PERM_MOD),
+            ("sublider", "⭐ SUBLÍDER", cor, REDE_PERM_BASICA),
+            ("membro", nome_org, cor, REDE_PERM_BASICA),
+            ("jogador", "🎮 JOGADOR", 0x43A047, REDE_PERM_BASICA)):
+        cargos[chave] = str(_rede_garantir_cargo(
+            guild_id, roles, nome, cor_cargo, perms)["id"])
+    canais = {}
+    estrutura = [
+        ("📌 COMECE AQUI", [
+            ("boas-vindas", "👋・𝗕𝗢𝗔𝗦-𝗩𝗜𝗡𝗗𝗔𝗦", 0, "readonly"),
+            ("anuncios", "📢・𝗔𝗡𝗨́𝗡𝗖𝗜𝗢𝗦", 0, "readonly"),
+            ("regras", "📜・𝗥𝗘𝗚𝗥𝗔𝗦", 0, "readonly")]),
+        ("💬 COMUNIDADE", [
+            ("chat", "💬・𝗖𝗛𝗔𝗧-𝗗𝗔-𝗢𝗥𝗚", 0, "aberto"),
+            ("midias", "📸・𝗠𝗜́𝗗𝗜𝗔𝗦", 0, "aberto")]),
+        ("🔒 MEMBROS", [
+            ("membros", "🔒・𝗠𝗘𝗠𝗕𝗥𝗢𝗦", 0, "membros"),
+            ("ordens", "📋・𝗢𝗥𝗗𝗘𝗡𝗦", 0, "membros")]),
+        ("🎫 ATENDIMENTO", [
+            ("abrir_ticket", "🎫・𝗔𝗕𝗥𝗜𝗥-𝗧𝗜𝗖𝗞𝗘𝗧", 0, "readonly")]),
+        ("🛡️ EQUIPE", [
+            ("tickets", "🎫・𝗧𝗜𝗖𝗞𝗘𝗧𝗦-𝗔𝗕𝗘𝗥𝗧𝗢𝗦", 0, "equipe"),
+            ("logs", "📜・𝗟𝗢𝗚𝗦-𝗦𝗨𝗣𝗘𝗥𝗜𝗢𝗥𝗘𝗦", 0, "superiores"),
+            ("ia_logs", "🤖・𝗔𝗨𝗧𝗢-𝗠𝗢𝗗𝗘𝗥𝗔𝗖̧𝗔̃𝗢", 0, "superiores")]),
+        ("🎙️ VOZ", [
+            ("voz_geral", "🔊 GERAL", 2, "aberto"),
+            ("voz_membros", "🎙️ MEMBROS", 2, "membros"),
+            ("voz_entrevista", "🎙️ ENTREVISTA", 2, "equipe")]),
+    ]
+    for categoria_nome, itens in estrutura:
+        categoria = _rede_garantir_canal(
+            guild_id, channels, categoria_nome, 4, None, cargos, "aberto")
+        for chave, nome, tipo, modo in itens:
+            canal = _rede_garantir_canal(
+                guild_id, channels, nome, tipo, categoria["id"], cargos, modo,
+                f"{nome_org} • {tipo_org} • interligado ao Discord geral "
+                "Bless Brasil pelo mesmo bot/IA")
+            canais[chave] = str(canal["id"])
+    # Painel de ticket local: mesmo protocolo do geral/jogo.
+    try:
+        mensagens = _discord_rest(
+            "GET", f"/channels/{canais['abrir_ticket']}/messages?limit=20",
+            None, "Rede Bless Brasil: painel ticket")
+        if not any("ABRIR TICKET — BLESS BRASIL" in (m.get("content") or "")
+                   for m in mensagens):
+            _discord_rest("POST",
+                          f"/channels/{canais['abrir_ticket']}/messages",
+                          {"content": texto_painel_ticket(),
+                           "components": botoes_ticket(),
+                           "allowed_mentions": {"parse": []}},
+                          "Rede Bless Brasil: painel ticket")
+    except Exception:
+        pass
+    invite_url = ""
+    anterior = rede_registro(org_id)
+    if anterior and anterior.get("guild_id") == str(guild_id):
+        invite_url = anterior.get("invite_url") or ""
+    if not invite_url:
+        try:
+            convite = _discord_rest(
+                "POST", f"/channels/{canais['boas-vindas']}/invites",
+                {"max_age": 0, "max_uses": 0, "unique": False},
+                "Rede Bless Brasil: convite")
+            invite_url = "https://discord.gg/" + str(convite.get("code", ""))
+        except Exception:
+            invite_url = ""
+    comandos = []
+    try:
+        comandos = [c["name"] for c in _rede_comandos_guild(guild_id)]
+    except Exception:
+        comandos = []
+    _rede_salvar(org_id, guild_id, guild.get("name", ""), invite_url,
+                 canais, cargos, ator)
+    auditar(ator, "rede_configurar", f"{org_id} guild={guild_id}")
+    return {"organizacao_id": org_id, "nome": nome_org,
+            "guild_id": str(guild_id), "guild_nome": guild.get("name", ""),
+            "invite_url": invite_url, "canais": canais, "cargos": cargos,
+            "comandos": comandos}
+
+
+def rede_criar(org_id, ator):
+    if org_id not in ORGANIZACOES_LIDER:
+        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    existente = rede_registro(org_id)
+    if existente and existente.get("guild_id"):
+        return rede_configurar(org_id, existente["guild_id"], ator), False
+    if not BOT_TOKEN:
+        raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA CRIAR A REDE.")
+    guilds = _discord_rest("GET", "/users/@me/guilds", None,
+                           "Rede Bless Brasil: contar servidores")
+    if len(guilds) >= 10:
+        raise ValueError(
+            "O DISCORD NÃO DEIXA O BOT CRIAR SERVIDOR NOVO ESTANDO EM 10+. "
+            "CRIE O DISCORD DA ORG, ADICIONE O MESMO BOT COM `/rede-convite` "
+            "E VINCULE COM `/rede-vincular`.")
+    nome_org, _tipo = ORGANIZACOES_LIDER[org_id]
+    nome_limpo = re.sub(r"^[^\w]+", "", nome_org).strip()
+    guild = _discord_rest("POST", "/guilds", {
+        "name": f"BLESS BRASIL | {nome_limpo}"[:100],
+        "verification_level": 1, "default_message_notifications": 1,
+        "explicit_content_filter": 2}, "Rede Bless Brasil: criar org")
+    return rede_configurar(org_id, guild["id"], ator), True
+
+
+def rede_vincular(org_id, guild_id, ator):
+    guild_id = str(guild_id or "").strip()
+    if not re.fullmatch(r"\d{17,20}", guild_id):
+        raise ValueError("ID DO SERVIDOR INVÁLIDO. ATIVE MODO DESENVOLVEDOR "
+                         "E COPIE O ID DO DISCORD DA ORG.")
+    if guild_id == GUILD_ID:
+        raise ValueError("ESSE É O DISCORD GERAL, NÃO O DA ORGANIZAÇÃO.")
+    return rede_configurar(org_id, guild_id, ator)
+
+
+def rede_sincronizar(org_id, ator):
+    registro = rede_registro(org_id)
+    if not registro or not registro.get("guild_id"):
+        raise ValueError("ESSA ORG AINDA NÃO TEM DISCORD VINCULADO.")
+    item = rede_configurar(org_id, registro["guild_id"], ator)
+    cargos_ok = cargos_falha = 0
+    with db() as con:
+        aprovados = con.execute(
+            "SELECT * FROM cadastros_players WHERE organizacao_id=? "
+            "AND status='APROVADO'", (org_id,)).fetchall()
+        tickets = con.execute(
+            "SELECT * FROM tickets_players WHERE status IN "
+            "('ABERTO','EM_ATENDIMENTO') AND (organizacao_id=? OR "
+            "organizacao_id IS NULL) ORDER BY criado_em DESC LIMIT 20",
+            (org_id,)).fetchall()
+    for cadastro in aprovados:
+        try:
+            _discord_rest(
+                "PUT",
+                f"/guilds/{item['guild_id']}/members/"
+                f"{cadastro['discord_user_id']}/roles/{item['cargos']['membro']}",
+                None, "Rede Bless Brasil: sincronizar cargo")
+            cargos_ok += 1
+        except Exception:
+            cargos_falha += 1
+    espelhados = 0
+    for ticket in tickets:
+        with db() as con:
+            ja = con.execute(
+                "SELECT 1 FROM rede_ticket_mirrors WHERE ticket_id=? "
+                "AND organizacao_id=?", (ticket["id"], org_id)).fetchone()
+        if ja:
+            continue
+        try:
+            msg = _discord_rest(
+                "POST", f"/channels/{item['canais']['tickets']}/messages",
+                {"content": (f"🎫 **TICKET SINCRONIZADO — "
+                             f"{protocolo_texto(ticket)}** — "
+                             f"{TIPOS_TICKET[ticket['tipo']][0]} · "
+                             f"**{ticket['nick']}** · {ticket['status']}\n"
+                             f"{ticket['descricao'][:700]}")[:1900],
+                 "components": botoes_atendimento(ticket["id"]),
+                 "allowed_mentions": {"parse": []}},
+                "Rede Bless Brasil: espelhar ticket")
+            with db() as con:
+                con.execute(
+                    "INSERT OR IGNORE INTO rede_ticket_mirrors VALUES(?,?,?,?)",
+                    (ticket["id"], org_id, str(msg.get("id", "")),
+                     int(time.time())))
+            espelhados += 1
+        except Exception:
+            pass
+    auditar(ator, "rede_sincronizar",
+            f"{org_id} cargos={cargos_ok}/{cargos_falha} tickets={espelhados}")
+    return item, cargos_ok, cargos_falha, espelhados
+
+
+def rede_anunciar(org_id, texto, ator):
+    registro = rede_registro(org_id)
+    if not registro or not registro.get("guild_id"):
+        raise ValueError("ESSA ORG AINDA NÃO TEM DISCORD VINCULADO.")
+    nome_org, _tipo = ORGANIZACOES_LIDER[org_id]
+    texto = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b", "", str(texto or ""))
+    texto = " ".join(texto.split())[:1400]
+    if len(texto) < 5:
+        raise ValueError("ESCREVA O ANÚNCIO.")
+    conteudo = f"@here\n📢 **{nome_org} — BLESS BRASIL**\n{texto}"
+    destinos = []
+    canal_org = (registro.get("canais") or {}).get("anuncios")
+    if canal_org:
+        _discord_rest("POST", f"/channels/{canal_org}/messages",
+                      {"content": conteudo,
+                       "allowed_mentions": {"parse": ["everyone"]}},
+                      "Rede Bless Brasil: anuncio org")
+        destinos.append("Discord da org")
+    _discord_rest("POST", f"/channels/{ANUNCIOS_CHANNEL_ID}/messages",
+                  {"content": conteudo,
+                   "allowed_mentions": {"parse": ["everyone"]}},
+                  "Rede Bless Brasil: anuncio geral")
+    destinos.append("Discord geral")
+    auditar(ator, "rede_anunciar", f"{org_id} {texto[:80]}")
+    return destinos
+
+
+def texto_rede_status():
+    linhas = ["🌐 **REDE DE DISCORDS — BLESS BRASIL**",
+              "MESMO BOT, MESMA IA E MESMO BACKEND EM TODOS."]
+    for org_id, (nome, _tipo) in ORGANIZACOES_LIDER.items():
+        item = rede_registro(org_id)
+        if item and item.get("guild_id"):
+            linhas.append(
+                f"✅ **{nome}** — {item.get('guild_nome') or item['guild_id']}"
+                + (f" · {item['invite_url']}" if item.get("invite_url") else ""))
+        else:
+            linhas.append(f"⚪ **{nome}** — SEM DISCORD VINCULADO")
+    linhas.append("CRIAR: `/rede-criar` · VINCULAR EXISTENTE: `/rede-convite` "
+                  "+ `/rede-vincular` · SINCRONIZAR: `/rede-sincronizar`")
+    return "\n".join(linhas)[:1900]
+
+
+def tratar_comando_rede(nome, opts, interacao, user, ator):
+    if nome == "rede-status":
+        return resposta(texto_rede_status())
+    if nome == "rede-convite":
+        return resposta(
+            "🔗 **ADICIONAR O MESMO BOT NO DISCORD DA ORG**\n"
+            f"{rede_convite_bot()}\n"
+            "DEPOIS, NO DISCORD GERAL, USE `/rede-vincular` COM A ORG E O "
+            "ID DO SERVIDOR. O BOT CONFIGURA CARGOS, CANAIS, IA, TICKETS "
+            "E COMANDOS SOZINHO.")
+    # Criar/vincular/configurar/anunciar: fundador no painel do geral.
+    if str(interacao.get("guild_id", GUILD_ID)) == GUILD_ID:
+        bloqueio = exigir_fundador(interacao)
+        if bloqueio:
+            return bloqueio
+    elif nome != "rede-sincronizar" or not eh_equipe_interacao(interacao):
+        return resposta("USE ESTE COMANDO NO PAINEL DO CRIADOR DO DISCORD GERAL.")
+    org_id = str(opts.get("organizacao", ""))
+    try:
+        if nome == "rede-criar":
+            if opts.get("confirmar") is not True:
+                return resposta("CONFIRME COM `confirmar: True` PARA O BOT CRIAR O DISCORD DA ORG.")
+            item, criado = rede_criar(org_id, ator)
+            return resposta(
+                f"{'✅ DISCORD CRIADO' if criado else '✅ DISCORD JÁ EXISTIA'} — "
+                f"**{item['nome']}**\nSERVIDOR: **{item['guild_nome']}**\n"
+                f"CONVITE: {item['invite_url'] or 'crie um convite no canal boas-vindas'}\n"
+                "CARGOS, CANAIS, IA, TICKETS E COMANDOS CONFIGURADOS E "
+                "INTERLIGADOS AO GERAL.")
+        if nome == "rede-vincular":
+            if opts.get("confirmar") is not True:
+                return resposta("CONFIRME COM `confirmar: True` PARA VINCULAR E CONFIGURAR.")
+            item = rede_vincular(org_id, opts.get("guild_id"), ator)
+            return resposta(
+                f"✅ **VINCULADO — {item['nome']}**\n"
+                f"SERVIDOR: **{item['guild_nome']}** · CONVITE: "
+                f"{item['invite_url'] or '—'}\nMESMO BOT/IA, CARGOS, CANAIS, "
+                "TICKETS E COMANDOS SINCRONIZADOS COM O GERAL.")
+        if nome == "rede-configurar":
+            registro = rede_registro(org_id)
+            if not registro or not registro.get("guild_id"):
+                return resposta("ESSA ORG AINDA NÃO TEM DISCORD VINCULADO.")
+            item = rede_configurar(org_id, registro["guild_id"], ator)
+            return resposta(f"✅ **CONFIGURADO — {item['nome']}**: cargos, "
+                            "canais, permissões, IA, tickets e comandos refeitos.")
+        if nome == "rede-sincronizar":
+            item, ok, falha, tickets = rede_sincronizar(org_id, ator)
+            return resposta(
+                f"🔄 **SINCRONIZADO — {item['nome']}**\n"
+                f"CARGOS DE MEMBROS: **{ok}** entregues"
+                + (f", **{falha}** aguardando entrar no Discord da org" if falha else "")
+                + f"\nTICKETS ESPELHADOS AGORA: **{tickets}** (MESMO PROTOCOLO).")
+        if nome == "rede-anunciar":
+            destinos = rede_anunciar(org_id, opts.get("texto"), ator)
+            return resposta("📢 **ANÚNCIO POSTADO COM @here** em "
+                            + " + ".join(destinos) + ".")
+    except ValueError as exc:
+        return resposta("⚠️ " + str(exc))
+    except Exception as exc:
+        auditar(ator, "rede_erro", f"{nome} {type(exc).__name__}")
+        return resposta("⚠️ O DISCORD RECUSOU AGORA (permissão/hierarquia/limite). "
+                        "NADA FOI APAGADO; CONFIRA O BOT NO SERVIDOR DA ORG.")
+    return resposta("COMANDO DA REDE NÃO RECONHECIDO.")
+
+
+def eh_equipe_interacao(interacao):
+    member = interacao.get("member") or {}
+    roles = {str(r) for r in member.get("roles", [])}
+    if eh_fundador(interacao) or roles & STAFF_ROLE_IDS:
+        return True
+    try:
+        perms = int(member.get("permissions") or 0)
+    except Exception:
+        perms = 0
+    # Administrator, Manage Guild, Manage Messages, Moderate Members.
+    return bool(perms & (8 | 32 | 8192 | (1 << 40)))
+
+
+
+# ---------------- Bate-ponto do jogo (fila -> backend) ----------------
+# Gamemode grava scriptfiles/BatePonto/fila.ini (Total + evento_N=id) e
+# pendentes/<id>.ini (Acao=entrada|saida|pausa|volta, Nick, Organizacao,
+# Hora). Importacao idempotente por id do evento.
+
+def importar_ponto_jogo(dados):
+    origem_id = str(dados.get("OrigemId") or "").strip().upper()
+    acao = str(dados.get("Acao") or "").strip().lower()
+    nick = str(dados.get("Nick") or "").strip()
+    org_id = bate_ponto.normalizar_org(dados.get("Organizacao"))
+    try:
+        hora = int(dados.get("Hora") or 0) or None
+    except (TypeError, ValueError):
+        hora = None
+    if not re.fullmatch(r"PNTJ-[A-Z0-9-]{8,48}", origem_id):
+        raise ValueError("origem invalida")
+    if acao == "entrada":
+        row, novo = bate_ponto.entrar(
+            nick, org_id, origem="jogo", origem_id=origem_id, quando=hora)
+        return {"origem_id": origem_id, "acao": acao, "novo": novo,
+                "turno": row["id"]}
+    if acao == "saida":
+        row, novo = bate_ponto.sair(nick, origem="jogo",
+                                    origem_id=origem_id, quando=hora)
+        return {"origem_id": origem_id, "acao": acao, "novo": novo,
+                "turno": row["id"],
+                "trabalhado_seg": row["trabalhado_seg"]}
+    if acao in ("pausa", "volta"):
+        fn = bate_ponto.pausar if acao == "pausa" else bate_ponto.voltar
+        try:
+            row = fn(nick, origem="jogo", origem_id=origem_id, quando=hora)
+        except ValueError:
+            return {"origem_id": origem_id, "acao": acao, "novo": False}
+        return {"origem_id": origem_id, "acao": acao, "novo": True,
+                "turno": row["id"]}
+    raise ValueError("acao de ponto invalida")
+
+
+def processar_fila_ponto_jogo(baixar=None):
+    baixar = baixar or painel.optik_download
+    if baixar is painel.optik_download and not painel.OPT_KEY:
+        return {"importados": [], "erros": ["sem_optiklink"]}
+    importados, erros = [], []
+    try:
+        fila = painel.parse_ini(baixar(
+            "/scriptfiles/BatePonto/fila.ini").decode("utf-8", "replace"))
+    except Exception as exc:
+        return {"importados": [], "erros": [f"fila:{type(exc).__name__}"]}
+    try:
+        total = max(0, min(int(fila.get("Total", 0)), 1000))
+    except (TypeError, ValueError):
+        total = 0
+    for i in range(1, total + 1):
+        origem_id = str(fila.get(f"evento_{i}", "")).strip().upper()
+        if not re.fullmatch(r"PNTJ-[A-Z0-9-]{8,48}", origem_id):
+            continue
+        try:
+            dados = painel.parse_ini(baixar(
+                f"/scriptfiles/BatePonto/pendentes/{origem_id}.ini"
+            ).decode("utf-8", "replace"))
+            dados.setdefault("OrigemId", origem_id)
+            importados.append(importar_ponto_jogo(dados))
+        except Exception as exc:
+            erros.append(f"{origem_id}:{type(exc).__name__}:{exc}"[:180])
+    bate_ponto.fechar_esquecidos()
+    return {"importados": importados, "erros": erros}
+
+
+def iniciar_sincronizacao_ponto_jogo():
+    intervalo = max(15, int(os.environ.get("PONTO_JOGO_INTERVALO_SEG", "30")))
+
+    def loop():
+        while True:
+            try:
+                processar_fila_ponto_jogo()
+            except Exception as exc:
+                print(f"[ponto] sync erro {type(exc).__name__}", flush=True)
+            time.sleep(intervalo)
+
+    threading.Thread(target=loop, daemon=True, name="ponto-jogo").start()
+
+
 def tratar_comando(interacao):
     nome = interacao.get("data", {}).get("name", "")
     opts = opcoes(interacao)
@@ -1988,6 +2701,19 @@ def tratar_comando(interacao):
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
 
+
+    if nome == "ponto":
+        return resposta(texto_painel_ponto(), components=botoes_ponto())
+    if nome in ("ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status"):
+        acao = nome.split("-", 1)[1]
+        return acao_ponto(acao, member, user, opts.get("organizacao"))
+    if nome == "ponto-relatorio":
+        roles = {str(r) for r in member.get("roles", [])}
+        org_id = opts.get("organizacao")
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta(bate_ponto.texto_status(nick_membro(member, user)))
+        return resposta(bate_ponto.texto_relatorio(
+            opts.get("periodo") or "semana", org_id))
     if nome == "ticket":
         return resposta(texto_painel_ticket(), components=botoes_ticket())
     if nome == "meu-ticket":
@@ -2003,8 +2729,7 @@ def tratar_comando(interacao):
             + (f" · <#{row['canal_id']}>" if row["canal_id"] else ""))
     if nome in ("tickets", "ticket-fechar", "ticket-reivindicar",
                 "ticket-perguntar"):
-        roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+        if not eh_equipe_interacao(interacao):
             return resposta("SOMENTE A EQUIPE VÊ E FECHA TICKETS.")
         if nome == "tickets":
             return resposta(texto_tickets_abertos())
@@ -2207,6 +2932,9 @@ def tratar_comando(interacao):
             return resposta("USE ESTE COMANDO NO CANAL PRIVADO DE ANÁLISE DE LÍDERES.")
         return resposta(texto_candidaturas_lider())
 
+    if nome.startswith("rede-"):
+        return tratar_comando_rede(nome, opts, interacao, user, ator)
+
     # Daqui em diante: somente fundador, no canal privado.
     bloqueio = exigir_fundador(interacao)
     if bloqueio:
@@ -2221,7 +2949,9 @@ def tratar_comando(interacao):
                             "Servidor: `/servidor` `/reiniciar-servidor`\n"
                             "Loja: `/pedidos` `/confirmar-pagamento`\n"
                             "IA: `/ia-status` `/ia-punicoes` • Recrutamento: `/recrutamento` `/recrutamento-abrir` "
-                            "`/recrutamento-fechar` `/recrutamento-anuncios`")
+                            "`/recrutamento-fechar` `/recrutamento-anuncios`\n"
+                            "Rede orgs: `/rede-status` `/rede-criar` `/rede-vincular` "
+                            "`/rede-configurar` `/rede-sincronizar` `/rede-anunciar`")
         if nome in ("jogadores", "orgs", "relatorios", "servidor", "cidade",
                     "status-cidade"):
             return resposta(resumo_texto(nome))
@@ -2355,8 +3085,8 @@ ORGANIZACOES_LIDER = {
     "bless-linhas-aereas": ("✈️ BLESS LINHAS AÉREAS", "ORGANIZAÇÃO OFICIAL"),
     "roxos": ("🟣 ROXOS", "FACÇÃO"),
     "verdes": ("🟢 VERDES", "FACÇÃO"),
-    "mafia-da-colina": ("⚫ MÁFIA DA COLINA", "FACÇÃO"),
-    "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "FACÇÃO"),
+    "mafia-da-colina": ("⚫ MÁFIA DA COLINA", "MÁFIA"),
+    "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "MÁFIA"),
 }
 
 # Tema de anuncio por organizacao/faccao: cor, slogan e foco do cargo.
@@ -2486,7 +3216,7 @@ def anuncio_recrutamento_payload(org_id):
                 "⚠️ NUNCA PAGUE E NUNCA ENVIE SENHA PARA SER LÍDER. "
                 "A DECISÃO FINAL É DO FUNDADOR."),
             "color": cor,
-            "footer": {"text": "BLESS BRASIL ROLEPLAY • RECRUTAMENTO DE LÍDERES"},
+            "footer": {"text": "📰 BLESS NEWS • BLESS BRASIL ROLEPLAY • RECRUTAMENTO DE LÍDERES"},
         }],
         "components": [{"type": 1, "components": [{
             "type": 2, "style": 5, "label": "📝 FAZER MINHA CANDIDATURA",
@@ -2822,6 +3552,17 @@ def texto_candidaturas_lider(limite=10):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+
+    if custom == "ponto_org":
+        valores = interacao.get("data", {}).get("values") or []
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        return acao_ponto("entrar", member, user,
+                          valores[0] if valores else None)
+    if custom.startswith("ponto:"):
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        return acao_ponto(custom.split(":", 1)[1], member, user)
     if custom.startswith("lider:"):
         org_id = custom.split(":", 1)[1]
         if org_id not in ORGANIZACOES_LIDER:
@@ -2866,8 +3607,7 @@ def tratar_componente(interacao):
     if custom.startswith(("ticket_claim:", "ticket_close:")):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
-        roles = {str(r) for r in member.get("roles", [])}
-        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+        if not eh_equipe_interacao(interacao):
             return resposta("SOMENTE A EQUIPE REIVINDICA/FECHA TICKETS.")
         codigo = custom.split(":", 1)[1]
         try:
@@ -2985,8 +3725,11 @@ def tratar_modal(interacao):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         try:
+            rede = rede_por_guild(interacao.get("guild_id"))
             codigo, prioridade, canal_id = criar_ticket(
-                tipo, campos.get("nick"), campos.get("descricao"), user)
+                tipo, campos.get("nick"), campos.get("descricao"), user,
+                origem_guild_id=interacao.get("guild_id"),
+                organizacao_id=(rede or {}).get("organizacao_id"))
         except ValueError as exc:
             return resposta(str(exc))
         extra = (f"\nAtendimento privado: <#{canal_id}> — mande foto/print "
@@ -3015,7 +3758,7 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
-COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
+COMANDOS_RAPIDOS = {"ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
@@ -3025,7 +3768,8 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios",
                     "ticket", "meu-ticket", "tickets", "ticket-fechar",
-                    "ticket-reivindicar", "ticket-perguntar"}
+                    "ticket-reivindicar", "ticket-perguntar",
+                    "rede-status", "rede-convite"}
 
 
 def _comando_rapido(nome):
@@ -3085,8 +3829,22 @@ def tratar_interacao(interacao):
     tipo = interacao.get("type")
     if tipo == 1:
         return {"type": 1}
-    if str(interacao.get("guild_id", GUILD_ID)) != GUILD_ID:
-        return resposta("Este bot atende somente o servidor Bless Brasil.")
+    guild_interacao = str(interacao.get("guild_id", GUILD_ID))
+    if guild_interacao != GUILD_ID:
+        rede = rede_por_guild(guild_interacao)
+        if not rede:
+            return resposta("Este Discord ainda não foi vinculado à rede Bless Brasil.")
+        permitidos = {"ticket", "meu-ticket", "tickets", "ticket-fechar",
+                      "ticket-reivindicar", "ticket-perguntar", "apelar",
+                      "ia-status", "ia-punicoes", "rede-status",
+                      "rede-sincronizar", "cadastro", "loja", "catalogo"}
+        nome_interacao = interacao.get("data", {}).get("name", "")
+        custom_interacao = interacao.get("data", {}).get("custom_id", "")
+        if tipo == 2 and nome_interacao not in permitidos:
+            return resposta("Use este comando no Discord geral Bless Brasil.")
+        if tipo in (3, 5) and not custom_interacao.startswith(
+                ("ticket", "comprar")):
+            return resposta("Use este botão/formulário no Discord geral Bless Brasil.")
     if tipo == 2:
         nome = interacao.get("data", {}).get("name", "")
         if not _comando_rapido(nome) and interacao.get("token"):
@@ -3101,6 +3859,9 @@ def tratar_interacao(interacao):
             return _responder_depois(interacao, tratar_modal)
         return tratar_modal(interacao)
     return resposta("Interacao nao suportada.")
+
+
+ia_discord.REDE_GUILD_INFO = rede_por_guild
 
 
 class Handler(BaseHTTPRequestHandler):
