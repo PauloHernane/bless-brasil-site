@@ -50,6 +50,7 @@ import manutencao_unificada
 import personagem_testador
 import midia_publicacao
 import pix_direto
+import sala_comando
 import stone_pix
 
 BASE = Path(__file__).resolve().parent.parent
@@ -3373,6 +3374,18 @@ ACOES_ADMIN = {
                   True, None),
     "bots-historico": ("corretor_bots",
                        "📜 HISTÓRICO DO CORRETOR", 2, True, None),
+    "sala-status": ("sala_comando", "🎛️ SALA DE COMANDO — STATUS",
+                    1, True, None),
+    "sala-por-cargo": ("sala_comando", "📋 COMANDOS POR CARGO",
+                       1, True, None),
+    "sala-autorizacoes": ("sala_comando", "✅ AUTORIZAÇÕES ATIVAS",
+                          3, True, None),
+    "sala-solicitacoes": ("sala_comando", "📥 SOLICITAÇÕES PENDENTES",
+                          2, True, None),
+    "sala-beneficios": ("sala_comando", "🎁 BENEFÍCIOS LIBERÁVEIS",
+                        2, True, None),
+    "sala-historico": ("sala_comando", "📜 HISTÓRICO AUTORIZAÇÕES",
+                       2, True, None),
 }
 CATEGORIAS_ADMIN = [
     ("cidade", "🏙️ CIDADE E SERVIDOR", "JOGADORES, ANÚNCIO, TELEPORTE E STATUS"),
@@ -3396,6 +3409,8 @@ CATEGORIAS_ADMIN = [
      "APK, SITE, CIDADE E TODOS OS SERVIÇOS INTERLIGADOS"),
     ("corretor_bots", "🩺 CORRETOR DOS BOTS — SÓ PAULO",
      "DIAGNÓSTICO, AUTOCORREÇÃO SEGURA, ERROS E LOGS"),
+    ("sala_comando", "🎛️ SALA DE COMANDO — CARGOS E AUTORIZAÇÕES",
+     "COMANDOS POR CARGO, LIBERAR COMANDOS E BENEFÍCIOS"),
 ]
 
 
@@ -3435,6 +3450,11 @@ def _log_admin(texto):
 
 
 bot_manutencao.LOG_ADMIN = _log_admin
+# SALA DE COMANDO: comandos por cargo + autorizacoes do Paulo.
+sala_comando.AUDITAR = auditar
+sala_comando.LOG_ADMIN = _log_admin
+sala_comando.EXECUTAR_JOGO = lambda acao, alvo, valor, motivo, autor: \
+    painel.executar_acao(acao, alvo, valor, motivo, autor)
 
 # MANUTENCAO DO APK: pasta privada do fundador, varios sistemas.
 apk_manutencao.GUARDIA = manutencao_ia
@@ -3873,6 +3893,19 @@ def _executar_admin(acao, campos, interacao):
             return resposta(
                 _executar_corretor_bots(acao, campos, ator),
                 components=corretor_bots.componentes())
+        if acao.startswith("sala-"):
+            textos_sala = {
+                "sala-status": lambda: sala_comando.texto_status(
+                    member, user),
+                "sala-por-cargo": sala_comando.texto_por_cargo,
+                "sala-autorizacoes": sala_comando.texto_autorizacoes,
+                "sala-solicitacoes": sala_comando.texto_solicitacoes,
+                "sala-beneficios": sala_comando.texto_beneficios,
+                "sala-historico": sala_comando.texto_historico,
+            }
+            return resposta(textos_sala[acao](),
+                            components=sala_comando.componentes(
+                                paulo=True))
         if acao == "avisos-cidade":
             return resposta(avisos_admin.texto_ultimos())
         if acao == "avisos-status":
@@ -5797,6 +5830,9 @@ def tratar_componente(interacao):
             except ValueError as exc:
                 return resposta("⚠️ " + str(exc))
         return resposta("Botão do corretor não reconhecido.")
+    if custom.startswith("sala:"):
+        return sala_comando.tratar_componente(
+            interacao, resposta, eh_paulo(interacao))
     if custom.startswith("cartjust:"):
         return cartorio_justica.tratar_componente(
             interacao, resposta, eh_fundador(interacao))
@@ -6000,6 +6036,9 @@ def tratar_modal(interacao):
         return resposta(lari.executar_ordem(
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
+    if custom.startswith("sala_modal:"):
+        return sala_comando.tratar_modal(
+            interacao, resposta, eh_paulo(interacao))
     if custom.startswith("cartjust_modal:"):
         return cartorio_justica.tratar_modal(
             interacao, resposta, eh_fundador(interacao))

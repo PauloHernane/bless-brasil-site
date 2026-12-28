@@ -1,0 +1,6146 @@
+{
+ "gerado_de": "comandos-cidade.md + sistemas 2026-12-28",
+ "total": 614,
+ "comandos": [
+  {
+   "nome": "/puxarnome",
+   "uso": "/puxarnome [ID]",
+   "categoria": "Admin",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Puxa o jogador indicado (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abaixar",
+   "uso": "/abaixar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de se abaixar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/acenar",
+   "uso": "/acenar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de acenar.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anim",
+   "uso": "/anim",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir menu de animações (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/animacoes",
+   "uso": "/animacoes",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir lista/menu de animações (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/apontar",
+   "uso": "/apontar [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de apontar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/assobiar",
+   "uso": "/assobiar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de assobiar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bebado",
+   "uso": "/bebado",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de bêbado.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/beijar",
+   "uso": "/beijar [ID]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Beijar outro jogador (animação)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/boquete",
+   "uso": "/boquete [ID]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação adulta com outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cbraco",
+   "uso": "/cbraco [1~4]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de cruzar os braços (1 a 4)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/comprimentar",
+   "uso": "/comprimentar [ID]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Cumprimentar outro jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/continencia",
+   "uso": "/continencia [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de continência",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/conversar",
+   "uso": "/conversar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de conversar.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/creu",
+   "uso": "/creu",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação/dança do creu.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cruzarbraco",
+   "uso": "/cruzarbraco",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de cruzar os braços.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dancar",
+   "uso": "/dancar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de dançar.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dance",
+   "uso": "/dance [1~15]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Dançar escolhendo animação de 1 a 15.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/de4",
+   "uso": "/de4",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de quatro.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/debochar",
+   "uso": "/debochar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de debochar (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/deitar",
+   "uso": "/deitar [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de deitar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/djbl",
+   "uso": "/djbl [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Desliga/retira a caixa JBL (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dormir",
+   "uso": "/dormir",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de dormir.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/encostar",
+   "uso": "/encostar [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de encostar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/evento",
+   "uso": "/evento",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Entra no evento ativo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/evloc",
+   "uso": "/evloc [ID]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ir ao local de evento pelo ID (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/fazerdancar",
+   "uso": "/fazerdancar [ID] [1~10]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Faz outro jogador dançar (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ljbl",
+   "uso": "/ljbl [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Liga a caixa JBL (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/morrer",
+   "uso": "/morrer",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de morrer/cair (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ouvirmusica",
+   "uso": "/ouvirmusica",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Entrar/sair da escuta da música da rádio (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pararanim",
+   "uso": "/pararanim",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Parar a animação atual.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pararmusica",
+   "uso": "/pararmusica",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Parar a música atual (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pcaixa",
+   "uso": "/pcaixa",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Faz animação de caixa (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pevento",
+   "uso": "/pevento",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Mostra aviso/informações do evento (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pjbl",
+   "uso": "/pjbl [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega/posiciona a caixa JBL (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/punheta",
+   "uso": "/punheta",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação adulta.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/radiofm",
+   "uso": "/radiofm",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir/sintonizar a Rádio FM (confirmar no jogo). — alias de /ouvirmusica",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/render",
+   "uso": "/render",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de se render (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/renderse",
+   "uso": "/renderse",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de se render.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rir",
+   "uso": "/rir",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de rir.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sairevento",
+   "uso": "/sairevento",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Sai do evento.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sentar",
+   "uso": "/sentar [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de sentar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/taichi",
+   "uso": "/taichi",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de tai chi.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tapinha",
+   "uso": "/tapinha [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de tapinha (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/urinar",
+   "uso": "/urinar",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de urinar.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/volumemusica",
+   "uso": "/volumemusica [0-100]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ajustar volume da música de 0 a 100.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vomitar",
+   "uso": "/vomitar [parâmetros]",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Animação de vomitar",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ammunation",
+   "uso": "/ammunation",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador com RG e porte de armas",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa a loja Ammu-Nation",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bandana",
+   "uso": "/bandana",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca ou remove a bandana (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cbruxa",
+   "uso": "/cbruxa",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca o acessório Pack Bruxa.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ccabeca",
+   "uso": "/ccabeca",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca o acessório Cabeça do CJ.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cguitarra",
+   "uso": "/cguitarra",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca o acessório Guitarra.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cnoel",
+   "uso": "/cnoel",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca o acessório Chapéu Noel.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/darkit",
+   "uso": "/darkit [ID]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Dá um medkit a outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/fumar",
+   "uso": "/fumar [Tipo, (M), (P), (C)]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Fuma droga (maconha, pedra ou cocaína).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/garma",
+   "uso": "/garma [parâmetros]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma arma (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gcoca",
+   "uso": "/gcoca [parâmetros]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de cocaína (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gdina",
+   "uso": "/gdina",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guardar dinamite no inventário",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gdinheiro",
+   "uso": "/gdinheiro [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de dinheiro (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ggalao",
+   "uso": "/ggalao",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guardar galão de gasolina no inventário",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gkit",
+   "uso": "/gkit",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guardar kit de reparo no inventário",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/glock",
+   "uso": "/glock [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de item lock/lockpick (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gmaconha",
+   "uso": "/gmaconha [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de maconha (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gmedkit",
+   "uso": "/gmedkit [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de medkits (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gmetais",
+   "uso": "/gmetais [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de metais (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gpedra",
+   "uso": "/gpedra [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de pedra (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gsujo",
+   "uso": "/gsujo [quantidade]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guarda uma quantidade de dinheiro sujo (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/jogararma",
+   "uso": "/jogararma",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Jogar arma fora",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/jogardrogas",
+   "uso": "/jogardrogas [parâmetros]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Joga fora as drogas.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kitpat",
+   "uso": "/kitpat",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega o kit patrão (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kitsocio",
+   "uso": "/kitsocio",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega o kit sócio (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kityt",
+   "uso": "/kityt",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Youtuber",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pegar kit de Youtuber (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lockpick",
+   "uso": "/lockpick",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador com lockpick",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usa a lockpick (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pegararma",
+   "uso": "/pegararma",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pegar arma do chão (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pegaritem",
+   "uso": "/pegaritem",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega um item (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/remedio",
+   "uso": "/remedio",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usa um remédio simples.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/remediop",
+   "uso": "/remediop",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usa um remédio bom.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerarmas",
+   "uso": "/removerarmas [ID]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove as armas de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerdrogas",
+   "uso": "/removerdrogas [ID]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove as drogas de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtaccs",
+   "uso": "/rtaccs",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Retira todos os acessórios/objetos do personagem",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtbruxa",
+   "uso": "/rtbruxa",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove o acessório Pack Bruxa.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtcabeca",
+   "uso": "/rtcabeca",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove o acessório Cabeça do CJ.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtguitarra",
+   "uso": "/rtguitarra",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove o acessório Guitarra.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtnoel",
+   "uso": "/rtnoel",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove o acessório Chapéu Noel.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/usarkit",
+   "uso": "/usarkit",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usa um medkit.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/venderlock",
+   "uso": "/venderlock [ID] [Quantidade] [Valor]",
+   "categoria": "Armas / Itens / Inventário",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Vender lockpicks a um jogador pelo preço definido.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ponto",
+   "uso": "/ponto",
+   "categoria": "Bate-ponto",
+   "quem": "Org/Admin",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Bate-ponto clicavel",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/pontoentrar",
+   "uso": "/pontoentrar",
+   "categoria": "Bate-ponto",
+   "quem": "Org/Admin",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Entrar de servico",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/pontohoras",
+   "uso": "/pontohoras",
+   "categoria": "Bate-ponto",
+   "quem": "Org/Admin",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Minhas horas",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/pontopausa",
+   "uso": "/pontopausa",
+   "categoria": "Bate-ponto",
+   "quem": "Org/Admin",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pausa do turno",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/pontosair",
+   "uso": "/pontosair",
+   "categoria": "Bate-ponto",
+   "quem": "Org/Admin",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Sair de servico",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/diploma",
+   "uso": "/diploma",
+   "categoria": "Cartorio e Justica",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Diploma de cidadao documentado",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/documentos",
+   "uso": "/documentos",
+   "categoria": "Cartorio e Justica",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver CPF/RG/CNH/documentos/diploma",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ficha",
+   "uso": "/ficha",
+   "categoria": "Cartorio e Justica",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ficha com processos e crimes",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/aceitarconviteemp",
+   "uso": "/aceitarconviteemp",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Jogador convidado (Empresa)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceita o convite para entrar na empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/acofre",
+   "uso": "/acofre",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa (dono)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Abre/acessa o cofre da empresa (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/atempresa",
+   "uso": "/atempresa",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Líder (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Acessa/atualiza a empresa (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/convidaremp",
+   "uso": "/convidaremp [ID]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa (líder)",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Convida um jogador para a empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/demitiremp",
+   "uso": "/demitiremp [ID] [motivo]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa (liderança)",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Demite funcionário da empresa com motivo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/editarpt",
+   "uso": "/editarpt",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono do portão",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Editar seu portão",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/empresas",
+   "uso": "/empresas",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Lista as empresas (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/imobiliaria",
+   "uso": "/imobiliaria",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver prédios e serviços da imobiliária da Prefeitura.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/menuempresa",
+   "uso": "/menuempresa",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Abre o menu da empresa no veículo da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mudarentrada",
+   "uso": "/mudarentrada [Valor]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono da empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Mudar valor de entrada da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/promoveremp",
+   "uso": "/promoveremp [ID] [Cargo: 1[Funcionario]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa (liderança)",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Promove funcionário da empresa a um cargo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pt",
+   "uso": "/pt",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Jogador/dono do portão",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir/fechar portão (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sacarempresa",
+   "uso": "/sacarempresa [Valor]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono da empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Sacar dinheiro do cofre da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sairempresa",
+   "uso": "/sairempresa [parâmetros]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Sai da empresa atual",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/saldoempresa",
+   "uso": "/saldoempresa [parâmetros]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono da empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Ver saldo da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/senha",
+   "uso": "/senha [ id do portao ]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usar/definir senha de portão pelo ID (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vendercasa",
+   "uso": "/vendercasa [parâmetros]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono da casa",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Colocar sua casa à venda",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/venderempresa",
+   "uso": "/venderempresa [parâmetros]",
+   "categoria": "Casas / Empresas / Propriedades",
+   "quem": "Dono da empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Colocar sua empresa à venda",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/an",
+   "uso": "/an",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Anunciar pela OLX do celular",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/apps",
+   "uso": "/apps",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir os aplicativos do celular.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/celular",
+   "uso": "/celular",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir o celular — alias de /apps (mesmo celular)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/config",
+   "uso": "/config",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir configurações do menu/celular (confirmar no jogo). — alias de /configcidade",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/menu",
+   "uso": "/menu",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Menu clicável de cards na tela.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/menulista",
+   "uso": "/menulista",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Menu clicável em lista, letras grandes, por categorias.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/passarcelular",
+   "uso": "/passarcelular [ID]",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Passa o celular para outro jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/radial",
+   "uso": "/radial",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir menu radial de ações (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/roubarcelular",
+   "uso": "/roubarcelular [ID]",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Rouba o celular de outro jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tablet",
+   "uso": "/tablet",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir o tablet do governo/serviços (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tablet2",
+   "uso": "/tablet2",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir tablet alternativo (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/uber",
+   "uso": "/uber",
+   "categoria": "Celular / Menu / Apps",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "App Uber Bless: pedir corrida ou trabalhar de motorista.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ang",
+   "uso": "/ang [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Enviar anúncio/mensagem da organização (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anvi",
+   "uso": "/anvi",
+   "categoria": "Chat e comunicação",
+   "quem": "Youtuber",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Divulgar seu vídeo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anyt",
+   "uso": "/anyt [nome-do-canal]",
+   "categoria": "Chat e comunicação",
+   "quem": "Youtuber",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Divulgar seu canal do YouTube",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/avoip",
+   "uso": "/avoip",
+   "categoria": "Chat e comunicação",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ativa o chat de voz (SAMP-Voice).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/b",
+   "uso": "/b [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Falar no chat local fora do RP (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/canais",
+   "uso": "/canais",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver lista de canais de chat (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cemp",
+   "uso": "/cemp [MENSAGEM]",
+   "categoria": "Chat e comunicação",
+   "quem": "Empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Fala no chat da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cyt",
+   "uso": "/cyt [MENSAGEM]",
+   "categoria": "Chat e comunicação",
+   "quem": "Youtuber",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar no chat de Youtubers",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/d",
+   "uso": "/d [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Org de departamento (Prefeitura/PF/Exército/Hospital/Rio News)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar no canal de departamentos oficiais.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dvoip",
+   "uso": "/dvoip",
+   "categoria": "Chat e comunicação",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Desativa o chat de voz (SAMP-Voice).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/eu",
+   "uso": "/eu [acao]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Descrever uma ação do personagem no RP.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/f",
+   "uso": "/f [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Org/família",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar com sua família/organização.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/g",
+   "uso": "/g [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Falar no chat global (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ga",
+   "uso": "/ga [MENSAGEM]",
+   "categoria": "Chat e comunicação",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar no chat da sua organização.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gnews",
+   "uso": "/gnews [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Líder/sub de org ou Rio News",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Anunciar recrutamento para a cidade.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gradio",
+   "uso": "/gradio",
+   "categoria": "Chat e comunicação",
+   "quem": "Org (com canal de rádio)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Desliga o rádio da organização.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gritar",
+   "uso": "/gritar [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Gritar para jogadores próximos (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ia",
+   "uso": "/ia [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Falar com a assistente de IA da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/l",
+   "uso": "/l [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Líderes de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Falar no chat de líderes de organizações.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/m",
+   "uso": "/m [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Máfia (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar no canal da sua máfia.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/muse",
+   "uso": "/muse [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Enviar mensagem/relato para a Muse dentro do jogo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/n",
+   "uso": "/n [duvida]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Tirar dúvida no chat de ajuda/novatos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/oocl",
+   "uso": "/oocl [parâmetros]",
+   "categoria": "Chat e comunicação",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Falar no chat OOC local (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pms",
+   "uso": "/pms",
+   "categoria": "Chat e comunicação",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Gerencia mensagens privadas (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pradio",
+   "uso": "/pradio",
+   "categoria": "Chat e comunicação",
+   "quem": "Org (com canal de rádio)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Fala no rádio da organização (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pradiocp",
+   "uso": "/pradiocp",
+   "categoria": "Chat e comunicação",
+   "quem": "Org (Polícia Federal/Exército)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Fala no canal de rádio COPOM.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/r",
+   "uso": "/r [mensagem]",
+   "categoria": "Chat e comunicação",
+   "quem": "Facção (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Falar no canal da sua facção (Roxos/Verdes).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/radio",
+   "uso": "/radio",
+   "categoria": "Chat e comunicação",
+   "quem": "Org (com canal de rádio)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Liga o rádio da organização.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/relatorio",
+   "uso": "/relatorio [MENSAGEM]",
+   "categoria": "Chat e comunicação",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Envia relatório/denúncia para a administração.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitarloc",
+   "uso": "/aceitarloc",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Aceitar localização recebida e marcar rota.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/areasafe",
+   "uso": "/areasafe",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Verificar se você está em área safe.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/areasrio",
+   "uso": "/areasrio",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Listar as áreas do Rio da cidade.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carteiras",
+   "uso": "/carteiras",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Tira carteiras/licenças no Centro de Licenças (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cartorio",
+   "uso": "/cartorio",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usa os serviços do cartório da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/exercito",
+   "uso": "/exercito",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver informações/local da base do Exército (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/garagemsmt",
+   "uso": "/garagemsmt",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ir/ver garagem da SMT (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gps",
+   "uso": "/gps",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir o GPS da cidade",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/heliponto",
+   "uso": "/heliponto",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Marcar/ir ao heliponto da org (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/locais",
+   "uso": "/locais",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver lista de locais da cidade (confirmar no jogo). — alias de /mapa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/locaiscidade",
+   "uso": "/locaiscidade",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver lista de locais da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mandarloc",
+   "uso": "/mandarloc [ID de entrada]",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Enviar sua localização para outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mapa",
+   "uso": "/mapa",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir mapa da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pararrota",
+   "uso": "/pararrota",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Desligar a rota atual do GPS.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/passagem",
+   "uso": "/passagem",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Comprar/ver passagem de transporte (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/recusarloc",
+   "uso": "/recusarloc",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Recusar localização recebida.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rota",
+   "uso": "/rota",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir GPS e traçar rota para um local.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/smt",
+   "uso": "/smt",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver informações/local da SMT (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tirarcones",
+   "uso": "/tirarcones [parâmetros]",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Retirar cones do local (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cidadorio",
+   "uso": "/cidadorio [orla|centro|favela|cristo|maracana|pao|lapa|residencial|voltar]",
+   "categoria": "Cidade Rio",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ir aos pontos da Cidade Rio",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/rio",
+   "uso": "/rio",
+   "categoria": "Cidade Rio",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Atalho da Cidade Rio",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/acbank",
+   "uso": "/acbank",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessar conta do banco",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/blesscoins",
+   "uso": "/blesscoins",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver saldo/menu de Bless Coins (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/caixa",
+   "uso": "/caixa",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usar caixa eletrônico/banco",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/central",
+   "uso": "/central",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador com RG no banco central",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa o banco central (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cobrar",
+   "uso": "/cobrar",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Cobrar dinheiro de outro jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ferramentas",
+   "uso": "/ferramentas",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Compra ferramenta de mecânica por R$25.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lanches",
+   "uso": "/lanches",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abre o menu de lanches (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/loja",
+   "uso": "/loja",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abre a loja (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lojabless",
+   "uso": "/lojabless",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir a loja Bless (confirmar no jogo). — alias de /blesscoins",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lojaskins",
+   "uso": "/lojaskins",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa a loja de skins (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/loterica",
+   "uso": "/loterica",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa a lotérica (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mercadop",
+   "uso": "/mercadop",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador com RG",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa o mercado público (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pagar",
+   "uso": "/pagar [parâmetros]",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pagar dinheiro a outro jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/repararcaixa",
+   "uso": "/repararcaixa [ID do Caixa]",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Polícia (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Reparar um caixa eletrônico pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/valores",
+   "uso": "/valores",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver valores/preços da economia da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vendercoins",
+   "uso": "/vendercoins [ID] [Coins] [Reais]",
+   "categoria": "Dinheiro / Banco / Loja",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Vende coins a outro jogador por reais.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitarcorrida",
+   "uso": "/aceitarcorrida [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Uber)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceita uma corrida de Uber pelo ID do passageiro",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitarmec",
+   "uso": "/aceitarmec [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Mecânico",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceita um chamado de mecânico.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitarmissao",
+   "uso": "/aceitarmissao",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Aceita a missão de espalhar pacotes pela cidade",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitart",
+   "uso": "/aceitart [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Taxista",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceita uma corrida de táxi.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anuber",
+   "uso": "/anuber [PRECO]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Uber)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Anuncia/define o preço do Uber (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/baterc",
+   "uso": "/baterc",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empregado/profissão",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Bater cartão e iniciar o turno",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/blindar",
+   "uso": "/blindar [ID] [Categoria da Blindagem, 1(R$15,000) ou 2(R$50,000)]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Oferece blindagem de veículo a outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregaraero",
+   "uso": "/carregaraero",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Carrega carga no aeroporto (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregarca",
+   "uso": "/carregarca",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Caminhoneiro",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Carrega o caminhão dos caminhoneiros.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregarcr",
+   "uso": "/carregarcr",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos (carro-forte)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Carrega malotes de dinheiro no carro-forte.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregargasolina",
+   "uso": "/carregargasolina",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Petrobras)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Carrega gasolina para reabastecer posto marcado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregarkg",
+   "uso": "/carregarkg",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador em missão",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Carrega pacotes no veículo para a missão",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/chamados",
+   "uso": "/chamados [parâmetros]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Funcionário em serviço",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Lista chamados de serviço (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/chamadost",
+   "uso": "/chamadost [parâmetros]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Funcionário em serviço",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Lista chamados de serviço (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cmadeiras",
+   "uso": "/cmadeiras",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Carrega o veículo na rota da madeireira",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cobraruber",
+   "uso": "/cobraruber [ID] [valor]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Uber)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Cobra um valor do passageiro do Uber",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/corrida",
+   "uso": "/corrida [PRECO]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Taxista (empresa)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Define o preço da corrida de táxi.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/curar",
+   "uso": "/curar [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Médico/SAMU (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Curar um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descarregaraero",
+   "uso": "/descarregaraero",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Descarrega carga no aeroporto (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descarregarca",
+   "uso": "/descarregarca",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Descarrega a carga do caminhão",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descarregarcc",
+   "uso": "/descarregarcc",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Descarrega caixa do navio e recebe pagamento",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descarregarcr",
+   "uso": "/descarregarcr",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos (carro-forte)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Descarrega malotes de dinheiro do carro-forte.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descarregargasolina",
+   "uso": "/descarregargasolina",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Petrobras)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Descarrega gasolina no posto",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dmadeiras",
+   "uso": "/dmadeiras",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Descarrega o veículo da rota da madeireira",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dpsg",
+   "uso": "/dpsg",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Finaliza a rota e recebe o pagamento da viagem",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/embarcar",
+   "uso": "/embarcar",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Embarcar no voo da Bless Linhas Aéreas.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarlista",
+   "uso": "/entregarlista",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador em missão",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Entrega a lista ao Big Smoke e recebe dinheiro e XP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarvsp",
+   "uso": "/entregarvsp",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador da profissão",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Entrega o veículo da profissão spawnado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarvuber",
+   "uso": "/entregarvuber",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Uber)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Entrega o veículo de Uber spawnado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/erotas",
+   "uso": "/erotas",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador (motorista de ônibus)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Controla a rota de ônibus da profissão (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/feridos",
+   "uso": "/feridos",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Médico/SAMU em serviço",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Ver jogadores feridos precisando de socorro",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/funcaoaerea",
+   "uso": "/funcaoaerea",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Bless Linhas Aéreas (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Escolher função na companhia aérea (piloto/comissário).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarcoleta",
+   "uso": "/iniciarcoleta",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Inicia uma coleta (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarvoo",
+   "uso": "/iniciarvoo",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Piloto da Bless Linhas Aéreas (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Iniciar o voo com passageiros a bordo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lmadeira",
+   "uso": "/lmadeira",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Inicia a rota e marca a madeireira para carregamento",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/localizar",
+   "uso": "/localizar [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Médico/SAMU (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Localizar jogador que precisa de socorro",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/obras",
+   "uso": "/obras",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Funcionário da Prefeitura (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pegar serviço de obras da Prefeitura.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pegarcc",
+   "uso": "/pegarcc",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega uma caixa de carga (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pegaremprego",
+   "uso": "/pegaremprego",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pegar uma profissão/emprego",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pegarentrega",
+   "uso": "/pegarentrega",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador (entregador)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Pega um lanche para entrega e marca o cliente no mapa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/procurarantena",
+   "uso": "/procurarantena",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador uniformizado da profissão",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Marca a casa de um cliente no mapa para a antena (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/reanimar",
+   "uso": "/reanimar [ID]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Médico/SAMU (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Reanimar um jogador ferido",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/reparar",
+   "uso": "/reparar [ID] [Preco]",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Oferece reparo de veículo a outro jogador por um preço.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sairdoemprego",
+   "uso": "/sairdoemprego",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Sair do emprego (pedir demissão na Prefeitura)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/servicomecanico",
+   "uso": "/servicomecanico",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solicita um mecânico.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/servicotaxi",
+   "uso": "/servicotaxi",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solicita um táxi.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/servirbordo",
+   "uso": "/servirbordo",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Comissário(a) da Bless Linhas Aéreas (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Servir passageiros durante o voo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/spawnvuber",
+   "uso": "/spawnvuber",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Empresa (Uber)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Spawna o veículo de Uber",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/spvprof",
+   "uso": "/spvprof",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador da profissão",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Spawna o veículo da profissão",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/svuber",
+   "uso": "/svuber",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solicita um Uber para os motoristas online",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trabalharobra",
+   "uso": "/trabalharobra",
+   "categoria": "Empregos / Rotas / Coletas",
+   "quem": "Funcionário da Prefeitura (Org) (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Trabalhar na obra atual (confirmar no jogo). — alias de /obras",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ajuda",
+   "uso": "/ajuda",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir menu de ajuda — alias de /ia (Bless IA)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/beber",
+   "uso": "/beber",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Bebe a bebida da mão e diminui a sede",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bug",
+   "uso": "/bug [parâmetros]",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Reportar um bug descrevendo o problema. — alias de /muse com tipo Erro",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/comandos",
+   "uso": "/comandos",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Painel clicável TODOS OS COMANDOS por categorias.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/comer",
+   "uso": "/comer",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Come o lanche da mão e diminui a fome",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/configs",
+   "uso": "/configs",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abre as configurações (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/creditos",
+   "uso": "/creditos",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver os créditos do servidor (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desbugar",
+   "uso": "/desbugar",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos (com ID, só admin)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Desbuga você mesmo ou, sendo admin, outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/editartag",
+   "uso": "/editartag [parâmetros]",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Edita a tag do jogador (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/levantar",
+   "uso": "/levantar [ID]",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Levanta outro jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lmc",
+   "uso": "/lmc",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Comando lmc (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/login",
+   "uso": "/login [parâmetros]",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Fazer login na conta.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/meuclima",
+   "uso": "/meuclima [ID do Clima]",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador (confirmar se VIP/sócio)",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Altera o clima pessoal pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mostrarrg",
+   "uso": "/mostrarrg [ID]",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Mostrar seu RG para outro jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mudarlocal",
+   "uso": "/mudarlocal",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Alterna o local de nascimento entre HQ e casa.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mudarsenha",
+   "uso": "/mudarsenha",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador autorizado",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Muda a senha da conta após autorização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/nascer",
+   "uso": "/nascer",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Escolher local de nascimento/spawn (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/novossistemas",
+   "uso": "/novossistemas",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver lista dos novos sistemas da cidade (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/perfil",
+   "uso": "/perfil",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver seu perfil",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/personagem",
+   "uso": "/personagem",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir tela do personagem (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/psenha",
+   "uso": "/psenha [parâmetros]",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solicita atendimento da administração (senha).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rank",
+   "uso": "/rank",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Mostra o rank/ranking (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rg",
+   "uso": "/rg",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver seu RG",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sairsenha",
+   "uso": "/sairsenha [parâmetros]",
+   "categoria": "Jogador / Conta",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Sai da fila de espera de atendimento.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/yts",
+   "uso": "/yts",
+   "categoria": "Jogador / Conta",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver Youtubers online (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/comprarjornal",
+   "uso": "/comprarjornal",
+   "categoria": "Jornal",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Comprar jornal R$50",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/jornal",
+   "uso": "/jornal",
+   "categoria": "Jornal",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ler Jornal Bless Brasil na banca",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/blessnews",
+   "uso": "/blessnews",
+   "categoria": "Midias e faccoes",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Bless News na cidade",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/faccoes",
+   "uso": "/faccoes",
+   "categoria": "Midias e faccoes",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Menu das faccoes",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/mafias",
+   "uso": "/mafias",
+   "categoria": "Midias e faccoes",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Menu das mafias",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ab",
+   "uso": "/ab",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (policial ou criminoso)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Ação de policial/criminoso (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/acalmaratendente",
+   "uso": "/acalmaratendente",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acalma o atendente e repara o Banco Central após assalto.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aceitarconvite",
+   "uso": "/aceitarconvite",
+   "categoria": "Organizações / Facções",
+   "quem": "Jogador convidado (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceitar convite de organização e ir para a HQ.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/amarrar",
+   "uso": "/amarrar [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Amarra outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anglobo",
+   "uso": "/anglobo [Anuncio da Globo]",
+   "categoria": "Organizações / Facções",
+   "quem": "Org Globo",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Enviar anúncio da Globo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/arrastarp",
+   "uso": "/arrastarp [parâmetros]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Arrasta outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carregarp",
+   "uso": "/carregarp [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Carrega/arrasta outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/convidar",
+   "uso": "/convidar [playerid]",
+   "categoria": "Organizações / Facções",
+   "quem": "Líder/sub de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Convidar um jogador para a organização.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/demitir",
+   "uso": "/demitir [ID] [motivo]",
+   "categoria": "Organizações / Facções",
+   "quem": "Líder/sub de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Demitir membro da org informando o motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desamarrar",
+   "uso": "/desamarrar [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Desamarra outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desmancharv",
+   "uso": "/desmancharv",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Desmancha um veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarvan",
+   "uso": "/entregarvan",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (Repórter)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Entrega a van de repórter",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/fabricar",
+   "uso": "/fabricar",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Fabrica item na mesa usando metais",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/largarp",
+   "uso": "/largarp [parâmetros]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solta o jogador que estava carregando.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/limparvaga",
+   "uso": "/limparvaga [Nome Do Jogador(Certifique-se de estar correto.)]",
+   "categoria": "Organizações / Facções",
+   "quem": "Líder de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Demitir membro e liberar vaga da org",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/menubot",
+   "uso": "/menubot",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (gang)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Abre o menu de bots da gang (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mercadon",
+   "uso": "/mercadon",
+   "categoria": "Organizações / Facções",
+   "quem": "Jogador da org que domina o território (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Acessa o mercado da biqueira/território dominado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mercadonegro",
+   "uso": "/mercadonegro",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (gangster)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Acessa o mercado negro",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/no",
+   "uso": "/no [Noticiario da Globo]",
+   "categoria": "Organizações / Facções",
+   "quem": "Org Globo",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Enviar noticiário da Globo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/online",
+   "uso": "/online",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Lista membros online da organização (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/orgs",
+   "uso": "/orgs",
+   "categoria": "Organizações / Facções",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver lista de organizações",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pedircontas",
+   "uso": "/pedircontas [parâmetros]",
+   "categoria": "Organizações / Facções",
+   "quem": "Membro de org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pedir demissão/sair da organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/plantarexplosivo",
+   "uso": "/plantarexplosivo",
+   "categoria": "Organizações / Facções",
+   "quem": "Org/facção",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Plantar explosivo na porta do cofre para roubo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/promover",
+   "uso": "/promover [ID] [Cargo 1-8]",
+   "categoria": "Organizações / Facções",
+   "quem": "Líder/sub de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Promover membro da org ao cargo 1-8.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ptsguetto",
+   "uso": "/ptsguetto",
+   "categoria": "Organizações / Facções",
+   "quem": "Jogador na gangzone (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Verifica os pontos do gueto (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ptsmorro",
+   "uso": "/ptsmorro",
+   "categoria": "Organizações / Facções",
+   "quem": "Jogador na gangzone (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Verifica os pontos do morro (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rotamenu",
+   "uso": "/rotamenu",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (gang)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Abre o menu de rotas da gang (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/roubar",
+   "uso": "/roubar",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Efetua um roubo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/roubarammu",
+   "uso": "/roubarammu",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Rouba a caixa registradora da Ammu-Nation",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/roubardinheiro",
+   "uso": "/roubardinheiro",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Rouba dinheiro, exigindo mochila de assalto.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/saquear",
+   "uso": "/saquear [ID] [inv/dinheiro]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Saqueia inventário ou dinheiro de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sequestrar",
+   "uso": "/sequestrar [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Sequestra outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setsublider",
+   "uso": "/setsublider [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Líder de org",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Definir um jogador como sublíder da org.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/soltarp",
+   "uso": "/soltarp [parâmetros]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solta o jogador arrastado.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/soltarseq",
+   "uso": "/soltarseq [ID]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solta jogador sequestrado.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/soltarseqp",
+   "uso": "/soltarseqp [parâmetros]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Solta jogador sequestrado (variante, confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/spawnvan",
+   "uso": "/spawnvan",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (Repórter)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Spawna a van de repórter",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/spveiculo",
+   "uso": "/spveiculo",
+   "categoria": "Organizações / Facções",
+   "quem": "Org (criminoso)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Spawna veículo da organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/venderdroga",
+   "uso": "/venderdroga [ID] [Tipo 1(Mac) - 2(Pedra) - 3(Coca)] [GRAMAS]",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Vende droga a outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/venderpecasv",
+   "uso": "/venderpecasv",
+   "categoria": "Organizações / Facções",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Vende peças de desmanche por dinheiro sujo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/catalogo",
+   "uso": "/catalogo",
+   "categoria": "Pacote RP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Catalogos de skins/veiculos/predios/casas",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/criador",
+   "uso": "/criador",
+   "categoria": "Pacote RP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Criador de personagem, skins, carros, garagem",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/guardarveiculo",
+   "uso": "/guardarveiculo",
+   "categoria": "Pacote RP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Guardar veiculo na garagem",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/puxarveiculo",
+   "uso": "/puxarveiculo",
+   "categoria": "Pacote RP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Puxar veiculo da garagem para perto",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/visualrp",
+   "uso": "/visualrp",
+   "categoria": "Pacote RP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Qualidade visual alta/media/leve",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/aceitarqrr",
+   "uso": "/aceitarqrr [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Policial",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Aceita um chamado de QRR.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/advogado",
+   "uso": "/advogado",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Chamar/ver advogado (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/algemar",
+   "uso": "/algemar [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Algemar um jogador pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/arrastar",
+   "uso": "/arrastar [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Arrastar um jogador pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/arrastarplayer",
+   "uso": "/arrastarplayer [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Arrastar um jogador pelo ID (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/barreira",
+   "uso": "/barreira",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Colocar uma barreira policial.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/batercartao",
+   "uso": "/batercartao",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Funcionário/org (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Bater cartão/ponto de serviço (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bq",
+   "uso": "/bq",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca uma barreira policial (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cone",
+   "uso": "/cone [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Coloca um cone de trânsito (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/depositargov",
+   "uso": "/depositargov [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Org (governo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Deposita dinheiro no cofre público.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desalgemar",
+   "uso": "/desalgemar [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Desalgemar um jogador pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/escoltar",
+   "uso": "/escoltar [ID do preso]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia Penal em serviço (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Escoltar um preso pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gov",
+   "uso": "/gov [Anuncio do Governo]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Policial/Governo",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Enviar anúncio do governo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/impostos",
+   "uso": "/impostos",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Mostra os impostos (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/justica",
+   "uso": "/justica",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Justiça/Tribunal: audiência, advogado, processos e protocolo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/limparficha",
+   "uso": "/limparficha [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Limpa a ficha criminal de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/limparinv",
+   "uso": "/limparinv [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Limpa o inventário de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/localizarp",
+   "uso": "/localizarp [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Localiza um jogador procurado (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/multar",
+   "uso": "/multar [ID] [PRECO DA MULTA]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/agente do governo",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Multar um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pontuarcnh",
+   "uso": "/pontuarcnh [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Policial/agente (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pontua a CNH de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pradar",
+   "uso": "/pradar",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Policial uniformizado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Posiciona/ativa o radar policial (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/prender",
+   "uso": "/prender [ID] [MOTIVO]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Prender jogador com crimes informando o motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/presos",
+   "uso": "/presos",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Lista os jogadores presos",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/processo",
+   "uso": "/processo [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver/abrir processo judicial (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/procurados",
+   "uso": "/procurados [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Lista os procurados online.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/protocolo",
+   "uso": "/protocolo [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Consultar protocolo de prisão/processo (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ptr",
+   "uso": "/ptr [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Org (policial)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Inicia patrulha policial (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/qrr",
+   "uso": "/qrr",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Policial",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pede reforço policial (QRR).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rbq",
+   "uso": "/rbq",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Remove a sua barreira.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/recorrer",
+   "uso": "/recorrer [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Jogador punido",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Recorrer de punição do Juiz Automático informando o motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerbarreira",
+   "uso": "/removerbarreira",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Remover sua barreira policial.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerp",
+   "uso": "/removerp [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Remover jogador do veículo (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerplayer",
+   "uso": "/removerplayer [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Remover um jogador pelo ID (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removertapete",
+   "uso": "/removertapete",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Remover seu tapete de pregos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/revistar",
+   "uso": "/revistar [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Revista o inventário de outro jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sacargov",
+   "uso": "/sacargov [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Org (governo)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Saca dinheiro dos cofres públicos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/semaforos",
+   "uso": "/semaforos",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "SMT (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Ver semáforos quebrados para conserto.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/smtmultar",
+   "uso": "/smtmultar [ID] [valor %d-%d] [motivo]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Agente SMT em serviço (Org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Multar jogador informando valor e motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/su",
+   "uso": "/su [ID] [Estrelas]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Aplica estrelas de procurado a um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tapete",
+   "uso": "/tapete",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia/fardado",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Colocar tapete de pregos na via.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/taser",
+   "uso": "/taser [parâmetros]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Org policial",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Pegar/usar taser",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/verificarplaca",
+   "uso": "/verificarplaca [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Verifica a placa de um veículo/jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/live",
+   "uso": "/live",
+   "categoria": "Streamer",
+   "quem": "Streamer",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Avisar live de streamer aprovado",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/premio",
+   "uso": "/premio",
+   "categoria": "Streamer",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Resgatar premio das horas jogadas",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/streamerinfo",
+   "uso": "/streamerinfo",
+   "categoria": "Streamer",
+   "quem": "Streamer",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Nivel/porcentagem/diamantes do streamer",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/usarcodigo",
+   "uso": "/usarcodigo [codigo]",
+   "categoria": "Streamer",
+   "quem": "Jogador novo",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Usar codigo promocional de streamer",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/denuncia",
+   "uso": "/denuncia [texto]",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Denuncia com protocolo",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/meuticket",
+   "uso": "/meuticket",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver meu ticket pelo protocolo",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/responderticket",
+   "uso": "/responderticket [texto]",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Responder ticket",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ticket",
+   "uso": "/ticket",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir ticket denuncia/bug/geral",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ticketbug",
+   "uso": "/ticketbug [texto]",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ticket de bug",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ticketgeral",
+   "uso": "/ticketgeral [texto]",
+   "categoria": "Tickets",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ticket geral",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/abastecervip",
+   "uso": "/abastecervip",
+   "categoria": "VIP",
+   "quem": "VIP 3+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Abastece o veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/accspatrocinador",
+   "uso": "/accspatrocinador",
+   "categoria": "VIP",
+   "quem": "Patrocinador",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Acessa os acessórios de patrocinador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anpat",
+   "uso": "/anpat [parâmetros]",
+   "categoria": "VIP",
+   "quem": "Patrocinador",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Enviar anúncio Patrocinador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ansocio",
+   "uso": "/ansocio [anuncio Socio]",
+   "categoria": "VIP",
+   "quem": "Sócio",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Enviar anúncio Sócio",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anvip",
+   "uso": "/anvip [anuncio vip]",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Enviar anúncio VIP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/brinquedos",
+   "uso": "/brinquedos",
+   "categoria": "VIP",
+   "quem": "VIP 3+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Abre a lista/spawna veículos brinquedo VIP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/caixinha",
+   "uso": "/caixinha",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Pega a caixinha/presente VIP.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/carvip",
+   "uso": "/carvip",
+   "categoria": "VIP",
+   "quem": "VIP 4+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Spawna o carro VIP (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cpat",
+   "uso": "/cpat [MENSAGEM]",
+   "categoria": "VIP",
+   "quem": "Patrocinador",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Falar no chat Patrocinador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/csocio",
+   "uso": "/csocio [MENSAGEM]",
+   "categoria": "VIP",
+   "quem": "Sócio",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Falar no chat Sócio",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gbrinquedo",
+   "uso": "/gbrinquedo",
+   "categoria": "VIP",
+   "quem": "VIP 3+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Guarda o brinquedo/veículo VIP spawnado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kitvip",
+   "uso": "/kitvip",
+   "categoria": "VIP",
+   "quem": "VIP (confirmar nível)",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Resgata o kit VIP (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/meutempo",
+   "uso": "/meutempo [ID do Clima]",
+   "categoria": "VIP",
+   "quem": "VIP 3+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Altera o clima/tempo pessoal pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/neon",
+   "uso": "/neon",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Ativa/altera o neon do veículo (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/patrocinadores",
+   "uso": "/patrocinadores",
+   "categoria": "VIP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Ver Patrocinadores online",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtefeitos",
+   "uso": "/rtefeitos",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Remove os efeitos VIP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rv",
+   "uso": "/rv",
+   "categoria": "VIP",
+   "quem": "VIP 3+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Repara o veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/socios",
+   "uso": "/socios",
+   "categoria": "VIP",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Ver Sócios online",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/v",
+   "uso": "/v [MENSAGEM]",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Falar no chat VIP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vips",
+   "uso": "/vips",
+   "categoria": "VIP",
+   "quem": "VIP 1+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Ver VIPs online",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vsay",
+   "uso": "/vsay [parâmetros]",
+   "categoria": "VIP",
+   "quem": "VIP 5+",
+   "admin_min": 0,
+   "escopo": "vip",
+   "descricao": "Envia mensagem em GameText para os jogadores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abastecer",
+   "uso": "/abastecer",
+   "categoria": "Veículos",
+   "quem": "Motorista",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abastecer o veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abastecergalao",
+   "uso": "/abastecergalao",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Encher galão de gasolina",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/camaleao",
+   "uso": "/camaleao",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ativa o modo camaleão no veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cancelarmotorista",
+   "uso": "/cancelarmotorista",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Cancelar a corrida com motorista bot.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/concessionaria",
+   "uso": "/concessionaria",
+   "categoria": "Veículos",
+   "quem": "Jogador com RG",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa a concessionária de veículos",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/destrancar",
+   "uso": "/destrancar",
+   "categoria": "Veículos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Destranca o veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/detran",
+   "uso": "/detran",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abrir serviços do DETRAN/CNH (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ejetar",
+   "uso": "/ejetar [parâmetros]",
+   "categoria": "Veículos",
+   "quem": "Todos (motorista)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ejeta os passageiros do seu veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ejetartodos",
+   "uso": "/ejetartodos [parâmetros]",
+   "categoria": "Veículos",
+   "quem": "Todos (motorista)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ejeta todos os passageiros do veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarsp",
+   "uso": "/entregarsp",
+   "categoria": "Veículos",
+   "quem": "Jogador (confirmar se policial/org)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Entrega a viatura/veículo spawnado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entregarveiculos",
+   "uso": "/entregarveiculos",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Entrega/remove o veículo spawnado (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/farol",
+   "uso": "/farol",
+   "categoria": "Veículos",
+   "quem": "Motorista",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ligar/desligar o farol do veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/garagem",
+   "uso": "/garagem",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessa a garagem/retira veículo (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/girof",
+   "uso": "/girof",
+   "categoria": "Veículos",
+   "quem": "Jogador em veículo (confirmar se policial)",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Liga o giroflex do veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/motor",
+   "uso": "/motor",
+   "categoria": "Veículos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Liga ou desliga o motor do veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/motorista",
+   "uso": "/motorista",
+   "categoria": "Veículos",
+   "quem": "Org",
+   "admin_min": 0,
+   "escopo": "cargo",
+   "descricao": "Chamar motorista bot da organização (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/motoristaprefeito",
+   "uso": "/motoristaprefeito",
+   "categoria": "Veículos",
+   "quem": "Prefeito (Org Prefeitura)",
+   "admin_min": 0,
+   "escopo": "lider",
+   "descricao": "Chamar o motorista oficial do Prefeito.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/oficina",
+   "uso": "/oficina",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Acessar oficina/serviços do veículo (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/placa",
+   "uso": "/placa",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Ver o ID da placa do seu veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/reparo",
+   "uso": "/reparo",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Reparar veículo com kit de reparo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rpsocio",
+   "uso": "/rpsocio",
+   "categoria": "Veículos",
+   "quem": "Sócio (confirmar no jogo)",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Repara o veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trancar",
+   "uso": "/trancar",
+   "categoria": "Veículos",
+   "quem": "Todos",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Tranca o veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/usargalao",
+   "uso": "/usargalao",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Abastecer veículo com galão de gasolina",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/venderv",
+   "uso": "/venderv [ID] [PRECO]",
+   "categoria": "Veículos",
+   "quem": "Jogador",
+   "admin_min": 0,
+   "escopo": "jogador",
+   "descricao": "Vender seu veículo para outro jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/a",
+   "uso": "/a [Mensagem]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Falar no chat admin",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aa",
+   "uso": "/aa",
+   "categoria": "Admin",
+   "quem": "Admin (confirmar no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Comando admin 'aa' (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/admins",
+   "uso": "/admins",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ver admins online",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aerols",
+   "uso": "/aerols [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleporta para o aeroporto de Los Santos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/anularpunicao",
+   "uso": "/anularpunicao [ID do jogador]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Anular punição do Juiz Automático de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/atendimentos",
+   "uso": "/atendimentos [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Lista os atendimentos pendentes.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/avisosadmin",
+   "uso": "/avisosadmin",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Historico de avisos da cidade",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/avisoscidade",
+   "uso": "/avisoscidade",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Alias de /avisosadmin",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/ban",
+   "uso": "/ban [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Banir um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/banip",
+   "uso": "/banip [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Banir IP de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bugs",
+   "uso": "/bugs",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ver lista de bugs pendentes reportados.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cadeia",
+   "uso": "/cadeia [ID] [MINUTOS] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Prende um jogador na cadeia admin por minutos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/calados",
+   "uso": "/calados",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Lista os jogadores calados/mutados.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/calar",
+   "uso": "/calar [ID] [MINUTOS] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Cala/muta um jogador por minutos, com motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/checkip",
+   "uso": "/checkip [Nick]",
+   "categoria": "Admin",
+   "quem": "Admin (confirmar nível)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Verifica quantas contas existem no IP de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/clima",
+   "uso": "/clima [ID do Clima]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Altera o clima do servidor pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dcasap",
+   "uso": "/dcasap [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Apaga uma casa pelo ID (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dempp",
+   "uso": "/dempp [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Apaga uma empresa pelo ID (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descalar",
+   "uso": "/descalar [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Desmuta um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dtc",
+   "uso": "/dtc",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ação admin sobre o veículo atual (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/fecharsenha",
+   "uso": "/fecharsenha [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Fecha o atendimento/senha de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/inviz",
+   "uso": "/inviz",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ficar invisível / voltar a aparecer",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ip",
+   "uso": "/ip [ID]",
+   "categoria": "Admin",
+   "quem": "Admin (confirmar no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Mostra o IP de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ir",
+   "uso": "/ir [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar até um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irbase",
+   "uso": "/irbase [org-id]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar para a base de uma organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irbug",
+   "uso": "/irbug [numero]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ir até o local de um bug reportado.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ircasa",
+   "uso": "/ircasa [casa-id]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar para uma casa pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irrio",
+   "uso": "/irrio [praia/morro/favela/mirante/prefeitura/hospital/delegacia/cassino/porto/praca]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar para uma área do Rio (praia, morro, prefeitura etc.).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irsenha",
+   "uso": "/irsenha [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Vai até o jogador que solicitou atendimento.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irtab",
+   "uso": "/irtab [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar até jogador pelo Tab",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/jetpack",
+   "uso": "/jetpack",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Pega um jetpack.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kick",
+   "uso": "/kick [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Expulsar (kick) um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ls",
+   "uso": "/ls [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleporta para Los Santos.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lv",
+   "uso": "/lv [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleporta para Las Venturas.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/menustaff",
+   "uso": "/menustaff",
+   "categoria": "Admin",
+   "quem": "Admin/staff (confirmar no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Abrir menu da staff (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/observar",
+   "uso": "/observar [1(Ativa) / 0(Desativa)]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ativa/desativa o modo de observação",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/par",
+   "uso": "/par [ID] [MENSAGEM]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Responde ao relatório de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pintarc",
+   "uso": "/pintarc [COR1] [COR2]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Pinta o veículo com duas cores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/puxarcarro",
+   "uso": "/puxarcarro [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin (confirmar nível no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Puxar/teleportar veículo até você (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rclocal",
+   "uso": "/rclocal [Metros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Remove/limpa algo num raio em metros (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/relatorios",
+   "uso": "/relatorios",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ver relatórios enviados pelos jogadores.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/resolverbug",
+   "uso": "/resolverbug [numero] [nota]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Marcar bug como resolvido com uma nota.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/reviver",
+   "uso": "/reviver [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Reviver/reanimar um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rscar",
+   "uso": "/rscar [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Reseta/respawna o veículo de um jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtaccsadm",
+   "uso": "/rtaccsadm",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Retira acessórios/objetos do personagem (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtc",
+   "uso": "/rtc",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ação admin sobre o veículo atual (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sf",
+   "uso": "/sf [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleporta para San Fierro.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/skinadm",
+   "uso": "/skinadm",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Aplicar/remover skin de admin",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tadm",
+   "uso": "/tadm",
+   "categoria": "Admin",
+   "quem": "Admin (confirmar no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Teleportar para área admin (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tadmn",
+   "uso": "/tadmn",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Entra/sai de serviço staff — alias de /staff (reserva)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trazer",
+   "uso": "/trazer [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Trazer um jogador até você",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trazertab",
+   "uso": "/trazertab [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Trazer jogador pelo Tab",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tv",
+   "uso": "/tv [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Assistir (spectar) um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tvoff",
+   "uso": "/tvoff",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Sair do modo TV/spectate",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tvtab",
+   "uso": "/tvtab [id(Tab)]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Assistir (spectar) jogador pelo Tab",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/veridf",
+   "uso": "/veridf [Nome]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Vê o IDF de um jogador pelo nome.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/vernome",
+   "uso": "/vernome [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Vê o nome de um jogador pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/irarena",
+   "uso": "/irarena",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "VIP 1+ / Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Entra na Arena dos Gladiadores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/sairarena",
+   "uso": "/sairarena",
+   "categoria": "Animação / Diversão / Eventos",
+   "quem": "VIP 1+ / Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Sai da Arena dos Gladiadores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cameras",
+   "uso": "/cameras",
+   "categoria": "Cidade / GPS / Locais",
+   "quem": "PMM em serviço ou Admin",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Painel de câmeras da cidade (Prefeitura, Hospital, DETRAN...).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/staff",
+   "uso": "/staff",
+   "categoria": "Jogador / Conta",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Entra/sai de serviço staff (roupa azul Bless Brasil); /staff menu abre o menu staff.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tirarbug",
+   "uso": "/tirarbug [descrição]",
+   "categoria": "Jogador / Conta",
+   "quem": "Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Registra bug no local com protocolo BUG-XXXX para a Muse corrigir.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/entrarorg",
+   "uso": "/entrarorg [Id da Org]",
+   "categoria": "Organizações / Facções",
+   "quem": "Admin 1+ / Org",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Entra em uma organização/HQ pelo ID da org (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/liberarpreso",
+   "uso": "/liberarpreso [ID]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia Penal em serviço (Org) / Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Liberar um preso pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/listapresos",
+   "uso": "/listapresos",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Polícia Penal (Org) / Admin 1+",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Listar presos atuais.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rgb",
+   "uso": "/rgb",
+   "categoria": "VIP",
+   "quem": "VIP / Admin 1+ (confirmar no jogo)",
+   "admin_min": 1,
+   "escopo": "admin",
+   "descricao": "Ligar/desligar cor RGB do veículo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/agendaraviso",
+   "uso": "/agendaraviso [ID] [QUANTIDADE] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Agendar aviso/punição para um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/agendarcadeia",
+   "uso": "/agendarcadeia [ID] [MINUTOS] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Agendar cadeia/prisão de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/av",
+   "uso": "/av [mensagem]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Enviar aviso admin global",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/avisarp",
+   "uso": "/avisarp [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Dá um aviso de RP a um jogador com motivo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/congelar",
+   "uso": "/congelar [ID de entrada]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Congelar um jogador pelo ID de entrada.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desbanip",
+   "uso": "/desbanip [ip]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Desbanir um IP",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/descongelar",
+   "uso": "/descongelar [ID de entrada]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Descongelar um jogador pelo ID de entrada.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtavisop",
+   "uso": "/rtavisop [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Retira um aviso de um jogador com motivo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setcolete",
+   "uso": "/setcolete [ID] [Porcentagem de Colete]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Define a porcentagem de colete de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setvida",
+   "uso": "/setvida [ID] [Porcentagem de Vida]",
+   "categoria": "Admin",
+   "quem": "Admin 2+",
+   "admin_min": 2,
+   "escopo": "admin",
+   "descricao": "Define a porcentagem de vida de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abastecerveh",
+   "uso": "/abastecerveh",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Abastece o veículo",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/agendarban",
+   "uso": "/agendarban [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Agendar banimento de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/bolapraia",
+   "uso": "/bolapraia [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Devolver a bola de praia ao meio da areia.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/musica",
+   "uso": "/musica [link do YouTube ou nome da musica]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Tocar música na rádio por link do YouTube ou nome.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/musicafila",
+   "uso": "/musicafila [link do YouTube ou nome da musica]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Adicionar música à fila da rádio.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pntab",
+   "uso": "/pntab [Nome Do Jogador]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Localiza jogador pelo nome no TAB (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pntabn",
+   "uso": "/pntabn [id[Tab]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Localiza jogador pelo ID do TAB (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/pulamusica",
+   "uso": "/pulamusica",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Pular para a próxima música da fila.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/saciartd",
+   "uso": "/saciartd [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 3+",
+   "admin_min": 3,
+   "escopo": "admin",
+   "descricao": "Sacia fome/sede de todos (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abastecerpostos",
+   "uso": "/abastecerpostos",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Abastece os postos de gasolina",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/abastecertd",
+   "uso": "/abastecertd",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Abastece todos os veículos (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cevento",
+   "uso": "/cevento",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Cria evento de mata-mata ou bate-bate.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cnn",
+   "uso": "/cnn [anuncio]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Envia anúncio global estilo CNN.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarcasa",
+   "uso": "/criarcasa [valor] [interior 1 - 12]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar uma casa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarempresa",
+   "uso": "/criarempresa [valor] [interior 1 - 8]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar uma empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarfab",
+   "uso": "/criarfab [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Cria uma fábrica/mesa de fabricação (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criargrafite",
+   "uso": "/criargrafite",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Cria um grafite.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarradar",
+   "uso": "/criarradar [velocidade]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar radar de velocidade",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarsp",
+   "uso": "/criarsp [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar spawn (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarspemp",
+   "uso": "/criarspemp [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar spawn de empresa/emprego (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cvtr",
+   "uso": "/cvtr [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Cria spawn/veículo (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dbot",
+   "uso": "/dbot [ID do Bot]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Apaga um bot pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dcaixa",
+   "uso": "/dcaixa [ID do Caixa]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Apagar um caixa eletrônico pelo ID (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dcasa",
+   "uso": "/dcasa [ID da casa]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar uma casa pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/deletarmotos",
+   "uso": "/deletarmotos",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deleta as motos do servidor.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/delveh",
+   "uso": "/delveh",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar veículo criado",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dempresa",
+   "uso": "/dempresa [ID da Empresa]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar uma empresa pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desban",
+   "uso": "/desban [Nome]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Desbanir pelo nome/nick",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/desbanid",
+   "uso": "/desbanid [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Desbanir pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/destrancaradm",
+   "uso": "/destrancaradm",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Destranca veículo como admin.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dfab",
+   "uso": "/dfab [ID da Fabrica]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Apaga uma fábrica pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dportao",
+   "uso": "/dportao [ID do Portao]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar um portão pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dposto",
+   "uso": "/dposto [ID do Posto]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Apagar um posto pelo ID (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dradar",
+   "uso": "/dradar [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar radar pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dsp",
+   "uso": "/dsp [ID do Spawn]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar spawn pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dspemp",
+   "uso": "/dspemp [ID do Spawn]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Deletar spawn de empresa/emprego pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dvtr",
+   "uso": "/dvtr [ID do Spawn]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Apaga um spawn pelo ID",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/editarptadm",
+   "uso": "/editarptadm",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Editar um portão",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/ejetarc",
+   "uso": "/ejetarc [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Ejeta um jogador do veículo (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/explodir",
+   "uso": "/explodir [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Explode um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/fecharevento",
+   "uso": "/fecharevento",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Fecha o evento.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarcontagem",
+   "uso": "/iniciarcontagem",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Inicia uma contagem.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/kitadm",
+   "uso": "/kitadm",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Pega o kit admin em modo trabalho.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lchat",
+   "uso": "/lchat",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Limpa o chat.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/limparlider",
+   "uso": "/limparlider [organicao-ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Limpar/remover o líder de uma organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/matar",
+   "uso": "/matar [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Mata um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/portaoc",
+   "uso": "/portaoc",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Criar portão (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rc",
+   "uso": "/rc [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Comando admin 'rc' (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rebocaradm",
+   "uso": "/rebocaradm [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Reboca veículo como admin.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/recbanco",
+   "uso": "/recbanco",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Recarrega o banco para novo assalto.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rscaixas",
+   "uso": "/rscaixas",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Reseta as caixas (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rsmoney",
+   "uso": "/rsmoney [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Reseta o dinheiro de um jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtlider",
+   "uso": "/rtlider [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Retirar líder de uma organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtmembro",
+   "uso": "/rtmembro [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Retirar membro de uma organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rttag",
+   "uso": "/rttag [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Retira a tag de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/secarpostos",
+   "uso": "/secarpostos",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Esvazia/seca os postos de gasolina",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setlider",
+   "uso": "/setlider [ID] [organicao-ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Setar líder de uma organização",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setprofissao",
+   "uso": "/setprofissao [ID] [Profissao]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Setar profissão de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setskin",
+   "uso": "/setskin [ID] [skin]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Setar skin de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/settag",
+   "uso": "/settag [ID] [Mensagem da Tag]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Coloca uma tag na cabeça de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setyt",
+   "uso": "/setyt [ID] [level]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Setar Youtuber para um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tapa",
+   "uso": "/tapa [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Dá um tapa/joga um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tapao",
+   "uso": "/tapao [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Dá um tapão em um jogador (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/taseradm",
+   "uso": "/taseradm [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Pegar calibre 12 com balas de borracha",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trazertodos",
+   "uso": "/trazertodos [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 4+",
+   "admin_min": 4,
+   "escopo": "admin",
+   "descricao": "Trazer todos os jogadores até você",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/baniptab",
+   "uso": "/baniptab [ID] [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Banir IP pelo Tab",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/colisao",
+   "uso": "/colisao",
+   "categoria": "Admin",
+   "quem": "Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Alterna a colisão (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/hora",
+   "uso": "/hora",
+   "categoria": "Admin",
+   "quem": "Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Ver/alterar a hora do servidor (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lbadm",
+   "uso": "/lbadm",
+   "categoria": "Admin",
+   "quem": "Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Comando admin 'lbadm' (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/mudarimpostos",
+   "uso": "/mudarimpostos",
+   "categoria": "Admin",
+   "quem": "Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Altera os impostos (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/efeitosp",
+   "uso": "/efeitosp",
+   "categoria": "VIP",
+   "quem": "VIP 1+ / Admin 5+",
+   "admin_min": 5,
+   "escopo": "admin",
+   "descricao": "Abre a lista de efeitos/brinquedos (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/aprovaramenda",
+   "uso": "/aprovaramenda",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Aprovar emenda pendente do governo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/asv",
+   "uso": "/asv [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Comando admin asv (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/configcidade",
+   "uso": "/configcidade",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Configurar valores/opções da cidade.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/configimob",
+   "uso": "/configimob",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Configurar a imobiliária da Prefeitura.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarbot",
+   "uso": "/criarbot [Skin]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Criar um bot/NPC com a skin informada.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarcaixa",
+   "uso": "/criarcaixa [parâmetros]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Criar um caixa eletrônico (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/criarposto",
+   "uso": "/criarposto",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Criar um posto de combustível no local atual.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/cv",
+   "uso": "/cv [id veiculo] [cor1] [cor2]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Cria/spawna um veículo com cores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dardiamantes",
+   "uso": "/dardiamantes [ID] [quantidade]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Dar diamantes a um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/darlicencas",
+   "uso": "/darlicencas [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Dá todas as licenças a um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/deletarconta",
+   "uso": "/deletarconta [Nome]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Deleta a conta de um jogador pelo nome.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/deslogartodos",
+   "uso": "/deslogartodos [MOTIVO]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Desloga todos os jogadores com um motivo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/finalizarbiqueira",
+   "uso": "/finalizarbiqueira",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Finaliza o evento/disputa da biqueira (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/finalizardesmanche",
+   "uso": "/finalizardesmanche",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Finaliza o evento/disputa do desmanche (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/finalizarmercado",
+   "uso": "/finalizarmercado",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Finaliza o evento/disputa do mercado (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/finalizarmorro",
+   "uso": "/finalizarmorro",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Finaliza o evento/disputa do morro (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/gc",
+   "uso": "/gc",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Comando admin em veículo 'gc' (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarbiqueira",
+   "uso": "/iniciarbiqueira",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Inicia o evento/disputa da biqueira (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciardesmanche",
+   "uso": "/iniciardesmanche",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Inicia o evento/disputa do desmanche (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarmercado",
+   "uso": "/iniciarmercado",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Inicia o evento/disputa do mercado (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/iniciarmorro",
+   "uso": "/iniciarmorro",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Inicia o evento/disputa do morro (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/lari",
+   "uso": "/lari [ordem]",
+   "categoria": "Admin",
+   "quem": "Paulo (Dg_Games Admin 6)",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Ordens para a Lari dentro da cidade",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/manutencao",
+   "uso": "/manutencao",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Ativa ou desativa o modo manutenção.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/modificarorg",
+   "uso": "/modificarorg [ID da org]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Modificar uma organização pelo ID.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/noite",
+   "uso": "/noite",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Define o horário para noite (confirmar no jogo)",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/permitirsenha",
+   "uso": "/permitirsenha [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Autoriza um jogador a mudar a própria senha",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/recusaremenda",
+   "uso": "/recusaremenda",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Recusar emenda pendente do governo.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removerpat",
+   "uso": "/removerpat [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Remover Patrocinador de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removersocio",
+   "uso": "/removersocio [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Remover Sócio de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/removervip",
+   "uso": "/removervip [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Remover VIP de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/resetlicencas",
+   "uso": "/resetlicencas [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Reseta todas as licenças de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/retiraremp",
+   "uso": "/retiraremp [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+ / Empresa",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Retira um jogador da empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rmcoins",
+   "uso": "/rmcoins [IDF] [quantidade para retirar]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Retirar Bless Coins de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/rtvip",
+   "uso": "/rtvip [ID]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Retirar VIP de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setadmin",
+   "uso": "/setadmin [ID] [level]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Setar nível de admin de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setlideremp",
+   "uso": "/setlideremp [ID] [0 Remove]",
+   "categoria": "Admin",
+   "quem": "Admin 6+ / Empresa",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Define/remove o líder de uma empresa",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setpatrocinador",
+   "uso": "/setpatrocinador [ID] [level - [1]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Setar Patrocinador para um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setsocio",
+   "uso": "/setsocio [ID] [level - [1]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Setar Sócio (VIP) para um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/settaglider",
+   "uso": "/settaglider [IDF]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Setar tag de líder",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/trazercofre",
+   "uso": "/trazercofre [id da org do 11 ao 39]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Trazer o cofre de uma organização (ID 11-39).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/tsv",
+   "uso": "/tsv [SENHA]",
+   "categoria": "Admin",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Comando admin com senha (confirmar no jogo).",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/montar",
+   "uso": "/montar [predios|casas|remover]",
+   "categoria": "Pacote RP",
+   "quem": "Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Montar predio/casa para todos verem igual",
+   "origem": "sistemas-2026-12-28"
+  },
+  {
+   "nome": "/nomearjustica",
+   "uso": "/nomearjustica [ID] [advogado|promotor|juiz|nenhum]",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Prefeito ou Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Nomear advogado, promotor ou juiz da Justiça.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/prefeito",
+   "uso": "/prefeito",
+   "categoria": "Polícia / Justiça / Governo",
+   "quem": "Prefeito ou Admin 6+",
+   "admin_min": 6,
+   "escopo": "admin",
+   "descricao": "Painel do prefeito: impostos, ordens, fiscalizar orgs, emendas, valores.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/agendarcoins",
+   "uso": "/agendarcoins [ID] [QUANTIDADE]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Agendar entrega de Bless Coins",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/dararma",
+   "uso": "/dararma [ID] [id da arma] [municao]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Dá uma arma com munição a um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/daritem",
+   "uso": "/daritem [ID] [id do objeto] [Quantidade]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Dá um item a um jogador pelo ID do objeto e quantidade",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/granatodos",
+   "uso": "/granatodos [Grana]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Dá uma quantia de dinheiro a todos os jogadores",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setcoins",
+   "uso": "/setcoins [ID] [Bless Coins]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Setar Bless Coins para um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setdinheiro",
+   "uso": "/setdinheiro [ID] [dinheiro]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Setar dinheiro de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setidf",
+   "uso": "/setidf [ID] [NOVO IDF]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Altera o IDF de um jogador.",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setlevel",
+   "uso": "/setlevel [ID] [level]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Setar level de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setmetais",
+   "uso": "/setmetais [IDF] [Quant.Metais]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Setar quantidade de metais de um jogador",
+   "origem": "comandos-cidade.md"
+  },
+  {
+   "nome": "/setsujo",
+   "uso": "/setsujo [IDF] [Dinheiro Sujo]",
+   "categoria": "Admin",
+   "quem": "Admin 7+",
+   "admin_min": 7,
+   "escopo": "admin",
+   "descricao": "Setar dinheiro sujo de um jogador",
+   "origem": "comandos-cidade.md"
+  }
+ ]
+}

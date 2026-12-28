@@ -663,6 +663,9 @@ class Handler(BaseHTTPRequestHandler):
                 "corretor_bots": True,
                 "corretor_bots_privado_paulo": True,
                 "corretor_bots_autocorrecao_segura": True,
+                "sala_comando": True,
+                "comandos_por_cargo": True,
+                "autorizacoes_paulo": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/.well-known/bless-ia.json":
