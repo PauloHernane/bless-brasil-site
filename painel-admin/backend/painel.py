@@ -579,7 +579,7 @@ class Handler(BaseHTTPRequestHandler):
                 "rede_orgs_discord": True, "bate_ponto": True,
                 "bless_news_ia": True, "musica_spotify": True,
                 "bless_news_site_discord_cidade": True,
-                "jornal_bless_brasil": True,
+                "jornal_bless_brasil": True, "menu_clicavel": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/bless-news.json":
