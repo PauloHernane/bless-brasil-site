@@ -585,6 +585,7 @@ class Handler(BaseHTTPRequestHandler):
                 "jornal_bless_brasil": True, "menu_clicavel": True,
                 "redacao_midia": True, "bless_guardia": True,
                 "guardia_aviso_seg": 30,
+                "guardia_relatorio_automatico": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/bless-news.json":

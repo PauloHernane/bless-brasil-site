@@ -82,6 +82,15 @@ def db():
     CREATE TABLE IF NOT EXISTS varreduras(
       id INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER,
       resumo TEXT, achados INTEGER);
+    CREATE TABLE IF NOT EXISTS relatorios_automaticos(
+      codigo TEXT PRIMARY KEY, assinatura TEXT UNIQUE, tipo TEXT,
+      titulo TEXT, diagnostico TEXT, correcao TEXT, severidade TEXT,
+      ocorrencias INTEGER DEFAULT 1, criado_em INTEGER,
+      atualizado_em INTEGER);
+    CREATE TABLE IF NOT EXISTS correcoes_fila(
+      codigo TEXT PRIMARY KEY, relatorio TEXT, bug TEXT, tipo TEXT,
+      descricao TEXT, risco TEXT, status TEXT, criado_em INTEGER,
+      atualizado_em INTEGER, resultado TEXT);
     """)
     return con
 
@@ -379,6 +388,216 @@ def processar_fila(dormir=time.sleep):
             "codigo": item["codigo"]}
 
 
+# -------- relatorio automatico: erro de entrada + bugs gerais -------
+# Assinaturas conhecidas do log de entrada do APK (PC/funcao -> causa
+# provavel e correcao). Nenhum arquivo do GTA e copiado; correcao de
+# codigo/APK nunca e aplicada sozinha: entra na fila e so anda com
+# aprovacao do fundador. Correcao segura automatica = registrar,
+# deduplicar, anunciar e enfileirar atualizacao com cidade vazia.
+ASSINATURAS_ENTRADA = [
+    ("0x410588", "CREATE_OBJECT com modelo invalido",
+     "Guarda no handler CREATE_OBJECT e modelo dummy seguro."),
+    ("0x33be70", "IPL com entidade nula no carregamento do mapa",
+     "Dummy enterrado para modelo sem DFF/colisao; nunca retornar nulo."),
+    ("0x280934", "Animacao ausente (ped.ifp) derrubando a entrada",
+     "Pular arquivo de animacao ausente e proteger RwStream nulo."),
+    ("0x619874", "Grupo de animacao do ped vazio sem ped.ifp",
+     "Pular SetAnimOffset sem ped.ifp."),
+    ("0x4f6ed0", "Modelo sem colisao no renderizador",
+     "Nao renderizar modelo sem colModel."),
+    ("0x3a15a0", "Modelo sem colisao na camera",
+     "Colisao dummy segura para modelo sem .col."),
+    ("0x5990a8", "Passos do ped sem associacao de animacao",
+     "Pular PlayFootSteps sem associacao valida."),
+    ("0x33d25c", "Slot de IPL vazio no streaming do mapa",
+     "Validar slot do pool de IPL antes de usar."),
+    ("libsamp+0xd7e0c", "Offset de animacao zerado no cliente",
+     "Chamar a funcao original do jogo para associacao do clump."),
+    ("0x31bf44", "Arquivo de streaming que nao abriu (handle nulo)",
+     "Handle nulo vira erro seguro na classe de arquivos."),
+    ("0x489444", "Audio de veiculo sem BANKSLOT.DAT",
+     "Tabela de volumes propria zerada no modo sem audio seguro."),
+]
+
+
+def analisar_log_entrada(texto):
+    """Le o LOG DE ENTRADA do APK e devolve diagnostico estruturado."""
+    t = str(texto or "")
+    def busca(padrao, grupo=1):
+        m = re.search(padrao, t, re.I)
+        return m.group(grupo).strip() if m else ""
+    info = {
+        "versao": busca(r"app:\s*(build_[\w.]+\s*\(\d+\))"),
+        "aparelho": busca(r"aparelho:\s*([^|\n]+)"),
+        "sinal": busca(r"sinal:\s*(\d+)"),
+        "endereco": busca(r"endereco:\s*(0x[0-9a-f]+)"),
+        "pc": busca(r"pc:\s*\S+\s*\(([^)]+)\)"),
+        "ultimo_arquivo": busca(r"ultimo arquivo:\s*(\S+)"),
+        "chegou_login": "showDialog" in t,
+        "chegou_cidade": "hideLoadingScreen" in t,
+        "faltas": [],
+    }
+    for rotulo, padrao in [
+            ("animacao ped.ifp", r"ped\.ifp=AUSENTE"),
+            ("audio BANKSLOT.DAT", r"BANKSLOT\.DAT AUSENTE"),
+            ("texdb/samp", r"samp=nenhuma"),
+            ("data/numplate.dat", r"numplate\.dat"),
+            ("data/paths.dat", r"paths\.dat"),
+            ("data/decision.dat", r"decision\.dat")]:
+        if re.search(padrao, t):
+            info["faltas"].append(rotulo)
+    causa = correcao = ""
+    for marca, c, corr in ASSINATURAS_ENTRADA:
+        if marca.lower() in t.lower():
+            causa, correcao = c, corr
+            break
+    if not causa and info["sinal"]:
+        causa = "Queda nativa na entrada (assinatura nova)"
+        correcao = ("Identificar a funcao pelo PC, proteger a classe "
+                    "inteira e gerar build de teste.")
+    if not info["sinal"] and "travou" in t.lower():
+        causa = "Travamento sem queda registrada"
+        correcao = ("Conferir ultimo marco do log e proteger o "
+                    "caminho; pedir foto da tela.")
+    info["causa"] = causa or "Sem erro de entrada no log"
+    info["correcao"] = correcao or "Nenhuma correcao necessaria."
+    info["severidade"] = ("critica" if info["sinal"] else
+                          "alta" if causa else "baixa")
+    base = info["pc"] or info["causa"]
+    info["assinatura"] = hashlib.sha256(
+        f"entrada|{base}|{info['endereco']}".encode()).hexdigest()
+    return info
+
+
+def gerar_relatorio_entrada(texto, origem="apk"):
+    """Relatorio automatico + bug deduplicado + correcao na fila."""
+    info = analisar_log_entrada(texto)
+    agora = int(time.time())
+    titulo = ("Erro de entrada: " + info["causa"])[:160]
+    diagnostico = (
+        f"Versao {info['versao'] or '?'} | {info['aparelho'] or '?'} | "
+        f"chegou na cidade={info['chegou_cidade']} "
+        f"login={info['chegou_login']} | sinal={info['sinal'] or '-'} "
+        f"endereco={info['endereco'] or '-'} pc={info['pc'] or '-'} | "
+        f"ultimo arquivo={info['ultimo_arquivo'] or '-'} | "
+        f"cache faltando: {', '.join(info['faltas']) or 'nada'}")
+    bug, _novo = registrar_bug(origem, titulo, diagnostico,
+                               info["severidade"], "entrada da cidade")
+    with _lock, db() as con:
+        row = con.execute(
+            "SELECT * FROM relatorios_automaticos WHERE assinatura=?",
+            (info["assinatura"],)).fetchone()
+        if row:
+            con.execute(
+                "UPDATE relatorios_automaticos SET ocorrencias="
+                "ocorrencias+1, atualizado_em=? WHERE codigo=?",
+                (agora, row["codigo"]))
+            rel = dict(con.execute(
+                "SELECT * FROM relatorios_automaticos WHERE codigo=?",
+                (row["codigo"],)).fetchone())
+            novo = False
+        else:
+            codigo = "REL-" + secrets.token_hex(3).upper()
+            con.execute(
+                "INSERT INTO relatorios_automaticos VALUES"
+                " (?,?,?,?,?,?,?,1,?,?)",
+                (codigo, info["assinatura"], "entrada", titulo,
+                 limpar(diagnostico), limpar(info["correcao"]),
+                 info["severidade"], agora, agora))
+            rel = dict(con.execute(
+                "SELECT * FROM relatorios_automaticos WHERE codigo=?",
+                (codigo,)).fetchone())
+            novo = True
+        cor = con.execute(
+            "SELECT * FROM correcoes_fila WHERE relatorio=? AND"
+            " status NOT IN ('aplicada','cancelada')",
+            (rel["codigo"],)).fetchone()
+        if not cor:
+            ccodigo = "COR-" + secrets.token_hex(3).upper()
+            con.execute(
+                "INSERT INTO correcoes_fila VALUES"
+                " (?,?,?,?,?,?,'aguardando_aprovacao_fundador',?,?,'')",
+                (ccodigo, rel["codigo"], bug["codigo"], "codigo_apk",
+                 limpar(info["correcao"]), "medio", agora, agora))
+            cor = dict(con.execute(
+                "SELECT * FROM correcoes_fila WHERE codigo=?",
+                (ccodigo,)).fetchone())
+        else:
+            cor = dict(cor)
+    return {"relatorio": rel, "bug": bug, "correcao": cor,
+            "info": info, "novo": novo}
+
+
+def texto_relatorio_entrada(resultado):
+    rel, bug, cor = (resultado["relatorio"], resultado["bug"],
+                     resultado["correcao"])
+    return (f"{NOME} ({APELIDO}) — 📋 RELATÓRIO AUTOMÁTICO "
+            f"`{rel['codigo']}`\n"
+            f"🐞 Bug: `{bug['codigo']}` [{rel['severidade'].upper()}] "
+            f"{rel['titulo']} ({rel['ocorrencias']}x)\n"
+            f"🔎 Diagnóstico: {rel['diagnostico']}\n"
+            f"🛠️ Correção proposta: {rel['correcao']}\n"
+            f"📥 Fila segura: `{cor['codigo']}` — "
+            f"{cor['status'].replace('_', ' ')}. Correção de código "
+            "nunca sobe sozinha: fundador aprova, gera build de "
+            "teste e só promove depois de entrar na cidade.")
+
+
+def correcoes_abertas(limite=20):
+    with db() as con:
+        return [dict(r) for r in con.execute(
+            "SELECT * FROM correcoes_fila WHERE status NOT IN"
+            " ('aplicada','cancelada') ORDER BY criado_em LIMIT ?",
+            (limite,))]
+
+
+def aprovar_correcao(codigo, ator=""):
+    """Fundador aprova: atualizacao segura entra na fila da cidade
+    vazia; codigo/APK fica aprovado aguardando build de teste."""
+    with _lock, db() as con:
+        row = con.execute("SELECT * FROM correcoes_fila WHERE codigo=?",
+                          (str(codigo).upper(),)).fetchone()
+        if not row:
+            return None
+        novo_status = ("aprovada_aguardando_build"
+                       if row["tipo"] in ("codigo_apk", "gamemode")
+                       else "aprovada")
+        con.execute(
+            "UPDATE correcoes_fila SET status=?, atualizado_em=?,"
+            " resultado=? WHERE codigo=?",
+            (novo_status, int(time.time()),
+             f"aprovada por {ator}"[:120], row["codigo"]))
+        return dict(con.execute(
+            "SELECT * FROM correcoes_fila WHERE codigo=?",
+            (row["codigo"],)).fetchone())
+
+
+def texto_relatorio_geral():
+    bugs = bugs_abertos(100)
+    cors = correcoes_abertas(100)
+    with db() as con:
+        rels = [dict(r) for r in con.execute(
+            "SELECT * FROM relatorios_automaticos"
+            " ORDER BY atualizado_em DESC LIMIT 10")]
+    por_sev = {}
+    for b in bugs:
+        por_sev[b["severidade"]] = por_sev.get(b["severidade"], 0) + 1
+    linhas = [f"{NOME} ({APELIDO}) — 📋 RELATÓRIO GERAL DE BUGS",
+              f"🐞 Abertos: **{len(bugs)}** (" +
+              ", ".join(f"{k} {v}" for k, v in sorted(por_sev.items()))
+              + ")",
+              f"🛠️ Correções na fila segura: **{len(cors)}**"]
+    for r in rels[:5]:
+        linhas.append(f"• `{r['codigo']}` {r['titulo']} "
+                      f"({r['ocorrencias']}x)")
+    for c in cors[:5]:
+        linhas.append(f"• `{c['codigo']}` {c['descricao'][:90]} — "
+                      f"{c['status'].replace('_', ' ')}")
+    if not bugs and not cors:
+        linhas.append("✅ Cidade sem bug aberto e fila limpa.")
+    return "\n".join(linhas)[:1900]
+
+
 def texto_status():
     pendentes = fila()
     online = JOGADORES_ONLINE() if JOGADORES_ONLINE else None
@@ -391,6 +610,7 @@ def texto_status():
               f"🔄 Atualizações na fila: **{len(pendentes)}**"
               + ("" if not pendentes else
                  " — " + ", ".join(p["codigo"] for p in pendentes)),
+              f"🛠️ Correções aguardando: **{len(correcoes_abertas(100))}**",
               f"⏱️ Aviso antes de atualizar: **{AVISO_SEG}s** no Discord "
               "(@here) e na cidade; só aplica com a cidade vazia."]
     if ult:
@@ -407,7 +627,12 @@ def componentes():
         {"type": 2, "style": 3, "label": "🔄 ATUALIZAR SEM JOGADORES",
          "custom_id": "guardia:atualizar"},
         {"type": 2, "style": 2, "label": "📊 STATUS",
-         "custom_id": "guardia:status"}]}]
+         "custom_id": "guardia:status"}]},
+        {"type": 1, "components": [
+        {"type": 2, "style": 1, "label": "📋 RELATÓRIO AUTOMÁTICO",
+         "custom_id": "guardia:relatorio"},
+        {"type": 2, "style": 2, "label": "🛠️ CORREÇÕES NA FILA",
+         "custom_id": "guardia:correcoes"}]}]
 
 
 def iniciar():
@@ -417,9 +642,17 @@ def iniciar():
     _iniciado = True
 
     def loop():
+        ultima_varredura = 0
         while True:
             try:
                 processar_fila()
+                if time.time() - ultima_varredura >= int(
+                        os.environ.get("MANUTENCAO_VARREDURA_SEG",
+                                       "1800")):
+                    ultima_varredura = time.time()
+                    varredura()
+                    print("[guardia] " + texto_relatorio_geral()
+                          .replace("\n", " | ")[:300], flush=True)
             except Exception as exc:
                 print(f"[guardia] erro {type(exc).__name__}", flush=True)
             time.sleep(max(15, INTERVALO_SEG))

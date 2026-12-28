@@ -2955,6 +2955,18 @@ ACOES_ADMIN = {
                          True, [_campo("codigo", "Código ATT-...")]),
     "guardia-resolver-bug": ("manutencao", "✅ RESOLVER BUG", 3, False,
                              [_campo("codigo", "Código BUG-...")]),
+    "guardia-relatorio": ("manutencao",
+                          "📋 RELATÓRIO AUTOMÁTICO (COLAR LOG)", 1,
+                          False,
+                          [_campo("log", "Cole o LOG DE ENTRADA",
+                                  True, "", True)]),
+    "guardia-correcoes": ("manutencao", "🛠️ CORREÇÕES NA FILA", 2,
+                          False, None),
+    "guardia-aprovar-correcao": ("manutencao",
+                                 "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
+                                 True,
+                                 [_campo("codigo", "Código COR-..."),
+                                  _CONFIRMAR]),
 }
 CATEGORIAS_ADMIN = [
     ("cidade", "🏙️ CIDADE E SERVIDOR", "JOGADORES, ANÚNCIO, TELEPORTE E STATUS"),
@@ -3045,6 +3057,19 @@ def _executar_admin(acao, campos, interacao):
                     campos.get("codigo", "")):
                 return resposta("Atualização não encontrada na fila.")
             resultado = "Atualização cancelada."
+        if acao == "guardia-relatorio":
+            r = manutencao_ia.gerar_relatorio_entrada(
+                campos.get("log", ""))
+            return resposta(manutencao_ia.texto_relatorio_entrada(r))
+        if acao == "guardia-correcoes":
+            return resposta(manutencao_ia.texto_relatorio_geral())
+        elif acao == "guardia-aprovar-correcao":
+            cor = manutencao_ia.aprovar_correcao(
+                campos.get("codigo", ""), ator)
+            if not cor:
+                return resposta("Correção não encontrada.")
+            resultado = (f"Correção `{cor['codigo']}` aprovada: "
+                         f"{cor['status'].replace('_', ' ')}.")
         elif acao == "guardia-resolver-bug":
             if not manutencao_ia.resolver_bug(campos.get("codigo", ""),
                                               ator):
@@ -3227,7 +3252,8 @@ def tratar_comando(interacao):
         return resposta(texto_menu_principal(), components=componentes_menu())
     if nome in ("guardia", "guardia-bugs", "guardia-varredura",
                 "guardia-atualizar", "guardia-cancelar",
-                "guardia-resolver-bug"):
+                "guardia-resolver-bug", "guardia-relatorio",
+                "guardia-correcoes", "guardia-aprovar-correcao"):
         if not eh_admin_alto(interacao):
             return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
                             "ADMINISTRAÇÃO DE NÍVEL ALTO.")
@@ -3236,6 +3262,29 @@ def tratar_comando(interacao):
                             components=manutencao_ia.componentes())
         if nome == "guardia-bugs":
             return resposta(manutencao_ia.texto_bugs())
+        if nome == "guardia-relatorio":
+            if opts.get("log"):
+                r = manutencao_ia.gerar_relatorio_entrada(opts["log"])
+                return resposta(
+                    manutencao_ia.texto_relatorio_entrada(r))
+            return resposta(manutencao_ia.texto_relatorio_geral())
+        if nome == "guardia-correcoes":
+            return resposta(manutencao_ia.texto_relatorio_geral())
+        if nome == "guardia-aprovar-correcao":
+            if not eh_fundador(interacao):
+                return resposta("🔒 SOMENTE O FUNDADOR APROVA "
+                                "CORREÇÃO.")
+            if str(opts.get("confirmar", "")).strip().upper() != \
+                    "CONFIRMAR":
+                return resposta("Digite CONFIRMAR para aprovar.")
+            cor = manutencao_ia.aprovar_correcao(
+                opts.get("codigo", ""), ator)
+            auditar(ator, "guardia_aprovar_correcao",
+                    opts.get("codigo", ""))
+            return resposta(
+                f"✅ `{cor['codigo']}` aprovada: "
+                f"{cor['status'].replace('_', ' ')}."
+                if cor else "Correção não encontrada.")
         if nome == "guardia-varredura":
             r = manutencao_ia.varredura()
             return resposta("🔎 " + r["resumo"] + "\n\n"
@@ -4827,6 +4876,10 @@ def tratar_componente(interacao):
                             + manutencao_ia.texto_bugs())
         if acao_g == "atualizar":
             return modal_admin("guardia-atualizar")
+        if acao_g == "relatorio":
+            return modal_admin("guardia-relatorio")
+        if acao_g == "correcoes":
+            return resposta(manutencao_ia.texto_relatorio_geral())
         return resposta("Botao nao reconhecido.")
     if custom == "menu_cat" or custom.startswith(
             ("menu:", "menu_org_", "menu_estacao")):
@@ -5132,7 +5185,7 @@ def _componente_lento(custom):
                           "menu:fund-", "menu:equipe-",
                           "menu:publicar-jornal", "menu:musica-",
                           "guardia:bugs", "guardia:status",
-                          "guardia:varredura")):
+                          "guardia:varredura", "guardia:correcoes")):
         return True
     if custom == "menu_estacao":
         return True
