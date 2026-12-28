@@ -2322,6 +2322,8 @@ def _rede_comandos_guild(guild_id):
             [opt("organizacao", "Organizacao ou faccao", escolhas=orgs)],
             admin=True),
         cmd("loja", "Catalogo da loja Pix do Discord geral"),
+        cmd("recrutamento-org", "IA da org: status do recrutamento"),
+        cmd("formulario-lider", "Formulario de lider desta organizacao"),
         cmd("tocar", "🎵 Tocar radio legal na sala SPOTIFY",
             [opt("estacao", "Estacao de radio", obrig=False,
                  escolhas=[(e["name"], e["value"])
@@ -2378,6 +2380,10 @@ def rede_configurar(org_id, guild_id, ator):
         ("🔒 MEMBROS", [
             ("membros", "🔒・𝗠𝗘𝗠𝗕𝗥𝗢𝗦", 0, "membros"),
             ("ordens", "📋・𝗢𝗥𝗗𝗘𝗡𝗦", 0, "membros")]),
+        ("📝 RECRUTAMENTO", [
+            ("recrutamento", "📝・𝗥𝗘𝗖𝗥𝗨𝗧𝗔𝗠𝗘𝗡𝗧𝗢", 0, "readonly"),
+            ("formulario", "👑・𝗙𝗢𝗥𝗠𝗨𝗟𝗔́𝗥𝗜𝗢-𝗟𝗜́𝗗𝗘𝗥", 0, "readonly"),
+            ("analise", "🔒・𝗔𝗡𝗔́𝗟𝗜𝗦𝗘-𝗟𝗜́𝗗𝗘𝗥𝗘𝗦", 0, "equipe")]),
         ("🎫 ATENDIMENTO", [
             ("abrir_ticket", "🎫・𝗔𝗕𝗥𝗜𝗥-𝗧𝗜𝗖𝗞𝗘𝗧", 0, "readonly")]),
         ("🛡️ EQUIPE", [
@@ -2411,6 +2417,21 @@ def rede_configurar(org_id, guild_id, ator):
                            "components": botoes_ticket(),
                            "allowed_mentions": {"parse": []}},
                           "Rede Bless Brasil: painel ticket")
+    except Exception:
+        pass
+    # IA da organizacao: informa recrutamento, formulario e anuncia aqui.
+    try:
+        mensagens = _discord_rest(
+            "GET", f"/channels/{canais['formulario']}/messages?limit=20",
+            None, "Rede Bless Brasil: formulario lider")
+        if not any("IA DA ORGANIZAÇÃO" in (m.get("content") or "")
+                   for m in mensagens):
+            _discord_rest("POST",
+                          f"/channels/{canais['formulario']}/messages",
+                          {"content": texto_ia_org(org_id),
+                           "components": botoes_ia_org(org_id),
+                           "allowed_mentions": {"parse": []}},
+                          "Rede Bless Brasil: formulario lider")
     except Exception:
         pass
     invite_url = ""
@@ -3373,6 +3394,16 @@ def tratar_comando(interacao):
             return resposta("USE ESTE COMANDO NO CANAL PRIVADO DE ANÁLISE DE LÍDERES.")
         return resposta(texto_candidaturas_lider())
 
+    if nome in ("recrutamento-org", "formulario-lider"):
+        registro = rede_por_guild(interacao.get("guild_id"))
+        org_id = (registro or {}).get("organizacao_id") or opts.get("organizacao")
+        if org_id not in ORGANIZACOES_LIDER:
+            return resposta("USE NO DISCORD DA ORGANIZAÇÃO OU NO CANAL DE FORMULÁRIOS DO GERAL.")
+        if nome == "formulario-lider":
+            if not recrutamento_aberto(org_id):
+                return resposta("🔴 RECRUTAMENTO FECHADO NO MOMENTO. A IA AVISA AQUI QUANDO ABRIR.")
+            return modal_lider(org_id)
+        return resposta(texto_ia_org(org_id), components=botoes_ia_org(org_id))
     if nome.startswith("rede-"):
         return tratar_comando_rede(nome, opts, interacao, user, ator)
 
@@ -3511,6 +3542,28 @@ def tratar_comando(interacao):
         auditar(ator, "erro", type(exc).__name__)
         return resposta("⚠️ Erro interno registrado na auditoria. Nada foi liberado.")
     return resposta("Comando nao reconhecido pelo backend do painel.")
+
+
+
+def texto_ia_org(org_id):
+    nome, tipo = ORGANIZACOES_LIDER[org_id]
+    cor, slogan, foco = TEMAS_RECRUTAMENTO[org_id]
+    estado = "🟢 ABERTO" if recrutamento_aberto(org_id) else "🔴 FECHADO"
+    return (f"🤖 **IA DA ORGANIZAÇÃO — {nome}** ({tipo})\n"
+            f"**RECRUTAMENTO DE LÍDER: {estado}**\n"
+            f"**{slogan}**\n**MISSÃO:** {foco}\n\n"
+            "**3 FASES:** 1) FORMULÁRIO SOBRE O PLAYER · "
+            "2) CÓDIGOS Q E LEIS DO RP (90%+ PARA PASSAR) · "
+            f"3) PERGUNTAS DE {nome}. DEPOIS: ENTREVISTA NA CALL COM ADMINS.\n"
+            "TOQUE NO BOTÃO ABAIXO PARA FAZER O FORMULÁRIO. "
+            "OS ANÚNCIOS SAEM NESTE CANAL E NO DISCORD GERAL, COM @here E SEM IP. "
+            "NUNCA PAGUE NEM ENVIE SENHA PARA SER LÍDER.")
+
+
+def botoes_ia_org(org_id):
+    return [{"type": 1, "components": [{
+        "type": 2, "style": 1, "label": "📝 FAZER FORMULÁRIO DE LÍDER",
+        "custom_id": f"lider:{org_id}"}]}]
 
 
 # ---------------- Recrutamento de lideres ----------------
@@ -3695,6 +3748,17 @@ def processar_anuncios_recrutamento(agora=None, poster=None):
             continue
         try:
             poster(anuncio_recrutamento_payload(item["id"]))
+            # IA da org anuncia tambem no Discord da organizacao (rede).
+            try:
+                registro = rede_registro(item["id"])
+                canal = (registro or {}).get("canais", {}).get("recrutamento")
+                if canal and BOT_TOKEN:
+                    _discord_rest("POST", f"/channels/{canal}/messages",
+                                  sanitizar_anuncio(
+                                      anuncio_recrutamento_payload(item["id"])),
+                                  "IA org: anuncio recrutamento")
+            except Exception:
+                pass
         except Exception as exc:
             erros.append({"id": item["id"], "erro": type(exc).__name__})
             continue
