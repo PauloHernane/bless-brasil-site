@@ -241,6 +241,13 @@ def db():
         organizacao_nome TEXT, discord_user_id TEXT, discord_username TEXT,
         nome_confere INTEGER, status TEXT, criado_em INTEGER,
         aprovado_por TEXT, aprovado_em INTEGER)""")
+    colunas_cad = {r[1] for r in con.execute(
+        "PRAGMA table_info(cadastros_players)")}
+    for nome, tipo in (("leis_rp", "INTEGER DEFAULT 0"),
+                       ("verificado_em", "INTEGER")):
+        if nome not in colunas_cad:
+            con.execute(
+                f"ALTER TABLE cadastros_players ADD COLUMN {nome} {tipo}")
     con.execute("""CREATE TABLE IF NOT EXISTS streamers_cadastro(
         id TEXT PRIMARY KEY, nick TEXT, plataforma TEXT, link TEXT,
         nota_ia INTEGER, motivos TEXT, discord_user_id TEXT, status TEXT,
@@ -679,6 +686,11 @@ CARGOS_ORG = {
     "mafia-da-colina": "1586948819168403476",
     "mafia-do-litoral": "1586948821718667406",
 }
+# Entregue junto do cargo da org na aprovacao do cadastro (nome igual ao
+# personagem + leis RP aceitas): le os canais gerais e, pelo cargo da
+# org, o canal privado da organizacao/faccao que participa.
+CARGO_VERIFICADO_ID = os.environ.get(
+    "DISCORD_CARGO_VERIFICADO_ID", "1586958827268608203")
 
 
 
@@ -788,7 +800,7 @@ def acao_ponto(acao, member, user, org_id=None):
         return resposta(str(exc))
 
 
-def criar_cadastro(nick, org_id, member):
+def criar_cadastro(nick, org_id, member, leis_rp=False):
     nick = str(nick or "").strip()
     if not NICK_OK.match(nick) or "_" not in nick:
         raise ValueError(
@@ -796,6 +808,11 @@ def criar_cadastro(nick, org_id, member):
             "Nome_Sobrenome.")
     if org_id not in ORGANIZACOES_LIDER:
         raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    if leis_rp is not True:
+        raise ValueError(
+            "LEIA AS LEIS RP DA CIDADE E MARQUE leis_rp: True NO "
+            "/cadastro. SEM ACEITAR AS LEIS, O CARGO VERIFICADO NÃO É "
+            "LIBERADO.")
     user = member.get("user") or {}
     confere, nome_discord = ia_discord.verificar_nome_cadastro(nick, member)
     codigo = "CAD-" + "".join(secrets.choice(
@@ -805,13 +822,13 @@ def criar_cadastro(nick, org_id, member):
         con.execute(
             "INSERT INTO cadastros_players(id,nick,organizacao_id,"
             "organizacao_nome,discord_user_id,discord_username,nome_confere,"
-            "status,criado_em) VALUES(?,?,?,?,?,?,?,?,?)",
+            "status,criado_em,leis_rp) VALUES(?,?,?,?,?,?,?,?,?,1)",
             (codigo, nick, org_id, nome_org, str(user.get("id")),
              str(user.get("username"))[:60], 1 if confere else 0,
              "AGUARDANDO_APROVACAO" if confere else "NOME_DIFERENTE",
              int(time.time())))
     auditar(f"discord:{user.get('id')}", "cadastro",
-            f"{codigo} {nick} {org_id} confere={confere}")
+            f"{codigo} {nick} {org_id} confere={confere} leis_rp=1")
     return codigo, confere, nome_discord, nome_org
 
 
@@ -822,38 +839,44 @@ def aprovar_cadastro(codigo, ator):
                           (codigo,)).fetchone()
     if not row:
         raise ValueError("CADASTRO NÃO ENCONTRADO.")
-    if row["status"] == "APROVADO":
-        return row, "JÁ ESTAVA APROVADO (CARGO JÁ LIBERADO)."
+    ja_aprovado = row["status"] == "APROVADO"
     if not row["nome_confere"]:
         raise ValueError(
             "NOME DO DISCORD DIFERENTE DO PERSONAGEM. O JOGADOR PRECISA "
             "TROCAR O APELIDO NO DISCORD PARA O NICK EXATO E FAZER NOVO "
             "/cadastro. ACESSO NÃO LIBERADO.")
-    cargo = CARGOS_ORG[row["organizacao_id"]]
+    if not ja_aprovado and not row["leis_rp"]:
+        raise ValueError(
+            "CADASTRO SEM ACEITE DAS LEIS RP. O JOGADOR PRECISA FAZER "
+            "NOVO /cadastro MARCANDO leis_rp: True. VERIFICADO NÃO "
+            "LIBERADO.")
     if not BOT_TOKEN:
         raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA DAR O CARGO.")
-    token = BOT_TOKEN if BOT_TOKEN.lower().startswith("bot ") else "Bot " + BOT_TOKEN
-    req = urllib.request.Request(
-        f"https://discord.com/api/v10/guilds/{GUILD_ID}/members/"
-        f"{row['discord_user_id']}/roles/{cargo}", method="PUT")
-    req.add_header("Authorization", token)
-    req.add_header("User-Agent", "BlessBrasilPainel/1.0")
-    req.add_header("X-Audit-Log-Reason",
-                   urllib.request.quote(f"Cadastro aprovado {codigo}"))
+    # Org + VERIFICADO juntos: le o geral e o privado da propria org.
+    # Reaprovar e idempotente e completa quem foi aprovado antes.
     try:
-        with urllib.request.urlopen(req, timeout=15):
-            pass
+        _dar_cargo(row["discord_user_id"],
+                   CARGOS_ORG[row["organizacao_id"]],
+                   f"Cadastro aprovado {codigo}")
+        _dar_cargo(row["discord_user_id"], CARGO_VERIFICADO_ID,
+                   f"Verificado cadastro {codigo} leis RP")
     except Exception as exc:
         raise ValueError(
             "O DISCORD RECUSOU DAR O CARGO (hierarquia/permissão do bot). "
             "Arraste o cargo do bot para perto do topo e tente de novo. "
             f"[{type(exc).__name__}]")
+    agora = int(time.time())
     with db() as con:
         con.execute(
             "UPDATE cadastros_players SET status='APROVADO', aprovado_por=?, "
-            "aprovado_em=? WHERE id=?", (ator, int(time.time()), codigo))
-    auditar(ator, "cadastro_aprovado", f"{codigo} {row['nick']}")
-    return row, f"CARGO {row['organizacao_nome']} LIBERADO PARA {row['nick']}."
+            "aprovado_em=COALESCE(aprovado_em,?), verificado_em=? "
+            "WHERE id=?", (ator, agora, agora, codigo))
+    auditar(ator, "cadastro_aprovado",
+            f"{codigo} {row['nick']} org+verificado")
+    prefixo = "JÁ ESTAVA APROVADO; CARGOS CONFERIDOS: " if ja_aprovado else ""
+    return row, (f"{prefixo}✅ VERIFICADO + CARGO "
+                 f"{row['organizacao_nome']} LIBERADOS PARA {row['nick']} "
+                 "(LÊ O GERAL E O PRIVADO DA ORGANIZAÇÃO).")
 
 
 def texto_cadastros(limite=10):
@@ -867,10 +890,11 @@ def texto_cadastros(limite=10):
     for r in rows:
         linhas.append(
             f"• `{r['id']}` **{r['nick']}** — {r['organizacao_nome']} | "
-            f"{r['status']} | nome confere: "
-            f"{'✅' if r['nome_confere'] else '❌'}")
-    linhas.append("APROVAR: `/cadastro-aprovar` (SÓ EQUIPE, NOME PRECISA "
-                  "CONFERIR).")
+            f"{r['status']} | nome: {'✅' if r['nome_confere'] else '❌'} "
+            f"| leis RP: {'✅' if r['leis_rp'] else '❌'} "
+            f"| verificado: {'✅' if r['verificado_em'] else '—'}")
+    linhas.append("APROVAR: `/cadastro-aprovar` (SÓ EQUIPE; NOME E LEIS "
+                  "RP PRECISAM CONFERIR → ORG + ✅ VERIFICADO).")
     return "\n".join(linhas)[:1900]
 
 
@@ -2283,9 +2307,10 @@ def _rede_comandos_guild(guild_id):
              opt("pergunta", "Pergunta para o jogador")], admin=True),
         cmd("ticket-fechar", "Fechar ticket com protocolo",
             [opt("codigo", "Codigo TKT-XXXXXXXX")], admin=True),
-        cmd("cadastro", "Cadastrar personagem e pedir cargo da org",
+        cmd("cadastro", "Cadastrar personagem, leis RP e cargo da org",
             [opt("nick", "Nick exato Nome_Sobrenome"),
-             opt("organizacao", "Organizacao ou faccao", escolhas=orgs)]),
+             opt("organizacao", "Organizacao ou faccao", escolhas=orgs),
+             opt("leis_rp", "Li e aceito as leis RP da cidade", tipo=5)]),
         cmd("apelar", "Apelar de punicao da IA",
             [opt("codigo", "Codigo IA-XXXXXX"), opt("motivo", "Motivo")]),
         cmd("ia-status", "Status da IA moderadora", admin=True),
@@ -2874,7 +2899,8 @@ def tratar_comando(interacao):
     if nome == "cadastro":
         try:
             codigo, confere, nome_discord, nome_org = criar_cadastro(
-                opts.get("nick"), str(opts.get("organizacao", "")), member)
+                opts.get("nick"), str(opts.get("organizacao", "")), member,
+                leis_rp=opts.get("leis_rp") is True)
         except ValueError as exc:
             return resposta(str(exc))
         if not confere:
@@ -2887,14 +2913,16 @@ def tratar_comando(interacao):
                 f"PARA **{opts.get('nick')}** E FAÇA `/cadastro` DE NOVO.")
         ia_discord._postar_log(
             f"📋 **CADASTRO** `{codigo}` <@{user.get('id')}> — "
-            f"{opts.get('nick')} → {nome_org} (nome confere ✅). "
+            f"{opts.get('nick')} → {nome_org} (nome ✅ leis RP ✅). "
             "EQUIPE: `/cadastro-aprovar`.")
         return resposta(
             f"✅ **CADASTRO ENVIADO — `{codigo}`**\n"
             f"PERSONAGEM **{opts.get('nick')}** = NOME NO DISCORD ✅\n"
             f"ORGANIZAÇÃO/FACÇÃO: **{nome_org}**\n"
-            "AGUARDE A EQUIPE APROVAR: VOCÊ RECEBE O CARGO E O ACESSO AO "
-            "CANAL PRIVADO DOS MEMBROS. LEMBRETE: MANTENHA O NOME DO "
+            "LEIS RP ACEITAS ✅\n"
+            "AGUARDE A EQUIPE APROVAR: VOCÊ RECEBE ✅ **VERIFICADO** + "
+            "CARGO DA ORGANIZAÇÃO, LÊ O GERAL E O CANAL PRIVADO DOS "
+            "MEMBROS. LEMBRETE: MANTENHA O NOME DO "
             "DISCORD IGUAL AO DO PERSONAGEM.")
     if nome in ("cadastros", "cadastro-aprovar"):
         roles = {str(r) for r in member.get("roles", [])}
