@@ -54,6 +54,12 @@ FORMULARIOS_CHANNEL_ID = os.environ.get(
     "DISCORD_FORMULARIOS_CHANNEL_ID", "1586943964714377336")
 RECRUTAMENTO_INTERVALO_SEG = int(os.environ.get(
     "RECRUTAMENTO_INTERVALO_SEG", "1800"))
+TICKET_CATEGORIA_ID = os.environ.get(
+    "DISCORD_TICKET_CATEGORIA_ID", "1586021649852006530")  # SUPORTE
+TICKET_LOG_CHANNEL_ID = os.environ.get(
+    "DISCORD_TICKET_LOG_CHANNEL_ID", "1586141794737987754")  # TICKETS-ABERTOS
+TICKET_ARQUIVO_CATEGORIA_ID = os.environ.get(
+    "DISCORD_TICKET_ARQUIVO_CATEGORIA_ID", "1586953266120626226")
 SALA_ESPERA_ENTREVISTA_ID = os.environ.get(
     "DISCORD_SALA_ESPERA_ENTREVISTA_ID", "1586021696123437197")
 ENTREVISTA_LIDERES_ID = os.environ.get(
@@ -258,6 +264,12 @@ def db():
         organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
         anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
         atualizado_por TEXT, atualizado_em INTEGER)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS tickets_players(
+        id TEXT PRIMARY KEY, tipo TEXT NOT NULL, nick TEXT NOT NULL,
+        descricao TEXT NOT NULL, prioridade TEXT NOT NULL,
+        discord_user_id TEXT, discord_username TEXT, canal_id TEXT,
+        status TEXT NOT NULL, criado_em INTEGER, fechado_por TEXT,
+        fechado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -1245,6 +1257,219 @@ ADMIN_ACOES = {
 }
 
 
+# ---------------- Tickets dos players (denuncias, bugs, geral) ----------------
+# So 3 categorias essenciais. O resto (conta, compra, apelo, tags) entra
+# no GERAL e a IA tria a prioridade. Canal privado por ticket quando o
+# DISCORD_BOT_TOKEN estiver no Render; sem token, registra com codigo e
+# avisa a equipe no canal de tickets abertos assim que o token existir.
+TIPOS_TICKET = {
+    "denuncia": ("🚨 DENÚNCIA", 4, "Denunciar jogador/admin com provas"),
+    "bug": ("🐞 BUG", 3, "Erro do jogo, APK ou da cidade"),
+    "geral": ("🎫 GERAL", 1, "Conta, compra Pix, apelo e outros assuntos"),
+}
+
+
+def botoes_ticket():
+    return [{"type": 1, "components": [
+        {"type": 2, "style": estilo, "label": rotulo,
+         "custom_id": f"ticket:{tipo}"}
+        for tipo, (rotulo, estilo, _d) in TIPOS_TICKET.items()]}]
+
+
+def texto_painel_ticket():
+    return ("🎫 **ABRIR TICKET — BLESS BRASIL**\n"
+            "Toque na categoria certa. O atendimento é **privado**: só "
+            "você e a equipe veem.\n"
+            "🚨 **DENÚNCIA** — jogador/admin, com foto/print ou vídeo.\n"
+            "🐞 **BUG** — erro do jogo/APK, diga onde e o que fazia.\n"
+            "🎫 **GERAL** — conta/senha/nick, compra Pix, apelo de "
+            "punição e outros assuntos.\n"
+            "⚠️ **Nunca passe sua senha** para ninguém, nem para quem diz "
+            "ser admin. Um ticket por assunto; a IA tria a prioridade.")
+
+
+def modal_ticket(tipo):
+    rotulo = TIPOS_TICKET[tipo][0]
+    return {"type": 9, "data": {
+        "title": f"Abrir ticket — {rotulo}"[:45],
+        "custom_id": f"ticket_modal:{tipo}",
+        "components": [
+            {"type": 1, "components": [{
+                "type": 4, "custom_id": "nick",
+                "label": "Nick exato na cidade", "style": 1,
+                "required": True, "min_length": 3, "max_length": 24,
+                "placeholder": "Nome_Sobrenome"}]},
+            {"type": 1, "components": [{
+                "type": 4, "custom_id": "descricao",
+                "label": "Explique o problema (com provas, se tiver)",
+                "style": 2, "required": True, "min_length": 10,
+                "max_length": 1000,
+                "placeholder": "O que aconteceu, onde, quando e quem estava"}]},
+        ]}}
+
+
+def _prioridade_ticket(tipo, descricao):
+    texto = ia_discord._norm(descricao)
+    urgentes = ("golpe", "roubou", "hack", "senha", "banido", "pix",
+                "paguei", "ameaca", "dados pessoais", "travado")
+    if any(p in texto for p in urgentes):
+        return "ALTA"
+    return "MEDIA" if tipo in ("denuncia", "bug") else "NORMAL"
+
+
+def _discord_rest(metodo, caminho, corpo=None, motivo="Ticket Bless Brasil"):
+    if not BOT_TOKEN:
+        raise ValueError("sem DISCORD_BOT_TOKEN no Render")
+    token = BOT_TOKEN if BOT_TOKEN.startswith("Bot ") else "Bot " + BOT_TOKEN
+    dados = json.dumps(corpo).encode() if corpo is not None else None
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10{caminho}", data=dados, method=metodo)
+    req.add_header("Authorization", token)
+    req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+    req.add_header("X-Audit-Log-Reason", urllib.request.quote(motivo[:120]))
+    if dados:
+        req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        raw = resp.read()
+        return json.loads(raw) if raw else {}
+
+
+def _overwrites_ticket(user_id):
+    ver = 1024 | 2048 | 65536 | 32768 | 64  # ver, enviar, historico, anexar, reagir
+    ow = [{"id": GUILD_ID, "type": 0, "allow": "0", "deny": "1024"},
+          {"id": str(user_id), "type": 1, "allow": str(ver), "deny": "0"}]
+    for cargo in sorted(STAFF_ROLE_IDS):
+        ow.append({"id": cargo, "type": 0,
+                   "allow": str(ver | 8192 | 16384), "deny": "0"})
+    return ow
+
+
+def criar_ticket(tipo, nick, descricao, user):
+    if tipo not in TIPOS_TICKET:
+        raise ValueError("categoria de ticket invalida")
+    nick = str(nick or "").strip()
+    descricao = str(descricao or "").strip()
+    if not NICK_OK.match(nick):
+        raise ValueError("NICK INVÁLIDO. USE O PERSONAGEM EXATO Nome_Sobrenome.")
+    if len(descricao) < 10:
+        raise ValueError("EXPLIQUE MELHOR: MÍNIMO DE 10 LETRAS.")
+    with db() as con:
+        aberto = con.execute(
+            "SELECT id FROM tickets_players WHERE discord_user_id=? "
+            "AND tipo=? AND status='ABERTO'", (str(user.get("id")), tipo)
+        ).fetchone()
+        if aberto:
+            raise ValueError(
+                f"VOCÊ JÁ TEM UM TICKET ABERTO NESSA CATEGORIA: "
+                f"`{aberto['id']}`. AGUARDE A EQUIPE OU FECHE COM A EQUIPE.")
+    codigo = "TKT-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+    prioridade = _prioridade_ticket(tipo, descricao)
+    rotulo = TIPOS_TICKET[tipo][0]
+    canal_id = ""
+    if BOT_TOKEN:
+        try:
+            nome_canal = re.sub(r"[^a-z0-9-]", "-",
+                                f"{tipo}-{nick.lower()}-{codigo[4:].lower()}")
+            canal = _discord_rest("POST", f"/guilds/{GUILD_ID}/channels", {
+                "name": nome_canal[:90], "type": 0,
+                "parent_id": TICKET_CATEGORIA_ID,
+                "topic": (f"{rotulo} {codigo} | {nick} | PRIORIDADE "
+                          f"{prioridade} | PRIVADO: JOGADOR + EQUIPE")[:1024],
+                "permission_overwrites": _overwrites_ticket(user.get("id")),
+            }, f"Ticket {codigo}")
+            canal_id = str(canal.get("id", ""))
+            if canal_id:
+                _discord_rest("POST", f"/channels/{canal_id}/messages", {
+                    "content": (
+                        f"🎫 **{rotulo} — `{codigo}`** · PRIORIDADE "
+                        f"**{prioridade}**\n<@{user.get('id')}> · "
+                        f"personagem **{nick}**\n\n{descricao[:1500]}\n\n"
+                        "🤖 IA: ticket registrado e triado. Equipe, "
+                        "respondam aqui; para encerrar: "
+                        f"`/ticket-fechar codigo:{codigo}`. "
+                        "Jogador: mande foto/print aqui se tiver."),
+                    "allowed_mentions": {"users": [str(user.get("id"))]},
+                }, f"Ticket {codigo}")
+        except Exception:
+            canal_id = ""
+    with db() as con:
+        con.execute(
+            "INSERT INTO tickets_players(id,tipo,nick,descricao,prioridade,"
+            "discord_user_id,discord_username,canal_id,status,criado_em) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (codigo, tipo, nick, descricao[:1000], prioridade,
+             str(user.get("id")), str(user.get("username", "")), canal_id,
+             "ABERTO", int(time.time())))
+    auditar(f"discord:{user.get('id')}", "ticket_criado",
+            f"{codigo} {tipo} {nick} {prioridade} canal={canal_id or '-'}")
+    try:
+        _discord_rest("POST", f"/channels/{TICKET_LOG_CHANNEL_ID}/messages", {
+            "content": (f"🎫 **NOVO TICKET `{codigo}`** — {rotulo} · "
+                        f"PRIORIDADE **{prioridade}** · **{nick}** "
+                        f"(<@{user.get('id')}>)"
+                        + (f" · <#{canal_id}>" if canal_id else
+                           " · sem canal privado (falta token no Render)")),
+            "allowed_mentions": {"parse": []},
+        }, f"Ticket {codigo}")
+    except Exception:
+        pass
+    return codigo, prioridade, canal_id
+
+
+def texto_tickets_abertos(limite=15):
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM tickets_players WHERE status='ABERTO' "
+            "ORDER BY CASE prioridade WHEN 'ALTA' THEN 0 WHEN 'MEDIA' "
+            "THEN 1 ELSE 2 END, criado_em LIMIT ?", (limite,)).fetchall()
+    if not rows:
+        return "🎫 NENHUM TICKET ABERTO."
+    linhas = ["**🎫 TICKETS ABERTOS** (ALTA primeiro)"]
+    for r in rows:
+        linhas.append(
+            f"• `{r['id']}` {TIPOS_TICKET[r['tipo']][0]} · "
+            f"**{r['prioridade']}** · {r['nick']} — "
+            f"{r['descricao'][:70]}"
+            + (f" · <#{r['canal_id']}>" if r["canal_id"] else ""))
+    linhas.append("FECHAR: `/ticket-fechar codigo:TKT-XXXXXXXX`")
+    return "\n".join(linhas)[:1900]
+
+
+def fechar_ticket(codigo, ator):
+    codigo = str(codigo or "").strip().upper()
+    with db() as con:
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("TICKET NÃO ENCONTRADO.")
+        if row["status"] != "ABERTO":
+            return row, "JÁ ESTAVA FECHADO."
+        con.execute(
+            "UPDATE tickets_players SET status='FECHADO', fechado_por=?, "
+            "fechado_em=? WHERE id=?", (str(ator), int(time.time()), codigo))
+    if row["canal_id"] and BOT_TOKEN:
+        try:
+            corpo = {"permission_overwrites": [
+                o for o in _overwrites_ticket(row["discord_user_id"])
+                if o["type"] == 0]}
+            if TICKET_ARQUIVO_CATEGORIA_ID:
+                corpo["parent_id"] = TICKET_ARQUIVO_CATEGORIA_ID
+            _discord_rest("PATCH", f"/channels/{row['canal_id']}", corpo,
+                          f"Fechar ticket {codigo}")
+            _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
+                "content": (f"🔒 **TICKET `{codigo}` FECHADO** pela equipe. "
+                            "Histórico preservado no arquivo. Precisando, "
+                            "abra um novo ticket."),
+                "allowed_mentions": {"parse": []},
+            }, f"Fechar ticket {codigo}")
+        except Exception:
+            pass
+    auditar(ator, "ticket_fechado", codigo)
+    return row, "FECHADO E ARQUIVADO (histórico preservado)."
+
+
+
 def tratar_comando(interacao):
     nome = interacao.get("data", {}).get("name", "")
     opts = opcoes(interacao)
@@ -1252,6 +1477,30 @@ def tratar_comando(interacao):
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
 
+    if nome == "ticket":
+        return resposta(texto_painel_ticket(), components=botoes_ticket())
+    if nome == "meu-ticket":
+        codigo = str(opts.get("codigo", "")).strip().upper()
+        with db() as con:
+            row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                              (codigo,)).fetchone()
+        if not row or str(row["discord_user_id"]) != str(user.get("id")):
+            return resposta("TICKET NÃO ENCONTRADO PARA VOCÊ.")
+        return resposta(
+            f"🎫 `{row['id']}` {TIPOS_TICKET[row['tipo']][0]} — "
+            f"**{row['status']}** · PRIORIDADE **{row['prioridade']}**"
+            + (f" · <#{row['canal_id']}>" if row["canal_id"] else ""))
+    if nome in ("tickets", "ticket-fechar"):
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE VÊ E FECHA TICKETS.")
+        if nome == "tickets":
+            return resposta(texto_tickets_abertos())
+        try:
+            _row, msg = fechar_ticket(opts.get("codigo"), ator)
+        except ValueError as exc:
+            return resposta(str(exc))
+        return resposta(f"🔒 `{str(opts.get('codigo','')).upper()}` — {msg}")
     if nome in ("loja", "catalogo"):
         return resposta(texto_loja(), ephemeral=False)
     if nome == "comprar":
@@ -2083,6 +2332,11 @@ def tratar_componente(interacao):
         if row["status"] != "APROVADO_PROVA":
             return resposta("FAÇA E PASSE NA FASE 2 (90%) ANTES DA FASE 3.")
         return modal_fase3(codigo, row["organizacao_id"])
+    if custom.startswith("ticket:"):
+        tipo = custom.split(":", 1)[1]
+        if tipo not in TIPOS_TICKET:
+            return resposta("CATEGORIA DE TICKET INVÁLIDA.")
+        return modal_ticket(tipo)
     if custom.startswith("comprar:"):
         produto_id = custom.split(":", 1)[1]
         prod = produto(produto_id)
@@ -2174,6 +2428,27 @@ def tratar_modal(interacao):
             components=[{"type": 1, "components": [{
                 "type": 2, "style": 3, "label": "RESPONDER PROVA",
                 "custom_id": f"lider_prova:{codigo}"}]}])
+    if custom.startswith("ticket_modal:"):
+        tipo = custom.split(":", 1)[1]
+        campos = {}
+        for row_c in interacao.get("data", {}).get("components", []):
+            for comp in row_c.get("components", []):
+                campos[comp.get("custom_id", "")] = comp.get("value", "")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        try:
+            codigo, prioridade, canal_id = criar_ticket(
+                tipo, campos.get("nick"), campos.get("descricao"), user)
+        except ValueError as exc:
+            return resposta(str(exc))
+        extra = (f"\nAtendimento privado: <#{canal_id}> — mande foto/print "
+                 "lá se tiver." if canal_id else
+                 "\nA equipe foi avisada; guarde o código.")
+        return resposta(
+            f"🎫 **TICKET ABERTO — `{codigo}`**\n"
+            f"{TIPOS_TICKET[tipo][0]} · PRIORIDADE **{prioridade}** "
+            f"(triagem da IA){extra}\n"
+            f"Conferir depois: `/meu-ticket codigo:{codigo}`")
     if not custom.startswith("comprar_modal:"):
         return resposta("Formulario nao reconhecido.")
     produto_id = custom.split(":", 1)[1]
@@ -2199,7 +2474,8 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "streamer-nivel",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
-                    "recrutamento-fechar", "recrutamento-anuncios"}
+                    "recrutamento-fechar", "recrutamento-anuncios",
+                    "ticket", "meu-ticket", "tickets", "ticket-fechar"}
 
 
 def _comando_rapido(nome):
@@ -2269,7 +2545,9 @@ def tratar_interacao(interacao):
     if tipo == 3:
         return tratar_componente(interacao)
     if tipo == 5:
-        if stone_pix.ativo() and interacao.get("token"):
+        custom = interacao.get("data", {}).get("custom_id", "")
+        if (stone_pix.ativo() or custom.startswith("ticket_modal:")) \
+                and interacao.get("token"):
             return _responder_depois(interacao, tratar_modal)
         return tratar_modal(interacao)
     return resposta("Interacao nao suportada.")

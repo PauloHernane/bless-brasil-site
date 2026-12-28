@@ -365,7 +365,7 @@ CANAIS = {
     "eventos": "1586918138119852052", "sugestoes": "1586021685000405126",
     "loja": "1586920684573958245", "formularios": "1586943964714377336",
     "recrutamento_staff": "1586124605288882326",
-    "ticket": "1586021683540533272",
+    "ticket": "1586918149050335274",
     "lives": "1586947694646001734",
     "streamers": "1586947710689222686",
 }
@@ -443,8 +443,9 @@ TOPICOS = [
      "STREAMERS OFICIAIS FICAM NO CANAL DE STREAMERS OFICIAIS."),
     ("suporte", "ajuda",
      ["suporte", "ajuda", "ticket", "denuncia", "denunciar"],
-     "ABRA UM TICKET NO CANAL DE PEDIR AJUDA COM FOTO/PRINT E A "
-     "EXPLICAÇÃO DO PROBLEMA. A EQUIPE RESPONDE POR LÁ."),
+     "ABRA UM TICKET NO CANAL ABRIR-TICKET: SÃO 3 CATEGORIAS — "
+     "**DENÚNCIA**, **BUG** E **GERAL** (CONTA, COMPRA PIX E APELO). "
+     "O ATENDIMENTO É PRIVADO, SÓ VOCÊ E A EQUIPE VEEM."),
 ]
 
 _PERGUNTA = re.compile(
