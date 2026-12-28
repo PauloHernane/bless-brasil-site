@@ -18,13 +18,17 @@ Segredos somente em variaveis do host: DISCORD_PUBLIC_KEY,
 OPTIKLINK_API_KEY (lida por painel.py). A chave Pix exibida vem de
 LOJA_PIX_CHAVE. Nada de token/senha em arquivo ou log.
 """
+import ctypes
+import ctypes.util
 import hashlib
 import json
 import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,6 +43,7 @@ GUILD_ID = os.environ.get("DISCORD_GUILD_ID", "1585410202503741553")
 PANEL_CHANNEL_ID = os.environ.get("DISCORD_PAINEL_CHANNEL_ID", "1586919208317620224")
 FOUNDER_ROLE_ID = os.environ.get("DISCORD_FUNDADOR_ROLE_ID", "1586169380738441406")
 OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "")
+APP_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
 PIX_KEY = os.environ.get("LOJA_PIX_CHAVE", "")
 PIX_RECEIVER = os.environ.get("LOJA_PIX_RECEBEDOR", "Paulo Hernane")
 CATALOG_PATH = Path(os.environ.get(
@@ -100,12 +105,47 @@ _BASE_POINT = _decode_point(bytes.fromhex(
     "5866666666666666666666666666666666666666666666666666666666666666"))
 
 
+_CRYPTO = None
+try:
+    _lib = ctypes.util.find_library("crypto")
+    if _lib:
+        _CRYPTO = ctypes.CDLL(_lib)
+        _CRYPTO.EVP_PKEY_new_raw_public_key_ex.restype = ctypes.c_void_p
+        _CRYPTO.EVP_MD_CTX_new.restype = ctypes.c_void_p
+except Exception:
+    _CRYPTO = None
+
+
+def _verify_openssl(public, signature, message):
+    """Ed25519 via OpenSSL (~ms). O verificador puro em Python leva
+    ~0,3s aqui e pode passar do limite de 3s do Discord no plano
+    gratuito do Render, fazendo o bot 'nao responder'."""
+    pkey = _CRYPTO.EVP_PKEY_new_raw_public_key_ex(
+        None, b"ED25519", None, public, len(public))
+    if not pkey:
+        return None
+    ctx = _CRYPTO.EVP_MD_CTX_new()
+    try:
+        if _CRYPTO.EVP_DigestVerifyInit(ctx, None, None, None, pkey) != 1:
+            return None
+        return _CRYPTO.EVP_DigestVerify(
+            ctx, signature, len(signature), message, len(message)) == 1
+    finally:
+        _CRYPTO.EVP_MD_CTX_free(ctx)
+        _CRYPTO.EVP_PKEY_free(pkey)
+
+
 def verify_signature(public_key_hex, signature_hex, timestamp, body):
     try:
-        public = bytes.fromhex(public_key_hex)
-        signature = bytes.fromhex(signature_hex)
+        public = bytes.fromhex((public_key_hex or "").strip())
+        signature = bytes.fromhex((signature_hex or "").strip())
         if len(public) != 32 or len(signature) != 64:
             return False
+        if _CRYPTO is not None:
+            resultado = _verify_openssl(
+                public, signature, timestamp.encode() + body)
+            if resultado is not None:
+                return resultado
         r_bytes, s_bytes = signature[:32], signature[32:]
         s = _decode_int(s_bytes)
         if s >= _L:
@@ -519,6 +559,44 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
+COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
+                    "pedidos", "recusar-pagamento"}
+
+
+def _responder_depois(interacao):
+    """Comandos que leem/escrevem via OptikLink podem passar dos 3s
+    do Discord. Responde 'pensando' (type 5) na hora e edita a
+    resposta original pelo webhook da interacao (sem token do bot)."""
+    token = interacao.get("token", "")
+    app_id = str(interacao.get("application_id") or APP_ID)
+
+    def trabalhar():
+        try:
+            resultado = tratar_comando(interacao)
+            dados = resultado.get("data", {}) if isinstance(resultado, dict) else {}
+            corpo = {"content": dados.get("content", "Pronto.")}
+            if dados.get("components"):
+                corpo["components"] = dados["components"]
+            if dados.get("embeds"):
+                corpo["embeds"] = dados["embeds"]
+        except Exception:
+            corpo = {"content": "⚠️ Erro interno. Nada foi liberado."}
+        req = urllib.request.Request(
+            f"https://discord.com/api/v10/webhooks/{app_id}/{token}"
+            "/messages/@original",
+            data=json.dumps(corpo, ensure_ascii=False).encode(),
+            method="PATCH")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+        try:
+            urllib.request.urlopen(req, timeout=15).read()
+        except Exception:
+            pass
+
+    threading.Thread(target=trabalhar, daemon=True).start()
+    return {"type": 5, "data": {"flags": 64}}
+
+
 def tratar_interacao(interacao):
     tipo = interacao.get("type")
     if tipo == 1:
@@ -526,6 +604,9 @@ def tratar_interacao(interacao):
     if str(interacao.get("guild_id", GUILD_ID)) != GUILD_ID:
         return resposta("Este bot atende somente o servidor Bless Brasil.")
     if tipo == 2:
+        nome = interacao.get("data", {}).get("name", "")
+        if nome not in COMANDOS_RAPIDOS and interacao.get("token"):
+            return _responder_depois(interacao)
         return tratar_comando(interacao)
     if tipo == 3:
         return tratar_componente(interacao)

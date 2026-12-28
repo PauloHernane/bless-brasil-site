@@ -590,16 +590,29 @@ class Handler(BaseHTTPRequestHandler):
                 import discord_painel
             except Exception:
                 return self.responder(503, {"erro": "backend Discord indisponivel"})
+            inicio = time.time()
             if not discord_painel.PUBLIC_KEY_HEX or not discord_painel.verify_signature(
                     discord_painel.PUBLIC_KEY_HEX,
                     self.headers.get("X-Signature-Ed25519", ""),
                     self.headers.get("X-Signature-Timestamp", ""), body):
+                print("[discord] assinatura recusada", flush=True)
                 return self.responder(401, {"erro": "assinatura invalida"})
             try:
                 interacao = json.loads(body)
             except Exception:
                 return self.responder(400, {"erro": "json invalido"})
-            return self.responder(200, discord_painel.tratar_interacao(interacao))
+            nome = (interacao.get("data") or {}).get("name", "")
+            try:
+                resultado = discord_painel.tratar_interacao(interacao)
+            except Exception as exc:
+                print(f"[discord] erro {type(exc).__name__} comando={nome}",
+                      flush=True)
+                resultado = {"type": 4, "data": {
+                    "content": "⚠️ Erro interno registrado. Nada foi liberado.",
+                    "flags": 64}}
+            print(f"[discord] tipo={interacao.get('type')} comando={nome} "
+                  f"{int((time.time() - inicio) * 1000)}ms", flush=True)
+            return self.responder(200, resultado)
         dados = self.corpo_json()
         if rota == "/api/login":
             ip = self.client_address[0]
