@@ -6,6 +6,7 @@ services:
     name: bless-brasil-painel-admin
     runtime: python
     plan: free
+    rootDir: painel-admin
     buildCommand: "true"
     startCommand: "python3 backend/painel.py"
     healthCheckPath: /health
