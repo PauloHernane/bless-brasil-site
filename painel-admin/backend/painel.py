@@ -3,8 +3,12 @@
 
 Backend somente com biblioteca padrao do Python (sem pip install).
 Seguranca:
-- Login com senha guardada como hash PBKDF2 em variavel de ambiente
-  (PAINEL_SENHA_HASH). A senha em si nunca fica em arquivo.
+- Login com PAINEL_SENHA_HASH em variavel de ambiente do host. Para
+  facilitar no celular, o valor pode ser a senha escolhida em texto
+  (guardada so nas variaveis secretas do host, nunca em arquivo/git):
+  na subida o backend transforma em hash PBKDF2 com salt aleatorio e
+  so confere contra o hash. Um hash PBKDF2 ja gerado (gerar_senha.py)
+  tambem continua aceito.
 - Sessao no servidor, cookie HttpOnly + SameSite=Strict, expira em 8h.
 - CSRF: toda acao exige o token da sessao no cabecalho X-CSRF.
 - Limite de tentativas de login por IP.
@@ -31,7 +35,9 @@ STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
 STATE.mkdir(parents=True, exist_ok=True)
 
 USUARIO = os.environ.get("PAINEL_USUARIO", "paulo")
-SENHA_HASH = os.environ.get("PAINEL_SENHA_HASH", "")
+# Valor cru da variavel: pode ser hash PBKDF2 pronto OU a senha escolhida
+# em texto. A normalizacao para hash acontece logo apos gerar_hash().
+SENHA_HASH_BRUTO = os.environ.get("PAINEL_SENHA_HASH", "")
 DEMO = os.environ.get("PAINEL_DEMO", "") == "1"
 SAMP_HOST = os.environ.get("SAMP_HOST", "144.217.64.5")
 SAMP_PORT = int(os.environ.get("SAMP_PORT", "6797"))
@@ -88,6 +94,34 @@ def gerar_hash(senha, iters=310000):
     salt = secrets.token_bytes(16)
     h = hashlib.pbkdf2_hmac("sha256", senha.encode(), salt, iters)
     return f"pbkdf2_sha256${iters}${salt.hex()}${h.hex()}"
+
+
+def _eh_hash_pbkdf2(valor):
+    try:
+        algo, iters, salt_hex, hash_hex = valor.split("$")
+        return (algo == "pbkdf2_sha256" and int(iters) > 0
+                and len(bytes.fromhex(salt_hex)) >= 8
+                and len(bytes.fromhex(hash_hex)) >= 16)
+    except Exception:
+        return False
+
+
+def normalizar_senha_configurada(valor):
+    """PAINEL_SENHA_HASH aceita hash pronto ou a senha escolhida em texto.
+
+    Texto vira hash PBKDF2 (salt aleatorio) aqui dentro, na subida; o
+    texto em si nao e guardado nem registrado em log/auditoria.
+    """
+    valor = (valor or "").strip()
+    if not valor:
+        return ""
+    if _eh_hash_pbkdf2(valor):
+        return valor
+    return gerar_hash(valor)
+
+
+SENHA_HASH = normalizar_senha_configurada(SENHA_HASH_BRUTO)
+del SENHA_HASH_BRUTO
 
 
 # ---------- SA-MP query (UDP) ----------
@@ -633,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     if not SENHA_HASH and not DEMO:
-        print("AVISO: defina PAINEL_SENHA_HASH (rode gerar_senha.py) ou PAINEL_DEMO=1")
+        print("AVISO: defina PAINEL_SENHA_HASH (senha escolhida em texto ou hash) ou PAINEL_DEMO=1")
     print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
           f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
