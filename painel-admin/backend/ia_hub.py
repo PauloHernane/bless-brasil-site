@@ -398,21 +398,23 @@ def texto_conecte(contexto=None, forcar=True):
     icones = {"conectado": "🟢", "parcial": "🟡",
               "aguardando": "🟠", "offline": "🔴"}
     linhas = ["🔌 **/conecte — TODOS OS SISTEMAS BLESS BRASIL**",
-              f"🟢 {dados['resumo'].get('conectado', 0)} conectado(s) · "
-              f"🟡 {dados['resumo'].get('parcial', 0)} parcial(is) · "
-              f"🟠 {dados['resumo'].get('aguardando', 0)} aguardando · "
-              f"🔴 {dados['resumo'].get('offline', 0)} offline", ""]
+              f"🟢 {dados['resumo'].get('conectado', 0)} · "
+              f"🟡 {dados['resumo'].get('parcial', 0)} · "
+              f"🟠 {dados['resumo'].get('aguardando', 0)} · "
+              f"🔴 {dados['resumo'].get('offline', 0)} offline"]
     for sistema in dados["sistemas"]:
+        detalhe = str(sistema.get("detalhe", "")).replace("\n", " ")
+        if len(detalhe) > 42:
+            detalhe = detalhe[:41].rstrip() + "…"
+        nome = sistema["nome"].replace(" (host da cidade)", "").replace(
+            " / relatorio automatico", "").replace(
+            " e atualizacao automatica", "/update").replace(
+            " do site/backend", "").replace(" oficial (GitHub Pages)", "")
         linhas.append(
-            f"{icones.get(sistema['estado'], '⚪')} **{sistema['nome']}** — "
-            f"{sistema['estado'].upper()}: {sistema['detalhe']}")
-        if sistema.get("acao_necessaria"):
-            linhas.append(f"   ↳ {sistema['acao_necessaria']}")
-    linhas += ["", "🔐 Nenhuma senha/token/chave foi mostrada. "
-                   "Segredo so nas variaveis do Render/cofre."]
-    texto = "\n".join(linhas)
-    return texto[:1950]
-
+            f"{icones.get(sistema['estado'], '⚪')} **{nome}** "
+            f"— {sistema['estado'].upper()}: {detalhe}")
+    linhas.append("🔐 Segredos nunca mostrados; só configurado sim/não.")
+    return "\n".join(linhas)[:1950]
 
 def descoberta():
     return {
