@@ -1,0 +1,103 @@
+import os, sys, tempfile, unittest
+from pathlib import Path
+os.environ['PAINEL_STATE_DIR'] = tempfile.mkdtemp()
+os.environ['DISCORD_PAINEL_DB'] = os.path.join(
+    os.environ['PAINEL_STATE_DIR'], 't.db')
+os.environ['LOJA_PIX_CHAVE'] = 'chave-teste@example.com'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
+import discord_painel as d
+
+ADMIN = '1586918077742714980'      # ADMINISTRADOR
+MODERADOR = '1586021557568929875'
+HELPER = '1586918079760306341'
+
+
+def inter(tipo, data, roles):
+    return {'type': tipo, 'guild_id': d.GUILD_ID,
+            'channel_id': d.ADMIN_COMANDOS_CHANNEL_ID,
+            'member': {'user': {'id': '222'}, 'roles': roles},
+            'data': data}
+
+
+def slash(roles):
+    return inter(2, {'name': 'admin-comandos', 'options': []}, roles)
+
+
+def componente(custom, roles, values=None):
+    data = {'custom_id': custom}
+    if values:
+        data['values'] = values
+    return inter(3, data, roles)
+
+
+def modal(acao, campos, roles):
+    return inter(5, {'custom_id': f'adm_modal:{acao}', 'components': [
+        {'components': [{'custom_id': k, 'value': v}]}
+        for k, v in campos.items()]}, roles)
+
+
+class T(unittest.TestCase):
+    def test_so_admin_alto(self):
+        for roles in ([], [MODERADOR], [HELPER]):
+            r = d.tratar_interacao(slash(roles))
+            self.assertIn('NÍVEL ALTO', r['data']['content'])
+            r = d.tratar_interacao(componente('adm_cat', roles, ['cidade']))
+            self.assertIn('NÍVEL ALTO', r['data']['content'])
+        for cargo in d.ADMIN_ALTO_ROLE_IDS:
+            r = d.tratar_interacao(slash([cargo]))
+            self.assertIn('COMANDOS DA ADMINISTRAÇÃO', r['data']['content'])
+            opcoes = r['data']['components'][0]['components'][0]['options']
+            self.assertEqual(len(opcoes), 9)
+
+    def test_categoria_botoes_e_modal(self):
+        r = d.tratar_interacao(componente('adm_cat', [ADMIN], ['punicoes']))
+        ids = [c['custom_id'] for row in r['data']['components'][1:]
+               for c in row['components']]
+        self.assertIn('adm_act:banir', ids)
+        self.assertIn('adm_act:cadeia', ids)
+        r = d.tratar_interacao(componente('adm_act:banir', [ADMIN]))
+        self.assertEqual(r['type'], 9)
+        self.assertEqual(r['data']['custom_id'], 'adm_modal:banir')
+
+    def test_executar_punicao_admin(self):
+        chamadas = []
+        original = d.painel.executar_acao
+        d.painel.executar_acao = lambda *a: chamadas.append(a) or {
+            'ok': True, 'msg': 'banido'}
+        try:
+            r = d.tratar_interacao(modal(
+                'banir', {'nick': 'Teste_Silva', 'motivo': 'RDM'}, [ADMIN]))
+        finally:
+            d.painel.executar_acao = original
+        self.assertIn('banido', r['data']['content'])
+        self.assertEqual(chamadas[0][0], 'ban')
+        self.assertEqual(chamadas[0][1], 'Teste_Silva')
+        # jogador comum nao executa nem pelo modal
+        r = d.tratar_interacao(modal('banir', {'nick': 'Teste_Silva'}, []))
+        self.assertIn('NÍVEL ALTO', r['data']['content'])
+
+    def test_sensivel_so_fundador_e_confirmacao(self):
+        campos = {'nick': 'Teste_Silva', 'quantidade': '100',
+                  'confirmar': 'CONFIRMAR'}
+        r = d.tratar_interacao(modal('eco-coins', campos, [ADMIN]))
+        self.assertIn('SOMENTE O FUNDADOR', r['data']['content'])
+        chamadas = []
+        original = d.painel.executar_acao
+        d.painel.executar_acao = lambda *a: chamadas.append(a) or {
+            'ok': True, 'msg': 'coins entregues'}
+        try:
+            sem = dict(campos, confirmar='sim')
+            r = d.tratar_interacao(modal('eco-coins', sem,
+                                         [d.FOUNDER_ROLE_ID]))
+            self.assertIn('NÃO EXECUTADO', r['data']['content'])
+            self.assertEqual(chamadas, [])
+            r = d.tratar_interacao(modal('eco-coins', campos,
+                                         [d.FOUNDER_ROLE_ID]))
+            self.assertIn('coins entregues', r['data']['content'])
+            self.assertEqual(chamadas[0][0], 'dar_coins')
+        finally:
+            d.painel.executar_acao = original
+
+
+if __name__ == '__main__':
+    unittest.main()

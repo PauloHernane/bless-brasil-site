@@ -2734,12 +2734,365 @@ def iniciar_sincronizacao_ponto_jogo():
     threading.Thread(target=loop, daemon=True, name="ponto-jogo").start()
 
 
+# ---------------- Comandos administracao nivel alto ----------------
+# Espaco privado no Discord (categoria ADMINISTRAÇÃO NÍVEL ALTO):
+# somente FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR e ADMIN.
+# Moderador/Staff/Helper/jogador nao veem nem executam. Acoes
+# sensiveis continuam somente do Fundador, com confirmacao.
+ADMIN_ALTO_ROLE_IDS = {
+    "1586169380738441406",  # FUNDADOR
+    "1585428535798141080",  # MASTER
+    "1586021555127849111",  # SUB CEO
+    "1586918077742714980",  # ADMINISTRADOR
+    "1586021556180492299",  # ADMIN
+}
+ADMIN_COMANDOS_CHANNEL_ID = os.environ.get(
+    "DISCORD_ADMIN_COMANDOS_CHANNEL_ID", "1586960361750270015")
+ADMIN_LOG_CHANNEL_ID = os.environ.get(
+    "DISCORD_ADMIN_LOG_CHANNEL_ID", "1586960365038870672")
+
+
+def eh_admin_alto(interacao):
+    if eh_fundador(interacao):
+        return True
+    member = interacao.get("member") or {}
+    roles = {str(r) for r in member.get("roles", [])}
+    return bool(roles & ADMIN_ALTO_ROLE_IDS)
+
+
+def _campo(cid, rotulo, obrigatorio=True, dica="", longo=False):
+    return (cid, rotulo, obrigatorio, dica, 2 if longo else 1)
+
+
+_NICK = _campo("nick", "Nick exato na cidade", True, "Nome_Sobrenome")
+_MOTIVO = _campo("motivo", "Motivo", False, "Motivo registrado na auditoria")
+_CONFIRMAR = _campo("confirmar", "Digite CONFIRMAR para executar", True,
+                    "CONFIRMAR")
+
+# acao -> (categoria, rotulo, estilo, somente_fundador, campos|None=leitura)
+ACOES_ADMIN = {
+    "jogadores": ("cidade", "👥 JOGADORES ONLINE", 1, False, None),
+    "cidade": ("cidade", "🏙️ STATUS DA CIDADE", 1, False, None),
+    "servidor": ("cidade", "🖥️ STATUS DO SERVIDOR", 1, False, None),
+    "relatorios": ("cidade", "📋 RELATÓRIOS /MUSE", 2, False, None),
+    "anuncio": ("cidade", "📢 ANÚNCIO NA CIDADE", 3, False,
+                [_campo("texto", "Texto do anúncio", True, "", True)]),
+    "teleportar": ("cidade", "🌀 TELEPORTAR JOGADOR", 2, False,
+                   [_NICK, _campo("destino", "Destino (praca/prefeitura/"
+                                  "delegacia/hospital/forum/smt)"), _MOTIVO]),
+    "respawn-veiculos": ("cidade", "🚗 RESPAWN VEÍCULOS", 2, False,
+                         [_CONFIRMAR]),
+    "expulsar": ("punicoes", "👢 EXPULSAR", 2, False, [_NICK, _MOTIVO]),
+    "banir": ("punicoes", "🔨 BANIR", 4, False, [_NICK, _MOTIVO]),
+    "desbanir": ("punicoes", "✅ DESBANIR", 3, False, [_NICK, _MOTIVO]),
+    "cadeia": ("punicoes", "⛓️ CADEIA", 4, False,
+               [_NICK, _campo("minutos", "Minutos de cadeia"), _MOTIVO]),
+    "soltar": ("punicoes", "🔓 SOLTAR DA CADEIA", 3, False, [_NICK]),
+    "mutar": ("punicoes", "🔇 MUTAR", 2, False,
+              [_NICK, _campo("minutos", "Minutos de mute"), _MOTIVO]),
+    "desmutar": ("punicoes", "🔊 DESMUTAR", 3, False, [_NICK]),
+    "congelar": ("punicoes", "🧊 CONGELAR", 2, False, [_NICK, _MOTIVO]),
+    "descongelar": ("punicoes", "☀️ DESCONGELAR", 3, False, [_NICK]),
+    "curar": ("punicoes", "❤️ CURAR", 3, False, [_NICK]),
+    "mensagem-jogador": ("punicoes", "✉️ MENSAGEM AO JOGADOR", 1, False,
+                         [_NICK, _campo("texto", "Mensagem", True, "", True)]),
+    "jogador": ("conta", "🔎 CONSULTAR JOGADOR", 1, False, [_NICK]),
+    "corrigir-nick": ("conta", "✏️ CORRIGIR NICK", 2, True,
+                      [_campo("nick_antigo", "Nick atual"),
+                       _campo("nick_novo", "Nick novo"), _MOTIVO, _CONFIRMAR]),
+    "resetar-senha": ("conta", "🔑 RESETAR SENHA", 4, True,
+                      [_NICK, _MOTIVO, _CONFIRMAR]),
+    "eco-dinheiro": ("economia", "💵 DAR DINHEIRO", 3, True,
+                     [_NICK, _campo("quantidade", "Quantidade"), _MOTIVO,
+                      _CONFIRMAR]),
+    "eco-coins": ("economia", "🪙 DAR BLESS COINS", 3, True,
+                  [_NICK, _campo("quantidade", "Quantidade"), _MOTIVO,
+                   _CONFIRMAR]),
+    "eco-diamantes": ("economia", "💎 DAR DIAMANTES", 3, True,
+                      [_NICK, _campo("quantidade", "Quantidade"), _MOTIVO,
+                       _CONFIRMAR]),
+    "eco-level": ("economia", "⭐ DEFINIR LEVEL", 2, True,
+                  [_NICK, _campo("quantidade", "Level"), _MOTIVO, _CONFIRMAR]),
+    "eco-admin": ("economia", "👑 DEFINIR ADMIN", 4, True,
+                  [_NICK, _campo("quantidade", "Nível admin 0-6"), _MOTIVO,
+                   _CONFIRMAR]),
+    "orgs": ("orgs", "🏛️ ORGANIZAÇÕES E LÍDERES", 1, False, None),
+    "org-convidar": ("orgs", "➕ CONVIDAR PARA ORG", 3, False,
+                     [_NICK, _campo("org", "ID/nome da organização")]),
+    "org-remover": ("orgs", "➖ REMOVER DA ORG", 4, False, [_NICK, _MOTIVO]),
+    "pedidos": ("loja", "🛒 PEDIDOS AGUARDANDO", 1, False, None),
+    "confirmar-pagamento": ("loja", "✅ CONFIRMAR PAGAMENTO", 3, True,
+                            [_campo("codigo", "Código do pedido BB-..."),
+                             _campo("conferi", "Conferiu no banco? Digite SIM"),
+                             _CONFIRMAR]),
+    "recusar-pagamento": ("loja", "❌ RECUSAR PAGAMENTO", 4, True,
+                          [_campo("codigo", "Código do pedido BB-..."),
+                           _MOTIVO, _CONFIRMAR]),
+    "recrutamento": ("recrutamento", "📝 STATUS DO RECRUTAMENTO", 1,
+                     False, None),
+    "candidaturas": ("recrutamento", "👑 CANDIDATURAS A LÍDER", 2,
+                     False, None),
+    "recrutamento-abrir": ("recrutamento", "🟢 SOLTAR RECRUTAMENTO", 3,
+                           True, [_campo("organizacao",
+                                         "ID da org/facção (ex.: roxos)")]),
+    "recrutamento-fechar": ("recrutamento", "🔴 FECHAR RECRUTAMENTO", 4,
+                            True, [_campo("organizacao",
+                                          "ID da org/facção (ex.: roxos)")]),
+    "tickets": ("tickets_ia", "🎫 TICKETS ABERTOS", 1, False, None),
+    "ia-status": ("tickets_ia", "🤖 STATUS DA IA", 2, False, None),
+    "ia-punicoes": ("tickets_ia", "⚖️ PUNIÇÕES DA IA", 2, False, None),
+    "ponto-relatorio": ("tickets_ia", "🕐 RELATÓRIO DE PONTO", 2, False,
+                        None),
+    "servidor-status": ("servidor", "🖥️ STATUS DO SERVIDOR", 1, False,
+                        None),
+    "reiniciar-servidor": ("servidor", "🔄 REINICIAR SERVIDOR", 4, True,
+                           [_CONFIRMAR]),
+}
+CATEGORIAS_ADMIN = [
+    ("cidade", "🏙️ CIDADE E SERVIDOR", "JOGADORES, ANÚNCIO, TELEPORTE E STATUS"),
+    ("punicoes", "🚔 PUNIÇÕES", "EXPULSAR, BANIR, CADEIA, MUTE E CONGELAR"),
+    ("conta", "👤 CONTA DO JOGADOR", "CONSULTAR, CORRIGIR NICK E RESETAR SENHA"),
+    ("economia", "💰 ECONOMIA", "DINHEIRO, COINS, DIAMANTES, LEVEL E ADMIN"),
+    ("orgs", "🏛️ ORGANIZAÇÕES", "LÍDERES, CONVIDAR E REMOVER MEMBRO"),
+    ("loja", "🛒 LOJA PIX", "PEDIDOS, CONFIRMAR E RECUSAR PAGAMENTO"),
+    ("recrutamento", "📝 RECRUTAMENTO", "SOLTAR, FECHAR E ANÚNCIOS DE LÍDERES"),
+    ("tickets_ia", "🎫 TICKETS, IA E PONTO", "FILA, IA MODERADORA E HORAS"),
+    ("servidor", "🖥️ SERVIDOR", "STATUS E REINICIAR COM CONFIRMAÇÃO"),
+]
+
+
+def texto_painel_admin():
+    return ("👑 **COMANDOS DA ADMINISTRAÇÃO — NÍVEL ALTO**\n"
+            "SOMENTE **FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR E ADMIN**.\n"
+            "👇 ESCOLHA A CATEGORIA E TOQUE NO COMANDO. TUDO CLICÁVEL.\n"
+            "🔒 AÇÕES SENSÍVEIS SÓ O **FUNDADOR**, COM CONFIRMAÇÃO. "
+            "TODA AÇÃO FICA NA AUDITORIA E EM LOGS-ADMIN.")
+
+
+def componentes_painel_admin(categoria=None):
+    linhas = [{"type": 1, "components": [
+        {"type": 3, "custom_id": "adm_cat",
+         "placeholder": "👑 ESCOLHA A CATEGORIA DE COMANDOS",
+         "options": [{"label": rotulo[:100], "value": cid,
+                      "description": desc[:100]}
+                     for cid, rotulo, desc in CATEGORIAS_ADMIN]}]}]
+    if categoria:
+        botoes = [{"type": 2, "style": estilo, "label": rotulo[:80],
+                   "custom_id": f"adm_act:{acao}"}
+                  for acao, (cat, rotulo, estilo, _f, _c)
+                  in ACOES_ADMIN.items() if cat == categoria]
+        for i in range(0, len(botoes), 5):
+            linhas.append({"type": 1, "components": botoes[i:i + 5]})
+    return linhas
+
+
+def _log_admin(texto):
+    try:
+        _discord_rest("POST", f"/channels/{ADMIN_LOG_CHANNEL_ID}/messages",
+                      {"content": texto[:1900],
+                       "allowed_mentions": {"parse": []}},
+                      "Log administracao nivel alto")
+    except Exception:
+        pass
+
+
+def _executar_admin(acao, campos, interacao):
+    member = interacao.get("member") or {}
+    user = member.get("user") or interacao.get("user") or {}
+    ator = f"discord:{user.get('id')}"
+    _cat, rotulo, _estilo, so_fundador, _campos = ACOES_ADMIN[acao]
+    if so_fundador and not eh_fundador(interacao):
+        return resposta(f"🔒 **{rotulo}** — SOMENTE O FUNDADOR EXECUTA "
+                        "ESTA AÇÃO.")
+    if campos.get("confirmar") is not None and \
+            str(campos["confirmar"]).strip().upper() != "CONFIRMAR":
+        return resposta("⚠️ NÃO EXECUTADO: DIGITE **CONFIRMAR** NO "
+                        "FORMULÁRIO PARA VALER.")
+    try:
+        if acao in ("jogadores", "cidade", "servidor", "servidor-status",
+                    "relatorios", "orgs"):
+            tipo = {"servidor-status": "servidor"}.get(acao, acao)
+            return resposta(resumo_texto(tipo))
+        if acao == "tickets":
+            return resposta(texto_tickets_abertos())
+        if acao == "ia-status":
+            return resposta(ia_discord.texto_status())
+        if acao == "ia-punicoes":
+            return resposta(ia_discord.texto_punicoes())
+        if acao == "ponto-relatorio":
+            return resposta(bate_ponto.texto_relatorio("semana", None))
+        if acao == "recrutamento":
+            return resposta(texto_recrutamento_status())
+        if acao == "candidaturas":
+            return resposta(texto_candidaturas_lider())
+        if acao == "pedidos":
+            with db() as con:
+                rows = con.execute(
+                    "SELECT * FROM pedidos_manuais "
+                    "WHERE status='aguardando_confirmacao' "
+                    "ORDER BY criado_em DESC LIMIT 20").fetchall()
+            if not rows:
+                return resposta("Nenhum pedido aguardando confirmacao.")
+            return resposta("**Pedidos aguardando confirmacao**\n" + "\n".join(
+                f"• `{r['id']}` {r['produto_nome']} — {r['nick']} — "
+                f"{dinheiro(r['valor_centavos'])}" for r in rows))
+        if acao == "jogador":
+            nick = str(campos.get("nick", ""))
+            dados = painel.resumo()
+            contas = (dados.get("sqlite") or {}).get("contas") or []
+            conta = next((c for c in contas
+                          if c["nome"].lower() == nick.lower()), None)
+            if not conta:
+                return resposta("Conta nao encontrada no espelho.")
+            seguro = {k: v for k, v in conta.items()
+                      if not painel.SENSIVEL.search(k)}
+            return resposta("**Jogador**\n" + "\n".join(
+                f"• {k}: {v}" for k, v in seguro.items()))
+        if acao == "confirmar-pagamento":
+            if str(campos.get("conferi", "")).strip().upper() != "SIM":
+                return resposta("So confirme depois de conferir o Pix no "
+                                "banco: digite SIM. Comprovante nao libera.")
+            row, msg = confirmar_pedido(
+                str(campos.get("codigo", "")).strip().upper(), ator)
+            resultado = f"Pedido **{row['id']}** ({row['produto_nome']} " \
+                        f"para **{row['nick']}**): {msg}."
+        elif acao == "recusar-pagamento":
+            row = recusar_pedido(str(campos.get("codigo", "")).strip().upper(),
+                                 ator, campos.get("motivo", ""))
+            resultado = f"Pedido **{row['id']}** recusado. Nada foi liberado."
+        elif acao in ("recrutamento-abrir", "recrutamento-fechar"):
+            org_id = str(campos.get("organizacao", "")).strip()
+            abrir = acao.endswith("abrir")
+            item = definir_recrutamento(org_id, aberto=abrir,
+                                        anunciar=abrir, ator=ator)
+            if abrir:
+                processar_anuncios_recrutamento()
+            resultado = (f"{'🟢 RECRUTAMENTO SOLTO' if abrir else '🔴 RECRUTAMENTO FECHADO'}"
+                         f" — **{item['nome']}**")
+        elif acao == "reiniciar-servidor":
+            r = painel.executar_acao("reiniciar_servidor", "", "", "", ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        elif acao == "corrigir-nick":
+            r = painel.executar_acao("corrigir_nick",
+                                     campos.get("nick_antigo"),
+                                     campos.get("nick_novo"),
+                                     campos.get("motivo", ""), ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        elif acao == "resetar-senha":
+            r = painel.executar_acao("resetar_senha", campos.get("nick"),
+                                     "", campos.get("motivo", ""), ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        elif acao.startswith("eco-"):
+            tipo = {"eco-dinheiro": "dar_dinheiro", "eco-coins": "dar_coins",
+                    "eco-diamantes": "dar_diamantes",
+                    "eco-level": "set_level",
+                    "eco-admin": "set_admin"}[acao]
+            r = painel.executar_acao(tipo, campos.get("nick"),
+                                     campos.get("quantidade"),
+                                     campos.get("motivo", ""), ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        elif acao == "anuncio":
+            texto = str(campos.get("texto", ""))[:160]
+            r = painel.executar_acao("anuncio", "", texto, "", ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        elif acao in ADMIN_ACOES:
+            valor = campos.get("minutos", campos.get(
+                "destino", campos.get("org", campos.get("texto", ""))))
+            r = painel.executar_acao(ADMIN_ACOES[acao],
+                                     campos.get("nick", ""), valor,
+                                     campos.get("motivo", ""), ator)
+            resultado = r.get("msg", "")
+            if not r.get("ok"):
+                return resposta("⚠️ " + resultado)
+        else:
+            return resposta("Ação de administração não reconhecida.")
+    except ValueError as exc:
+        return resposta("⚠️ " + str(exc))
+    except Exception as exc:
+        auditar(ator, "erro_admin", f"{acao} {type(exc).__name__}")
+        return resposta("⚠️ Erro interno registrado na auditoria. "
+                        "Nada foi liberado.")
+    auditar(ator, f"admin:{acao}",
+            str(campos.get("nick") or campos.get("codigo") or "")[:80])
+    _log_admin(f"👑 **{rotulo}** por <@{user.get('id')}> — {resultado}")
+    return resposta("✅ " + resultado)
+
+
+def modal_admin(acao):
+    _cat, rotulo, _estilo, _fund, campos = ACOES_ADMIN[acao]
+    return {"type": 9, "data": {
+        "title": rotulo[:45], "custom_id": f"adm_modal:{acao}",
+        "components": [{"type": 1, "components": [{
+            "type": 4, "custom_id": cid, "label": rotulo_c[:45],
+            "style": estilo, "required": obrigatorio,
+            "max_length": 1000 if estilo == 2 else 100,
+            "placeholder": dica[:100]}]}
+            for cid, rotulo_c, obrigatorio, dica, estilo in campos]}}
+
+
+def tratar_admin_componente(interacao):
+    custom = interacao.get("data", {}).get("custom_id", "")
+    if not eh_admin_alto(interacao):
+        return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
+                        "(FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR, ADMIN) "
+                        "USA ESTE ESPAÇO.")
+    if custom == "adm_cat":
+        valores = interacao.get("data", {}).get("values") or []
+        categoria = valores[0] if valores else None
+        rotulo = next((r for cid, r, _d in CATEGORIAS_ADMIN
+                       if cid == categoria), "")
+        return resposta(texto_painel_admin() + f"\n\n**{rotulo}** — "
+                        "TOQUE NO COMANDO:",
+                        components=componentes_painel_admin(categoria))
+    if custom.startswith("adm_act:"):
+        acao = custom.split(":", 1)[1]
+        if acao not in ACOES_ADMIN:
+            return resposta("Comando de administração não reconhecido.")
+        if ACOES_ADMIN[acao][4] is None:
+            return _executar_admin(acao, {}, interacao)
+        return modal_admin(acao)
+    return resposta("Botao nao reconhecido.")
+
+
+def tratar_admin_modal(interacao):
+    custom = interacao.get("data", {}).get("custom_id", "")
+    acao = custom.split(":", 1)[1] if ":" in custom else ""
+    if not eh_admin_alto(interacao):
+        return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
+                        "EXECUTA ESTE COMANDO.")
+    if acao not in ACOES_ADMIN:
+        return resposta("Formulario nao reconhecido.")
+    campos = {}
+    for row in interacao.get("data", {}).get("components", []):
+        for comp in row.get("components", []):
+            campos[comp.get("custom_id", "")] = \
+                str(comp.get("value", "")).strip()
+    return _executar_admin(acao, campos, interacao)
+
+
 def tratar_comando(interacao):
     nome = interacao.get("data", {}).get("name", "")
     opts = opcoes(interacao)
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
+    if nome == "admin-comandos":
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
+                            "(FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR, "
+                            "ADMIN) USA ESTE ESPAÇO.")
+        return resposta(texto_painel_admin(),
+                        components=componentes_painel_admin())
 
 
     if nome in ("tocar", "fila", "agora", "pular", "pausar", "continuar",
@@ -3621,6 +3974,8 @@ def texto_candidaturas_lider(limite=10):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom == "adm_cat" or custom.startswith("adm_act:"):
+        return tratar_admin_componente(interacao)
 
     if custom == "ponto_org":
         valores = interacao.get("data", {}).get("values") or []
@@ -3711,6 +4066,8 @@ def tratar_componente(interacao):
 
 def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("adm_modal:"):
+        return tratar_admin_modal(interacao)
     if custom.startswith("lider_prova_modal:"):
         codigo = custom.split(":", 1)[1]
         respostas = {}
@@ -3785,7 +4142,7 @@ def tratar_modal(interacao):
             components=[{"type": 1, "components": [{
                 "type": 2, "style": 3, "label": "RESPONDER PROVA",
                 "custom_id": f"lider_prova:{codigo}"}]}])
-    if custom.startswith("ticket_modal:"):
+    if custom.startswith(("ticket_modal:", "adm_modal:")):
         tipo = custom.split(":", 1)[1]
         campos = {}
         for row_c in interacao.get("data", {}).get("components", []):
@@ -3827,7 +4184,7 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
-COMANDOS_RAPIDOS = {"ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
+COMANDOS_RAPIDOS = {"admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
