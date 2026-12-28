@@ -93,6 +93,9 @@ SERVICOS = {
                      "arquivo privado, APK futuro, Altare"),
     "arquivo_privado": ("🔐 Arquivo do Criador", "Discord privado", "",
                         "todos os arquivos do projeto, so Paulo"),
+    "testador": ("🧪 Testador_Bless (personagem ficticio)",
+                 "rota entrada/cidade/locais/saida", "",
+                 "Lari, Guardia, bot, fila segura de correcao"),
 }
 _lock = threading.Lock()
 
@@ -334,4 +337,8 @@ def componentes():
             btn("👑 LARI", "lari:status"),
             btn("🟢 ATIVAR SISTEMA", "unif:sistema-ativar", 3),
             btn("🔴 DESATIVAR SISTEMA", "unif:sistema-desativar", 4)]},
+        {"type": 1, "components": [
+            btn("🧪 RODAR TESTADOR", "unif:testador-rodar", 3),
+            btn("🧪 STATUS TESTADOR", "unif:testador-status"),
+            btn("🧪 ROTAS DO TESTADOR", "unif:testador-historico")]},
     ]

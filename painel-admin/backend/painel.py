@@ -659,6 +659,7 @@ class Handler(BaseHTTPRequestHandler):
                 "lari_somente_paulo": True,
                 "manutencao_unificada": True,
                 "manutencao_unificada_privada_paulo": True,
+                "personagem_testador": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/.well-known/bless-ia.json":

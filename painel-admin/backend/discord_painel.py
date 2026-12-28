@@ -46,6 +46,7 @@ import jornal_bless
 import lari
 import manutencao_ia
 import manutencao_unificada
+import personagem_testador
 import midia_publicacao
 import pix_direto
 import stone_pix
@@ -3320,6 +3321,13 @@ ACOES_ADMIN = {
                                _campo("nome_exato",
                                       "Digite o ID EXATO do serviço"),
                                _CONFIRMAR]),
+    "uni-testador-rodar": ("manutencao_unificada",
+                           "🧪 RODAR TESTADOR_BLESS (ROTA COMPLETA)",
+                           3, True, [_CONFIRMAR]),
+    "uni-testador-status": ("manutencao_unificada",
+                            "🧪 STATUS DO TESTADOR", 2, True, None),
+    "uni-testador-historico": ("manutencao_unificada",
+                               "🧪 ROTAS DO TESTADOR", 2, True, None),
     "guardia-aprovar-correcao": ("manutencao",
                                  "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
                                  True,
@@ -3406,6 +3414,14 @@ manutencao_unificada.AVISOS = avisos_admin
 manutencao_unificada.AUDITAR = auditar
 manutencao_unificada.LOG_ADMIN = _log_admin
 
+# TESTADOR_BLESS: personagem ficticio, rota entrada/cidade/saida.
+personagem_testador.CONECTE_DADOS = lambda: ia_hub.conectar_todos(
+    painel.contexto_ia_hub(), forcar=True)
+personagem_testador.GUARDIA = manutencao_ia
+personagem_testador.APK = apk_manutencao
+personagem_testador.LOG_ADMIN = _log_admin
+personagem_testador.AUDITAR = auditar
+
 # LARI: IA maior, somente ordens do Paulo; manda no bot e nas IAs.
 LARI_ORDENS_CHANNEL_ID = os.environ.get(
     "DISCORD_LARI_ORDENS_CHANNEL_ID", "1587168982962544892")
@@ -3433,6 +3449,8 @@ def _lari_log_escritorio(texto):
 
 
 lari.LOG_ESCRITORIO = _lari_log_escritorio
+lari.TESTADOR = personagem_testador
+personagem_testador.LARI_LOG = _lari_log_escritorio
 
 
 def _sistema_bloqueado(sistema):
@@ -3578,6 +3596,12 @@ def _executar_unificada(acao, campos, ator):
         return manutencao_unificada.texto_tarefas()
     if acao == "uni-historico":
         return manutencao_unificada.texto_historico()
+    if acao == "uni-testador-rodar":
+        return personagem_testador.executar_rota(ator)
+    if acao == "uni-testador-status":
+        return personagem_testador.texto_status()
+    if acao == "uni-testador-historico":
+        return personagem_testador.texto_historico()
     if acao in ("uni-sistema-ativar", "uni-sistema-desativar"):
         sid = manutencao_unificada._servico(campos.get("sistema"))
         if acao == "uni-sistema-desativar" and \
@@ -5515,7 +5539,8 @@ def tratar_componente(interacao):
                     "atualizacao": "uni-atualizacao",
                     "varredura": "uni-varredura",
                     "sistema-ativar": "uni-sistema-ativar",
-                    "sistema-desativar": "uni-sistema-desativar"}
+                    "sistema-desativar": "uni-sistema-desativar",
+                    "testador-rodar": "uni-testador-rodar"}
         if acao_u in modais_u:
             return modal_admin(modais_u[acao_u])
         if acao_u == "bot-manutencao":
@@ -5524,7 +5549,9 @@ def tratar_componente(interacao):
         leituras_u = {"status": "uni-status", "conecte": "uni-conecte",
                       "mapa": "uni-mapa", "bugs": "uni-bugs",
                       "tarefas": "uni-tarefas",
-                      "historico": "uni-historico"}
+                      "historico": "uni-historico",
+                      "testador-status": "uni-testador-status",
+                      "testador-historico": "uni-testador-historico"}
         if acao_u in leituras_u:
             try:
                 return resposta(
@@ -5914,6 +5941,8 @@ def _componente_lento(custom):
                           "guardia:varredura", "guardia:correcoes",
                           "unif:status", "unif:conecte", "unif:mapa",
                           "unif:bugs", "unif:tarefas", "unif:historico",
+                          "unif:testador-status",
+                          "unif:testador-historico",
                           "unif:bot-manutencao",
                           "apkmanut:status", "apkmanut:bugs",
                           "apkmanut:correcoes", "apkmanut:tarefas",

@@ -49,6 +49,7 @@ RESUMO_CIDADE = None        # (tipo) -> texto jogadores/cidade/orgs
 BOT_MANUTENCAO = None       # modulo bot_manutencao
 GUARDIA = None              # modulo manutencao_ia
 APK_MANUTENCAO = None       # modulo apk_manutencao
+TESTADOR = None             # modulo personagem_testador
 AUDITAR = None
 LOG_ESCRITORIO = None       # (texto) -> posta no escritorio da Lari
 BUSCA_WEB = None            # (consulta) -> [{titulo,url,resumo}]
@@ -369,6 +370,13 @@ def executar_ordem(texto, origem="discord", identidade="", ator=None):
                                 "varredura geral", "conecte")):
             r = monitorar()
             _registrar(origem, bruto, "monitoramento", r, ator)
+            return r
+        if any(k in t for k in ("testador", "personagem de teste",
+                                "rota de teste", "testa a cidade",
+                                "testar a cidade")):
+            r = (TESTADOR.executar_rota(ator) if TESTADOR else
+                 "🧪 Testador_Bless nao ligado agora.")
+            _registrar(origem, bruto, "testador_rota", r, ator)
             return r
         if "status do apk" in t or t == "apk":
             r = (APK_MANUTENCAO.texto_status() if APK_MANUTENCAO else
