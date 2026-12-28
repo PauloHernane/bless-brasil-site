@@ -218,7 +218,8 @@ def db():
     colunas_cand = {r[1] for r in con.execute("PRAGMA table_info(candidaturas_lider)")}
     for nome, tipo in (("prova_respostas", "TEXT"), ("prova_acertos", "INTEGER"),
                        ("prova_total", "INTEGER"), ("prova_nota", "REAL"),
-                       ("prova_em", "INTEGER")):
+                       ("prova_em", "INTEGER"), ("fase3_respostas", "TEXT"),
+                       ("fase3_em", "INTEGER")):
         if nome not in colunas_cand:
             con.execute(f"ALTER TABLE candidaturas_lider ADD COLUMN {nome} {tipo}")
     con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
@@ -866,13 +867,14 @@ def anuncio_recrutamento_payload(org_id):
                 f"**{slogan}**\n\n"
                 f"**CARGO:** LÍDER — {nome} ({tipo})\n"
                 f"**MISSÃO:** {foco}\n\n"
-                "**RECRUTAMENTO EM 3 FASES**\n"
-                f"**FASE 1 — FORMULÁRIO:** TOQUE NO BOTÃO ABAIXO, ABRA "
+                "**RECRUTAMENTO EM 3 FASES DE PERGUNTAS**\n"
+                f"**FASE 1 — SOBRE O PLAYER:** TOQUE NO BOTÃO ABAIXO, ABRA "
                 f"<#{FORMULARIOS_CHANNEL_ID}> E TOQUE NO BOTÃO **{nome}**.\n"
-                "**FASE 2 — PROVA DO LÍDER:** 10 PERGUNTAS, "
+                "**FASE 2 — CÓDIGOS Q E LEIS DO RP:** 10 PERGUNTAS, "
                 "**90% OU MAIS PARA PASSAR**.\n"
-                "**FASE 3 — ENTREVISTA:** QUEM PASSAR ENTRA NA CALL DE "
-                "ENTREVISTA DO RECRUTAMENTO COM A EQUIPE.\n\n"
+                f"**FASE 3 — {nome}:** PERGUNTAS DA ORGANIZAÇÃO/FACÇÃO "
+                "DA SUA CANDIDATURA.\n"
+                "**DEPOIS DAS 3 FASES:** ENTREVISTA NA CALL COM OS ADMINS.\n\n"
                 "⚠️ NUNCA PAGUE E NUNCA ENVIE SENHA PARA SER LÍDER. "
                 "A DECISÃO FINAL É DO FUNDADOR."),
             "color": cor,
@@ -952,13 +954,13 @@ def iniciar_agendador_recrutamento():
 
 def texto_chamada_entrevista(codigo, nome):
     return (
-        f"🎙️ **FASE 3 — ENTREVISTA POR VOZ: {nome}**\n"
+        f"🎙️ **ENTREVISTA NA CALL COM OS ADMINS — {nome}**\n"
         f"ENTRE AGORA NA CALL <#{SALA_ESPERA_ENTREVISTA_ID}> "
         "(SALA DE ESPERA — ENTREVISTA) COM O MICROFONE LIGADO.\n"
-        f"A EQUIPE VAI TE PUXAR PARA A CALL <#{ENTREVISTA_LIDERES_ID}> "
+        f"OS ADMINS VÃO TE PUXAR PARA A CALL <#{ENTREVISTA_LIDERES_ID}> "
         "(ENTREVISTA — LÍDERES).\n"
         f"FALE SEU CÓDIGO **{codigo}** QUANDO ENTRAR.\n"
-        "SE NINGUÉM DA EQUIPE ESTIVER ONLINE, AGUARDE NA SALA DE ESPERA "
+        "SE NENHUM ADMIN ESTIVER ONLINE, AGUARDE NA SALA DE ESPERA "
         "OU VOLTE NO HORÁRIO COMBINADO NO SUPORTE. "
         "A DECISÃO FINAL É DO FUNDADOR.")
 
@@ -996,7 +998,7 @@ PERGUNTAS_LIDER = [
 def modal_lider(org_id):
     nome, tipo = ORGANIZACOES_LIDER[org_id]
     return {"type": 9, "data": {
-        "title": f"LÍDER — {nome}"[:45],
+        "title": f"FASE 1 — SOBRE VOCÊ: {nome}"[:45],
         "custom_id": f"lider_modal:{org_id}",
         "components": [{"type": 1, "components": [{
             "type": 4, "custom_id": cid, "label": label, "style": style,
@@ -1028,31 +1030,34 @@ def salvar_candidatura_lider(org_id, respostas, user):
     return codigo, nome, tipo
 
 PROVA_LIDER = [
+    # Fase 2, parte 1: codigos Q da radio
+    ("NA RÁDIO, QAP SIGNIFICA:",
+     ["DESLIGANDO O RÁDIO", "NA ESCUTA, PRONTO PARA OUVIR", "MINHA LOCALIZAÇÃO"], "B"),
+    ("NA RÁDIO, QSL SIGNIFICA:",
+     ["REPITA A MENSAGEM", "EMERGÊNCIA", "ENTENDIDO / RECEBIDO"], "C"),
+    ("NA RÁDIO, QRV SIGNIFICA:",
+     ["PRONTO / DISPONÍVEL", "OCUPADO, NÃO POSSO FALAR", "SEM SINAL"], "A"),
+    ("NA RÁDIO, QTH SIGNIFICA:",
+     ["MEU NOME", "MINHA LOCALIZAÇÃO / ONDE ESTOU", "MINHA VIATURA"], "B"),
+    ("NA RÁDIO, QRA SIGNIFICA:",
+     ["FREQUÊNCIA DO CANAL", "CHAMADO URGENTE", "NOME / IDENTIFICAÇÃO"], "C"),
+    # Fase 2, parte 2: leis do RP
     ("EM ÁREA SAFE, QUEM PODE USAR ARMA?",
      ["QUALQUER JOGADOR", "POLICIAL AUTORIZADO EM SERVIÇO", "MEMBRO NOVO"], "B"),
     ("A SMT EM SERVIÇO PODE USAR ARMA?",
      ["SIM, QUALQUER ARMA", "SÓ PISTOLA", "NÃO"], "C"),
     ("JOGADOR COMUM PODE FALAR NA VOZ A PARTIR DE QUAL LEVEL?",
      ["LEVEL 1", "LEVEL 3", "SÓ VIP"], "B"),
-    ("SE ALGUÉM OFERECER PAGAR PELA LIDERANÇA, VOCÊ DEVE:",
-     ["ACEITAR", "NEGOCIAR O VALOR", "RECUSAR E AVISAR A EQUIPE"], "C"),
-    ("PRESO POR ADMIN OU JUIZ AUTOMÁTICO PODE SER SOLTO PELO LÍDER?",
-     ["SIM", "NÃO, NEM TER PENA REDUZIDA", "SIM, PAGANDO MULTA"], "B"),
-    ("DEPOIS DE USAR VIATURA DA ORGANIZAÇÃO, VOCÊ DEVE:",
-     ["GUARDAR NA VAGA DA BASE", "DEIXAR NA RUA", "EMPRESTAR PARA CIVIL"], "A"),
     ("MATAR OUTRO JOGADOR SEM MOTIVO DE RP É:",
      ["PERMITIDO", "PERMITIDO SÓ PARA FACÇÃO", "PROIBIDO"], "C"),
-    ("QUEM DÁ A DECISÃO FINAL SOBRE NOVO LÍDER?",
-     ["LÍDER ATUAL", "FUNDADOR", "QUEM PAGAR MAIS"], "B"),
-    ("MEMBRO QUEBROU REGRA. O LÍDER DEVE:",
-     ["IGNORAR", "REGISTRAR, ORIENTAR E AVISAR A EQUIPE", "PEDIR SENHA DELE"], "B"),
-    ("NA ENTREVISTA, O CANDIDATO DEVE TRAZER:",
-     ["SENHA DA CONTA", "PAGAMENTO", "MICROFONE E RESPOSTAS SINCERAS"], "C"),
+    ("PRESO POR ADMIN OU JUIZ AUTOMÁTICO PODE SER SOLTO PELO LÍDER?",
+     ["SIM", "NÃO, NEM TER PENA REDUZIDA", "SIM, PAGANDO MULTA"], "B"),
 ]
 NOTA_MINIMA_PROVA = 90.0
 
 def texto_prova_lider():
-    linhas = ["**📝 PROVA DO LÍDER — 10 PERGUNTAS**",
+    linhas = ["**📝 FASE 2 — CÓDIGOS Q E LEIS DO RP (10 PERGUNTAS)**",
+              "PERGUNTAS 1 A 5: CÓDIGOS Q DA RÁDIO · 6 A 10: LEIS DO RP.",
               "**NOTA MÍNIMA PARA PASSAR: 90% (9 DE 10).**", ""]
     for i, (pergunta, opcoes, _correta) in enumerate(PROVA_LIDER, 1):
         linhas.append(f"**{i}. {pergunta}**")
@@ -1070,7 +1075,7 @@ def modal_prova_lider(codigo):
             "required": True, "min_length": 2, "max_length": 20,
             "placeholder": f"EXEMPLO: {inicio+1}B {inicio+2}C"}]})
     return {"type": 9, "data": {
-        "title": "PROVA DO LÍDER — 90% PARA PASSAR"[:45],
+        "title": "FASE 2 — CÓDIGOS Q E LEIS DO RP"[:45],
         "custom_id": f"lider_prova_modal:{codigo}", "components": campos}}
 
 def corrigir_prova_lider(codigo, respostas, user):
@@ -1103,6 +1108,67 @@ def corrigir_prova_lider(codigo, respostas, user):
             f"{codigo} {acertos}/{total} {nota:.0f}% {status}")
     return row, acertos, total, nota, aprovado
 
+def perguntas_fase3(org_id):
+    nome, tipo = ORGANIZACOES_LIDER[org_id]
+    _cor, _slogan, foco = TEMAS_RECRUTAMENTO[org_id]
+    return [
+        ("conhecimento", f"O QUE VOCÊ SABE DE {nome}?"[:45], 50, 1000,
+         f"CONTE O QUE VOCÊ SABE DE {nome}: FUNÇÃO NA CIDADE, BASE, "
+         "EQUIPE E COMO ELA TRABALHA NO DIA A DIA."),
+        ("proposta", "SUA PROPOSTA PARA LIDERAR", 50, 1500,
+         f"COMO VOCÊ VAI CUMPRIR A MISSÃO: {foco}"),
+        ("equipe", "RECRUTAR, TREINAR E MANTER ATIVO", 30, 1000,
+         "COMO VAI RECRUTAR MEMBROS, TREINAR OS NOVOS, CRIAR ESCALAS "
+         "E MANTER A ORGANIZAÇÃO/FACÇÃO ATIVA TODOS OS DIAS?"),
+        ("regras_org", "REGRAS DA ORGANIZAÇÃO/FACÇÃO", 30, 1000,
+         "QUAIS REGRAS VOCÊ VAI COBRAR DA EQUIPE? O QUE ACONTECE COM "
+         "MEMBRO QUE QUEBRAR REGRA, FALTAR OU ABUSAR DO CARGO?"),
+        ("motivo_org", "POR QUE VOCÊ NESTA ORGANIZAÇÃO?", 30, 1000,
+         f"POR QUE VOCÊ QUER LIDERAR {nome} E NÃO OUTRA? "
+         "POR QUE DEVEMOS ESCOLHER VOCÊ?"),
+    ]
+
+
+def modal_fase3(codigo, org_id):
+    nome, _tipo = ORGANIZACOES_LIDER[org_id]
+    return {"type": 9, "data": {
+        "title": f"FASE 3 — {nome}"[:45],
+        "custom_id": f"lider_fase3_modal:{codigo}",
+        "components": [{"type": 1, "components": [{
+            "type": 4, "custom_id": cid, "label": label, "style": 2,
+            "required": True, "min_length": minimo, "max_length": maximo,
+            "placeholder": placeholder[:100]}]}
+            for cid, label, minimo, maximo, placeholder
+            in perguntas_fase3(org_id)]}}
+
+
+def salvar_fase3(codigo, respostas, user):
+    with db() as con:
+        row = con.execute("SELECT * FROM candidaturas_lider WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("CANDIDATURA NÃO ENCONTRADA.")
+        if str(row["discord_user_id"]) != str(user.get("id", "")):
+            raise ValueError("ESTA CANDIDATURA PERTENCE A OUTRO CANDIDATO.")
+        if row["fase3_em"]:
+            raise ValueError("VOCÊ JÁ RESPONDEU A FASE 3.")
+        if row["status"] != "APROVADO_PROVA":
+            raise ValueError("FAÇA E PASSE NA FASE 2 (90%) ANTES DA FASE 3.")
+        limpas = {}
+        for cid, label, minimo, maximo, _ph in perguntas_fase3(
+                row["organizacao_id"]):
+            valor = str(respostas.get(cid, "")).strip()
+            if len(valor) < minimo or len(valor) > maximo:
+                raise ValueError(f"PREENCHA COMPLETO: {label}.")
+            limpas[cid] = valor
+        con.execute(
+            "UPDATE candidaturas_lider SET status='AGUARDANDO_ENTREVISTA',"
+            "fase3_respostas=?,fase3_em=? WHERE id=?",
+            (json.dumps(limpas, ensure_ascii=False), int(time.time()), codigo))
+    auditar(f"discord:{user.get('id')}", "fase3_lider",
+            f"{codigo} {row['organizacao_id']}")
+    return row
+
 
 def texto_candidaturas_lider(limite=10):
     with db() as con:
@@ -1113,13 +1179,24 @@ def texto_candidaturas_lider(limite=10):
         return "NENHUMA CANDIDATURA DE LÍDER."
     linhas = ["**👑 CANDIDATURAS DE LÍDER**"]
     for row in rows:
+        nota_r = (f"{row['prova_nota']:.0f}%" if row["prova_em"]
+                  else "SEM PROVA")
+        linhas.append(f"• **{row['id']} — {row['organizacao_nome']}** | "
+                      f"{row['status']} | FASE 2: {nota_r}")
+    linhas.append("\n**DETALHES DA MAIS RECENTE:**")
+    for row in rows[:1]:
         respostas = json.loads(row["respostas"])
         nota = (f"{row['prova_acertos']}/{row['prova_total']} = {row['prova_nota']:.0f}%"
                 if row["prova_em"] else "PROVA NÃO FEITA")
         linhas += ["", f"**{row['id']} — {row['organizacao_nome']} ({row['tipo']})**",
                    f"DISCORD: <@{row['discord_user_id']}> | STATUS: **{row['status']}** | NOTA: **{nota}**"]
         for cid, label, *_ in PERGUNTAS_LIDER:
-            linhas.append(f"**{label}:** {respostas.get(cid, '')[:500]}")
+            linhas.append(f"**FASE 1 · {label}:** {respostas.get(cid, '')[:180]}")
+        if row["fase3_em"]:
+            fase3 = json.loads(row["fase3_respostas"] or "{}")
+            for cid, label, *_ in perguntas_fase3(row["organizacao_id"]):
+                linhas.append(f"**FASE 3 · {label}:** {fase3.get(cid, '')[:180]}")
+            linhas.append("🎙️ **PRONTO PARA ENTREVISTA NA CALL COM OS ADMINS.**")
     return "\n".join(linhas)[:1900]
 
 
@@ -1148,6 +1225,24 @@ def tratar_componente(interacao):
         if row["prova_em"]:
             return resposta(f"VOCÊ JÁ FEZ A PROVA: **{row['prova_acertos']}/{row['prova_total']} = {row['prova_nota']:.0f}%** — **{row['status']}**.")
         return modal_prova_lider(codigo)
+    if custom.startswith("lider_fase3:"):
+        codigo = custom.split(":", 1)[1]
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        with db() as con:
+            row = con.execute("SELECT * FROM candidaturas_lider WHERE id=?",
+                              (codigo,)).fetchone()
+        if not row:
+            return resposta("CANDIDATURA NÃO ENCONTRADA.")
+        if str(row["discord_user_id"]) != str(user.get("id", "")):
+            return resposta("ESTA CANDIDATURA PERTENCE A OUTRO CANDIDATO.")
+        if row["fase3_em"]:
+            return resposta("VOCÊ JÁ RESPONDEU A FASE 3.\n\n"
+                            + texto_chamada_entrevista(
+                                codigo, row["organizacao_nome"]))
+        if row["status"] != "APROVADO_PROVA":
+            return resposta("FAÇA E PASSE NA FASE 2 (90%) ANTES DA FASE 3.")
+        return modal_fase3(codigo, row["organizacao_id"])
     if custom.startswith("comprar:"):
         produto_id = custom.split(":", 1)[1]
         prod = produto(produto_id)
@@ -1183,18 +1278,41 @@ def tratar_modal(interacao):
                 f"✅ **FASE 2 — APROVADO NA PROVA: {row['organizacao_nome']}**\n"
                 f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
                 f"CÓDIGO: **{codigo}**\n\n"
-                + texto_chamada_entrevista(codigo, row["organizacao_nome"]),
+                f"**AGORA A FASE 3 — PERGUNTAS DE {row['organizacao_nome']}:**\n"
+                "TOQUE NO BOTÃO ABAIXO E RESPONDA SOBRE A ORGANIZAÇÃO/"
+                "FACÇÃO DA SUA CANDIDATURA. DEPOIS DAS 3 FASES, VOCÊ "
+                "ENTRA NA CALL DE ENTREVISTA COM OS ADMINS.",
                 components=[{"type": 1, "components": [{
-                    "type": 2, "style": 5,
-                    "label": "🎙️ ENTRAR NA CALL DE ENTREVISTA",
-                    "url": f"https://discord.com/channels/{GUILD_ID}/"
-                           f"{SALA_ESPERA_ENTREVISTA_ID}"}]}])
+                    "type": 2, "style": 3,
+                    "label": "📝 RESPONDER FASE 3",
+                    "custom_id": f"lider_fase3:{codigo}"}]}])
         return resposta(
             f"❌ **REPROVADO NA PROVA — {row['organizacao_nome']}**\n"
             f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
             f"CÓDIGO: **{codigo}**\n\n"
             "VOCÊ NÃO PASSOU DESTA VEZ. ESTUDE AS REGRAS DA CIDADE "
             "E FAÇA NOVA CANDIDATURA QUANDO ESTIVER PREPARADO.")
+    if custom.startswith("lider_fase3_modal:"):
+        codigo = custom.split(":", 1)[1]
+        respostas = {}
+        for row_c in interacao.get("data", {}).get("components", []):
+            for comp in row_c.get("components", []):
+                respostas[comp.get("custom_id", "")] = comp.get("value", "")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        try:
+            row = salvar_fase3(codigo, respostas, user)
+        except ValueError as exc:
+            return resposta(str(exc))
+        return resposta(
+            f"✅ **3 FASES CONCLUÍDAS — {row['organizacao_nome']}**\n"
+            f"CÓDIGO: **{codigo}**\n\n"
+            + texto_chamada_entrevista(codigo, row["organizacao_nome"]),
+            components=[{"type": 1, "components": [{
+                "type": 2, "style": 5,
+                "label": "🎙️ ENTRAR NA CALL DE ENTREVISTA",
+                "url": f"https://discord.com/channels/{GUILD_ID}/"
+                       f"{SALA_ESPERA_ENTREVISTA_ID}"}]}])
     if custom.startswith("lider_modal:"):
         org_id = custom.split(":", 1)[1]
         respostas = {}
