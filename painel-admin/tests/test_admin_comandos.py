@@ -47,7 +47,7 @@ class T(unittest.TestCase):
             r = d.tratar_interacao(slash([cargo]))
             self.assertIn('COMANDOS DA ADMINISTRAÇÃO', r['data']['content'])
             opcoes = r['data']['components'][0]['components'][0]['options']
-            self.assertEqual(len(opcoes), 9)
+            self.assertEqual(len(opcoes), 10)  # + BLESS GUARDIA
 
     def test_categoria_botoes_e_modal(self):
         r = d.tratar_interacao(componente('adm_cat', [ADMIN], ['punicoes']))

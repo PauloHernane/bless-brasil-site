@@ -38,6 +38,7 @@ import ia_discord
 import musica_discord
 import painel
 import jornal_bless
+import manutencao_ia
 import midia_publicacao
 import pix_direto
 import stone_pix
@@ -2797,6 +2798,51 @@ ADMIN_COMANDOS_CHANNEL_ID = os.environ.get(
 ADMIN_LOG_CHANNEL_ID = os.environ.get(
     "DISCORD_ADMIN_LOG_CHANNEL_ID", "1586960365038870672")
 
+# BLESS GUARDIA (@BLESSGUARDIA): bugs da cidade + atualizacao
+# automatica so com cidade vazia, aviso 30s antes Discord/cidade.
+def _guardia_anunciar_discord(canal_id, texto):
+    if not BOT_TOKEN or not canal_id:
+        return False
+    _discord_rest("POST", f"/channels/{canal_id}/messages",
+                  {"content": texto[:1900],
+                   "allowed_mentions": {"parse": ["everyone"]}},
+                  "Bless Guardia")
+    return True
+
+
+def _guardia_online():
+    info = painel.samp_info()
+    return info.get("players") if info.get("online") else None
+
+
+def _guardia_comandos():
+    if not BOT_TOKEN:
+        return None
+    dados = _discord_rest(
+        "GET", f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands")
+    return [c.get("name") for c in dados or []]
+
+
+def _guardia_tickets_bug():
+    with db() as con:
+        return [{"codigo": r["id"], "titulo": r["descricao"]}
+                for r in con.execute(
+                    "SELECT id, descricao FROM tickets_players"
+                    " WHERE tipo='bug' AND status!='fechado' LIMIT 30")]
+
+
+manutencao_ia.ANUNCIAR_DISCORD = _guardia_anunciar_discord
+manutencao_ia.ANUNCIAR_CIDADE = lambda texto: painel.executar_acao(
+    "anuncio", "", texto, "Bless Guardia", "BlessGuardia")
+manutencao_ia.JOGADORES_ONLINE = _guardia_online
+manutencao_ia.REINICIAR = lambda ator: painel.executar_acao(
+    "reiniciar_servidor", "", "", "Atualizacao automatica Guardia", ator)
+manutencao_ia.COMANDOS_DISCORD = _guardia_comandos
+manutencao_ia.RELATORIOS = lambda: (
+    painel.dados_sqlite().get("relatorios") or [])
+manutencao_ia.TICKETS_BUG = _guardia_tickets_bug
+manutencao_ia.LOG_SERVIDOR = painel.log_servidor
+
 
 def eh_admin_alto(interacao):
     if eh_fundador(interacao):
@@ -2893,6 +2939,22 @@ ACOES_ADMIN = {
                         None),
     "reiniciar-servidor": ("servidor", "🔄 REINICIAR SERVIDOR", 4, True,
                            [_CONFIRMAR]),
+    "guardia-status": ("manutencao", "🤖 BLESS GUARDIÃ — STATUS", 1,
+                       False, None),
+    "guardia-bugs": ("manutencao", "🐞 BUGS DA CIDADE", 2, False, None),
+    "guardia-varredura": ("manutencao",
+                          "🔎 VARREDURA APK/IMAGENS/SONS/COMANDOS", 1,
+                          False, None),
+    "guardia-atualizar": ("manutencao",
+                          "🔄 ATUALIZAR SEM JOGADORES (AVISO 30S)", 3,
+                          True,
+                          [_campo("descricao",
+                                  "O que a atualização muda", True,
+                                  "", True), _CONFIRMAR]),
+    "guardia-cancelar": ("manutencao", "🛑 CANCELAR ATUALIZAÇÃO", 4,
+                         True, [_campo("codigo", "Código ATT-...")]),
+    "guardia-resolver-bug": ("manutencao", "✅ RESOLVER BUG", 3, False,
+                             [_campo("codigo", "Código BUG-...")]),
 }
 CATEGORIAS_ADMIN = [
     ("cidade", "🏙️ CIDADE E SERVIDOR", "JOGADORES, ANÚNCIO, TELEPORTE E STATUS"),
@@ -2904,6 +2966,8 @@ CATEGORIAS_ADMIN = [
     ("recrutamento", "📝 RECRUTAMENTO", "SOLTAR, FECHAR E ANÚNCIOS DE LÍDERES"),
     ("tickets_ia", "🎫 TICKETS, IA E PONTO", "FILA, IA MODERADORA E HORAS"),
     ("servidor", "🖥️ SERVIDOR", "STATUS E REINICIAR COM CONFIRMAÇÃO"),
+    ("manutencao", "🤖 BLESS GUARDIÃ",
+     "BUGS, VARREDURA E ATUALIZAÇÃO SEM JOGADORES"),
 ]
 
 
@@ -2959,7 +3023,34 @@ def _executar_admin(acao, campos, interacao):
                     "relatorios", "orgs"):
             tipo = {"servidor-status": "servidor"}.get(acao, acao)
             return resposta(resumo_texto(tipo))
-        if acao == "tickets":
+        if acao == "guardia-status":
+            return resposta(manutencao_ia.texto_status(),
+                            components=manutencao_ia.componentes())
+        if acao == "guardia-bugs":
+            return resposta(manutencao_ia.texto_bugs())
+        if acao == "guardia-varredura":
+            r = manutencao_ia.varredura()
+            return resposta("🔎 " + r["resumo"] + "\n\n"
+                            + manutencao_ia.texto_bugs())
+        if acao == "guardia-atualizar":
+            codigo = manutencao_ia.enfileirar_atualizacao(
+                campos.get("descricao", ""), ator)
+            resultado = (f"Atualização `{codigo}` na fila da "
+                         f"{manutencao_ia.NOME}: sai sozinha quando a "
+                         "cidade esvaziar, com aviso de "
+                         f"{manutencao_ia.AVISO_SEG}s no Discord e na "
+                         "cidade.")
+        elif acao == "guardia-cancelar":
+            if not manutencao_ia.cancelar_atualizacao(
+                    campos.get("codigo", "")):
+                return resposta("Atualização não encontrada na fila.")
+            resultado = "Atualização cancelada."
+        elif acao == "guardia-resolver-bug":
+            if not manutencao_ia.resolver_bug(campos.get("codigo", ""),
+                                              ator):
+                return resposta("Bug não encontrado.")
+            resultado = "Bug marcado como resolvido."
+        elif acao == "tickets":
             return resposta(texto_tickets_abertos())
         if acao == "ia-status":
             return resposta(ia_discord.texto_status())
@@ -3134,6 +3225,40 @@ def tratar_comando(interacao):
     ator = f"discord:{user.get('id')}"
     if nome in ("menu", "inicio", "ajuda"):
         return resposta(texto_menu_principal(), components=componentes_menu())
+    if nome in ("guardia", "guardia-bugs", "guardia-varredura",
+                "guardia-atualizar", "guardia-cancelar",
+                "guardia-resolver-bug"):
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
+                            "ADMINISTRAÇÃO DE NÍVEL ALTO.")
+        if nome == "guardia":
+            return resposta(manutencao_ia.texto_status(),
+                            components=manutencao_ia.componentes())
+        if nome == "guardia-bugs":
+            return resposta(manutencao_ia.texto_bugs())
+        if nome == "guardia-varredura":
+            r = manutencao_ia.varredura()
+            return resposta("🔎 " + r["resumo"] + "\n\n"
+                            + manutencao_ia.texto_bugs())
+        if not eh_fundador(interacao) and nome in (
+                "guardia-atualizar", "guardia-cancelar"):
+            return resposta("🔒 SOMENTE O FUNDADOR ENFILEIRA/CANCELA "
+                            "ATUALIZAÇÃO AUTOMÁTICA.")
+        if nome == "guardia-atualizar":
+            if str(opts.get("confirmar", "")).strip().upper() != "CONFIRMAR":
+                return resposta("Digite CONFIRMAR para enfileirar.")
+            codigo = manutencao_ia.enfileirar_atualizacao(
+                opts.get("descricao", ""), ator)
+            auditar(ator, "guardia_atualizar", codigo)
+            return resposta(f"🔄 `{codigo}` na fila: aplica sozinha "
+                            "com a cidade vazia, aviso de "
+                            f"{manutencao_ia.AVISO_SEG}s antes no "
+                            "Discord (@here) e na cidade.")
+        if nome == "guardia-cancelar":
+            ok = manutencao_ia.cancelar_atualizacao(opts.get("codigo", ""))
+            return resposta("🛑 Cancelada." if ok else "Não encontrada.")
+        ok = manutencao_ia.resolver_bug(opts.get("codigo", ""), ator)
+        return resposta("✅ Bug resolvido." if ok else "Bug não encontrado.")
     if nome == "admin-comandos":
         if not eh_admin_alto(interacao):
             return resposta("🔒 SOMENTE A ADMINISTRAÇÃO DE NÍVEL ALTO "
@@ -4686,6 +4811,23 @@ def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     if custom == "adm_cat" or custom.startswith("adm_act:"):
         return tratar_admin_componente(interacao)
+    if custom.startswith("guardia:"):
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
+                            "ADMINISTRAÇÃO DE NÍVEL ALTO.")
+        acao_g = custom.split(":", 1)[1]
+        if acao_g == "bugs":
+            return resposta(manutencao_ia.texto_bugs())
+        if acao_g == "status":
+            return resposta(manutencao_ia.texto_status(),
+                            components=manutencao_ia.componentes())
+        if acao_g == "varredura":
+            r = manutencao_ia.varredura()
+            return resposta("🔎 " + r["resumo"] + "\n\n"
+                            + manutencao_ia.texto_bugs())
+        if acao_g == "atualizar":
+            return modal_admin("guardia-atualizar")
+        return resposta("Botao nao reconhecido.")
     if custom == "menu_cat" or custom.startswith(
             ("menu:", "menu_org_", "menu_estacao")):
         return tratar_menu_componente(interacao)
@@ -4988,7 +5130,9 @@ def _componente_lento(custom):
     """
     if custom.startswith(("ticket_claim:", "ticket_close:",
                           "menu:fund-", "menu:equipe-",
-                          "menu:publicar-jornal", "menu:musica-")):
+                          "menu:publicar-jornal", "menu:musica-",
+                          "guardia:bugs", "guardia:status",
+                          "guardia:varredura")):
         return True
     if custom == "menu_estacao":
         return True
