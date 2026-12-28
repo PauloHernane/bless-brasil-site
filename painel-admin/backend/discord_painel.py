@@ -77,6 +77,10 @@ FOUNDER_ROLE_ID = os.environ.get("DISCORD_FUNDADOR_ROLE_ID", "158616938073844140
 OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "")
 APP_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
 PIX_KEY = os.environ.get("LOJA_PIX_CHAVE", "")
+
+
+def pix_key():
+    return os.environ.get("LOJA_PIX_CHAVE", "") or PIX_KEY
 PIX_RECEIVER = os.environ.get("LOJA_PIX_RECEBEDOR", "Paulo Hernane")
 PIX_CITY = os.environ.get("LOJA_PIX_CIDADE", "Rio de Janeiro")
 PUBLIC_BASE_URL = os.environ.get(
@@ -323,7 +327,7 @@ def criar_pedido(produto_id, nick, discord_user_id):
     usar_stone = stone_pix.ativo()
     if usar_stone and not stone_pix.configurado():
         raise ValueError("Pix Stone ligado, mas STONE_SECRET_KEY falta no backend")
-    if not usar_stone and not PIX_KEY:
+    if not usar_stone and not pix_key():
         raise ValueError("chave Pix ainda nao configurada no backend")
     pedido_id = "BB-" + "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
                                  for _ in range(12))
@@ -336,7 +340,7 @@ def criar_pedido(produto_id, nick, discord_user_id):
         payload_direto = ""
         if not usar_stone:
             payload_direto = pix_direto.gerar_payload(
-                PIX_KEY, PIX_RECEIVER, PIX_CITY, prod["preco_centavos"],
+                pix_key(), PIX_RECEIVER, PIX_CITY, prod["preco_centavos"],
                 pedido_id, f"Bless Brasil {pedido_id} {nick}")
         con.execute(
             "INSERT INTO pedidos_manuais(id,nick,produto_id,produto_nome,"
@@ -3127,7 +3131,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/health":
             return self.responder(200, {"ok": True, "servico": "discord-painel-loja",
-                                        "pix_configurado": bool(PIX_KEY),
+                                        "pix_configurado": bool(pix_key()),
                                         "assinatura_configurada": bool(PUBLIC_KEY_HEX)})
         return self.responder(404, {"erro": "nao encontrado"})
 
@@ -3153,5 +3157,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     db().close()
     print(f"[DISCORD PAINEL] ouvindo em 0.0.0.0:{PORT} "
-          f"pix={'configurado' if PIX_KEY else 'FALTA LOJA_PIX_CHAVE'}")
+          f"pix={'configurado' if pix_key() else 'FALTA LOJA_PIX_CHAVE'}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
