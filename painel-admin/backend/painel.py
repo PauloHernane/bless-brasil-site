@@ -569,6 +569,9 @@ class Handler(BaseHTTPRequestHandler):
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
                 "recrutamento_bot_token": bool(os.environ.get("DISCORD_BOT_TOKEN")),
+                "discord_bot_token_configurado": bool(
+                    os.environ.get("DISCORD_BOT_TOKEN")),
+                "discord_resposta_rapida": True,
                 "recrutamento_intervalo_min": 30,
                 "streamer_diamantes_por_codigo": 10,
                 "streamer_bonus_por_porcentagem": 1,
@@ -711,7 +714,13 @@ class Handler(BaseHTTPRequestHandler):
                 resultado = {"type": 4, "data": {
                     "content": "⚠️ Erro interno registrado. Nada foi liberado.",
                     "flags": 64}}
-            print(f"[discord] tipo={interacao.get('type')} comando={nome} "
+            rotulo = nome or (interacao.get("data") or {}).get(
+                "custom_id", "")
+            deferida = (isinstance(resultado, dict)
+                        and resultado.get("type") == 5)
+            print(f"[discord] tipo={interacao.get('type')} "
+                  f"interacao={rotulo} "
+                  f"resposta={'deferida' if deferida else 'direta'} "
                   f"{int((time.time() - inicio) * 1000)}ms", flush=True)
             return self.responder(200, resultado)
         dados = self.corpo_json()
@@ -817,29 +826,39 @@ if __name__ == "__main__":
         print("AVISO: defina PAINEL_SENHA_HASH (senha escolhida em texto ou hash) ou PAINEL_DEMO=1")
     print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
           f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
-    try:
-        import discord_painel
-        discord_painel.iniciar_agendador_recrutamento()
-        discord_painel.iniciar_sincronizacao_tickets_jogo()
-        discord_painel.iniciar_sincronizacao_ponto_jogo()
-        import ia_discord
-        ia_discord.iniciar_ia()
-        import musica_discord
-        musica_discord.iniciar_player()
-        import bless_news
-        bless_news.iniciar(
-            lambda: (eventos_ponte(),
-                     (status_ponte() or {}).get("online", 0)),
-            anunciador_cidade=lambda texto: executar_acao(
-                "anuncio", "", texto, "Bless News", "BlessNews").get("ok"))
-        import jornal_bless
-        jornal_bless.iniciar(
-            escritor_jogo=optik_write if OPT_KEY else None,
-            anunciador_cidade=lambda texto: executar_acao(
-                "anuncio", "", texto, "Jornal Bless Brasil",
-                "JornalBless").get("ok"))
-        print("Agendador de recrutamento ligado (anuncio a cada 30 min "
-              "para org/faccao solta).")
-    except Exception as exc:
-        print(f"AVISO: agendador de recrutamento nao iniciou: {type(exc).__name__}")
+    def iniciar_background():
+        # O HTTP sobe primeiro: numa partida fria do Render, a primeira
+        # interacao do Discord nao pode competir com sincronizacoes que
+        # chamam OptikLink/Discord logo na subida.
+        time.sleep(5)
+        try:
+            import discord_painel
+            discord_painel.iniciar_agendador_recrutamento()
+            discord_painel.iniciar_sincronizacao_tickets_jogo()
+            discord_painel.iniciar_sincronizacao_ponto_jogo()
+            import ia_discord
+            ia_discord.iniciar_ia()
+            import musica_discord
+            musica_discord.iniciar_player()
+            import bless_news
+            bless_news.iniciar(
+                lambda: (eventos_ponte(),
+                         (status_ponte() or {}).get("online", 0)),
+                anunciador_cidade=lambda texto: executar_acao(
+                    "anuncio", "", texto, "Bless News",
+                    "BlessNews").get("ok"))
+            import jornal_bless
+            jornal_bless.iniciar(
+                escritor_jogo=optik_write if OPT_KEY else None,
+                anunciador_cidade=lambda texto: executar_acao(
+                    "anuncio", "", texto, "Jornal Bless Brasil",
+                    "JornalBless").get("ok"))
+            print("Agendador de recrutamento ligado (anuncio a cada 30 min "
+                  "para org/faccao solta).", flush=True)
+        except Exception as exc:
+            print(f"AVISO: agendador de recrutamento nao iniciou: "
+                  f"{type(exc).__name__}", flush=True)
+
+    threading.Thread(target=iniciar_background, daemon=True,
+                     name="background").start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

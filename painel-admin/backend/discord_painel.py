@@ -152,8 +152,28 @@ try:
     _lib = ctypes.util.find_library("crypto")
     if _lib:
         _CRYPTO = ctypes.CDLL(_lib)
+        # Sem argtypes, o ctypes trata ponteiros de 64 bits como int de
+        # 32 bits: a verificacao pode truncar o endereco e derrubar o
+        # processo inteiro (segfault), fazendo o Render reiniciar e o
+        # Discord estourar os 3s. Declarar todas as assinaturas.
+        _CRYPTO.EVP_PKEY_new_raw_public_key_ex.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p,
+            ctypes.c_char_p, ctypes.c_size_t]
         _CRYPTO.EVP_PKEY_new_raw_public_key_ex.restype = ctypes.c_void_p
+        _CRYPTO.EVP_MD_CTX_new.argtypes = []
         _CRYPTO.EVP_MD_CTX_new.restype = ctypes.c_void_p
+        _CRYPTO.EVP_DigestVerifyInit.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p]
+        _CRYPTO.EVP_DigestVerifyInit.restype = ctypes.c_int
+        _CRYPTO.EVP_DigestVerify.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t,
+            ctypes.c_char_p, ctypes.c_size_t]
+        _CRYPTO.EVP_DigestVerify.restype = ctypes.c_int
+        _CRYPTO.EVP_MD_CTX_free.argtypes = [ctypes.c_void_p]
+        _CRYPTO.EVP_MD_CTX_free.restype = None
+        _CRYPTO.EVP_PKEY_free.argtypes = [ctypes.c_void_p]
+        _CRYPTO.EVP_PKEY_free.restype = None
 except Exception:
     _CRYPTO = None
 
@@ -167,6 +187,9 @@ def _verify_openssl(public, signature, message):
     if not pkey:
         return None
     ctx = _CRYPTO.EVP_MD_CTX_new()
+    if not ctx:
+        _CRYPTO.EVP_PKEY_free(pkey)
+        return None
     try:
         if _CRYPTO.EVP_DigestVerifyInit(ctx, None, None, None, pkey) != 1:
             return None
@@ -4799,20 +4822,24 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
-COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal", "jornal-publicar", "admin-comandos", "ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status", "ponto-relatorio", "painel", "loja", "catalogo", "comprar", "pedido",
+# Somente comandos locais/sem rede podem responder direto. Qualquer
+# comando que chama Discord, OptikLink, voz ou valida link externo fica
+# fora desta lista: o Discord corta a interacao em 3 segundos, entao ele
+# recebe o "pensando" (type 5) na hora e a resposta e editada depois.
+# "formulario-lider" precisa ser imediato porque a resposta e um modal
+# (type 9); modal nao pode ser aberto depois de deferir a interacao.
+COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal",
+                    "admin-comandos", "ponto", "ponto-entrar", "ponto-sair",
+                    "ponto-pausa", "ponto-status", "ponto-relatorio",
+                    "painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
-                    "cadastros", "cadastro-aprovar", "streamer-cadastro",
-                    "streamers", "streamer-aprovar", "live-avisar",
-                    "streamer-codigo", "codigo-usar", "codigo-progresso",
-                    "streamer-nivel",
-                    "pedidos", "recusar-pagamento", "candidaturas-lider",
-                    "recrutamento", "recrutamento-abrir",
-                    "recrutamento-fechar", "recrutamento-anuncios",
-                    "ticket", "meu-ticket", "tickets", "ticket-fechar",
-                    "ticket-reivindicar", "ticket-perguntar",
-                    "rede-status", "rede-convite",
-                    "tocar", "fila", "agora", "pular", "pausar",
-                    "continuar", "parar-musica", "volume", "sair-spotify"}
+                    "cadastros", "streamers", "streamer-codigo",
+                    "codigo-progresso", "streamer-nivel", "pedidos",
+                    "candidaturas-lider", "recrutamento", "ticket",
+                    "meu-ticket", "tickets", "rede-status", "rede-convite",
+                    "recrutamento-org", "formulario-lider", "fila",
+                    "agora", "pular", "pausar", "continuar",
+                    "parar-musica", "volume", "sair-spotify"}
 
 
 def _comando_rapido(nome):
@@ -4829,30 +4856,69 @@ def _responder_depois(interacao, funcao=None):
     app_id = str(interacao.get("application_id") or APP_ID)
 
     def trabalhar():
+        inicio = time.time()
+        rotulo = ((interacao.get("data") or {}).get("name")
+                  or (interacao.get("data") or {}).get("custom_id")
+                  or "?")
         try:
             resultado = (funcao or tratar_comando)(interacao)
             dados = resultado.get("data", {}) if isinstance(resultado, dict) else {}
-            corpo = {"content": dados.get("content", "Pronto.")}
-            if dados.get("components"):
-                corpo["components"] = dados["components"]
-            if dados.get("embeds"):
-                corpo["embeds"] = dados["embeds"]
-        except Exception:
+            if isinstance(resultado, dict) and resultado.get("type") == 9:
+                # Modal nao abre depois do defer; nunca deveria cair aqui.
+                corpo = {"content": "Toque no botao de novo para abrir "
+                                    "o formulario."}
+            else:
+                corpo = {"content": dados.get("content", "Pronto.")}
+                if dados.get("components"):
+                    corpo["components"] = dados["components"]
+                if dados.get("embeds"):
+                    corpo["embeds"] = dados["embeds"]
+        except Exception as exc:
+            print(f"[discord] deferido erro {type(exc).__name__} "
+                  f"interacao={rotulo}", flush=True)
             corpo = {"content": "⚠️ Erro interno. Nada foi liberado."}
-        req = urllib.request.Request(
-            f"https://discord.com/api/v10/webhooks/{app_id}/{token}"
-            "/messages/@original",
-            data=json.dumps(corpo, ensure_ascii=False).encode(),
-            method="PATCH")
-        req.add_header("Content-Type", "application/json")
-        req.add_header("User-Agent", "BlessBrasilPainel/1.0")
-        try:
-            urllib.request.urlopen(req, timeout=15).read()
-        except Exception:
-            pass
+        for tentativa in (1, 2):
+            req = urllib.request.Request(
+                f"https://discord.com/api/v10/webhooks/{app_id}/{token}"
+                "/messages/@original",
+                data=json.dumps(corpo, ensure_ascii=False).encode(),
+                method="PATCH")
+            req.add_header("Content-Type", "application/json")
+            req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+            try:
+                urllib.request.urlopen(req, timeout=15).read()
+                print(f"[discord] deferido ok interacao={rotulo} "
+                      f"{int((time.time() - inicio) * 1000)}ms",
+                      flush=True)
+                return
+            except Exception as exc:
+                print(f"[discord] deferido PATCH falhou "
+                      f"tentativa={tentativa} {type(exc).__name__} "
+                      f"interacao={rotulo}", flush=True)
+                if tentativa == 1:
+                    time.sleep(1)
 
     threading.Thread(target=trabalhar, daemon=True).start()
     return {"type": 5, "data": {"flags": 64}}
+
+
+def _componente_lento(custom):
+    """Botoes/menus que fazem rede antes de responder.
+
+    Botoes que abrem modal (lider, ticket, comprar, menu_modal e
+    adm_act com campos) ficam imediatos de proposito: depois de deferir,
+    o Discord nao deixa abrir o formulario.
+    """
+    if custom.startswith(("ticket_claim:", "ticket_close:",
+                          "menu:fund-", "menu:equipe-",
+                          "menu:publicar-jornal", "menu:musica-")):
+        return True
+    if custom == "menu_estacao":
+        return True
+    if custom.startswith("adm_act:"):
+        acao = custom.split(":", 1)[1]
+        return acao in ACOES_ADMIN and ACOES_ADMIN[acao][4] is None
+    return False
 
 
 def qr_png_do_pedido(codigo):
@@ -4902,21 +4968,14 @@ def tratar_interacao(interacao):
         return tratar_comando(interacao)
     if tipo == 3:
         custom_c = interacao.get("data", {}).get("custom_id", "")
-        if interacao.get("token") and custom_c.startswith(
-                ("menu:fund-", "menu:equipe-", "menu:publicar-jornal")):
+        if interacao.get("token") and _componente_lento(custom_c):
             return _responder_depois(interacao, tratar_componente)
         return tratar_componente(interacao)
     if tipo == 5:
-        custom = interacao.get("data", {}).get("custom_id", "")
-        if (stone_pix.ativo() or custom.startswith(
-                ("ticket_modal:", "menu_modal:streamer-cadastro",
-                 "menu_modal:live-avisar", "menu_modal:confirmar-pix",
-                 "menu_modal:recusar-pix", "menu_modal:fund-anuncio",
-                 "menu_modal:soltar-recrutamento",
-                 "menu_modal:fechar-recrutamento",
-                 "menu_modal:aprovar-cadastro",
-                 "menu_modal:aprovar-streamer"))) \
-                and interacao.get("token"):
+        # Formulario ja enviado nunca precisa abrir outro modal; deferir
+        # todos protege contra Discord/OptikLink/validacao de link
+        # passarem dos 3s (ticket, admin, menu, lider e compra).
+        if interacao.get("token"):
             return _responder_depois(interacao, tratar_modal)
         return tratar_modal(interacao)
     return resposta("Interacao nao suportada.")
