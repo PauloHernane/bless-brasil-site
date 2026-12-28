@@ -232,6 +232,14 @@ def db():
         id TEXT PRIMARY KEY, nick TEXT, plataforma TEXT, link TEXT,
         nota_ia INTEGER, motivos TEXT, discord_user_id TEXT, status TEXT,
         criado_em INTEGER, aprovado_por TEXT)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS codigos_promo(
+        codigo TEXT PRIMARY KEY, streamer_nick TEXT, discord_user_id TEXT,
+        criado_em INTEGER, usos INTEGER DEFAULT 0, completos INTEGER DEFAULT 0)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS usos_codigo(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT, nick TEXT,
+        discord_user_id TEXT, horas REAL DEFAULT 0, premios INTEGER DEFAULT 0,
+        status TEXT, criado_em INTEGER, atualizado_em INTEGER,
+        UNIQUE(codigo, nick))""")
     con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
         organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
         anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
@@ -801,6 +809,84 @@ def anunciar_live(user, link):
     return row
 
 
+# Premios do codigo promocional: 1 por vez, a cada hora jogada (5h total)
+PREMIOS_CODIGO = [
+    (1, "R$ 50.000 na cidade"), (2, "5 Bless Coins"),
+    (3, "10 diamantes"), (4, "VIP Bronze 7 dias"),
+    (5, "15 Bless Coins + skin exclusiva do streamer"),
+]
+
+
+def escolher_codigo_promo(user, codigo):
+    codigo = re.sub(r"[^A-Z0-9]", "", str(codigo or "").upper())
+    if not (4 <= len(codigo) <= 16):
+        raise ValueError("CÓDIGO DE 4 A 16 LETRAS/NÚMEROS, SEM ESPAÇO.")
+    with db() as con:
+        streamer = con.execute(
+            "SELECT * FROM streamers_cadastro WHERE discord_user_id=? AND "
+            "status='APROVADO' ORDER BY criado_em DESC",
+            (str(user.get("id")),)).fetchone()
+        if not streamer:
+            raise ValueError("SÓ STREAMER APROVADO ESCOLHE CÓDIGO. FAÇA "
+                             "`/streamer-cadastro` PRIMEIRO.")
+        existe = con.execute("SELECT * FROM codigos_promo WHERE codigo=?",
+                             (codigo,)).fetchone()
+        if existe and existe["discord_user_id"] != str(user.get("id")):
+            raise ValueError("ESSE CÓDIGO JÁ É DE OUTRO STREAMER. ESCOLHA OUTRO.")
+        con.execute(
+            "INSERT INTO codigos_promo(codigo,streamer_nick,discord_user_id,"
+            "criado_em) VALUES(?,?,?,?) ON CONFLICT(codigo) DO UPDATE SET "
+            "streamer_nick=excluded.streamer_nick",
+            (codigo, streamer["nick"], str(user.get("id")), int(time.time())))
+    auditar(f"discord:{user.get('id')}", "codigo_promo", codigo)
+    return codigo, streamer["nick"]
+
+
+def usar_codigo_promo(user, nick, codigo):
+    codigo = re.sub(r"[^A-Z0-9]", "", str(codigo or "").upper())
+    nick = str(nick or "").strip()
+    if not NICK_OK.match(nick) or "_" not in nick:
+        raise ValueError("NICK INVÁLIDO. USE O PERSONAGEM EXATO Nome_Sobrenome.")
+    with db() as con:
+        promo = con.execute("SELECT * FROM codigos_promo WHERE codigo=?",
+                            (codigo,)).fetchone()
+        if not promo:
+            raise ValueError("CÓDIGO NÃO EXISTE. CONFIRA COM O STREAMER.")
+        if promo["streamer_nick"].lower() == nick.lower():
+            raise ValueError("O STREAMER NÃO PODE USAR O PRÓPRIO CÓDIGO.")
+        ja = con.execute("SELECT * FROM usos_codigo WHERE nick=?",
+                         (nick,)).fetchone()
+        if ja:
+            raise ValueError(f"VOCÊ JÁ USOU O CÓDIGO **{ja['codigo']}**. "
+                             "UM CÓDIGO POR JOGADOR NOVO.")
+        con.execute(
+            "INSERT INTO usos_codigo(codigo,nick,discord_user_id,status,"
+            "criado_em,atualizado_em) VALUES(?,?,?,'JOGANDO',?,?)",
+            (codigo, nick, str(user.get("id")), int(time.time()),
+             int(time.time())))
+        con.execute("UPDATE codigos_promo SET usos=usos+1 WHERE codigo=?",
+                    (codigo,))
+    auditar(f"discord:{user.get('id')}", "codigo_usado", f"{codigo} {nick}")
+    return promo
+
+
+def texto_codigo_progresso(nick):
+    with db() as con:
+        uso = con.execute("SELECT * FROM usos_codigo WHERE nick=?",
+                          (str(nick or "").strip(),)).fetchone()
+    if not uso:
+        return "NENHUM CÓDIGO ATIVO PARA ESTE NICK. USE `/codigo-usar`."
+    liberados = min(5, int(uso["horas"]))
+    linhas = [f"🎁 **CÓDIGO {uso['codigo']} — {uso['nick']}**",
+              f"HORAS JOGADAS: **{uso['horas']:.1f}h / 5h** · PRÊMIOS "
+              f"LIBERADOS: **{liberados}/5** (1 POR VEZ, A CADA HORA)"]
+    for hora, premio in PREMIOS_CODIGO:
+        estado = "✅ LIBERADO" if uso["horas"] >= hora else f"🔒 {hora}h"
+        linhas.append(f"• {hora}h — {premio} [{estado}]")
+    linhas.append("RESGATE DENTRO DO JOGO COM **/premio**, UM DE CADA VEZ.")
+    return "\n".join(linhas)
+
+
 ADMIN_ACOES = {
     "expulsar": "kick", "banir": "ban", "desbanir": "desban",
     "congelar": "congelar", "descongelar": "descongelar", "curar": "curar",
@@ -848,6 +934,30 @@ def tratar_comando(interacao):
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
+    if nome == "streamer-codigo":
+        try:
+            codigo, nick = escolher_codigo_promo(user, opts.get("codigo"))
+        except ValueError as exc:
+            return resposta(str(exc))
+        return resposta(
+            f"🎁 **CÓDIGO PROMOCIONAL CRIADO: `{codigo}`** (STREAMER {nick})\n"
+            "JOGADOR NOVO USA NO JOGO COM **/usarcodigo " + codigo + "** OU "
+            "NO DISCORD COM `/codigo-usar`. JOGANDO **5 HORAS**, OS PRÊMIOS "
+            "LIBERAM **1 POR VEZ, A CADA HORA**: R$50 MIL → 5 COINS → 10 "
+            "DIAMANTES → VIP BRONZE 7 DIAS → 15 COINS + SKIN.")
+    if nome == "codigo-usar":
+        try:
+            promo = usar_codigo_promo(user, opts.get("nick"),
+                                      opts.get("codigo"))
+        except ValueError as exc:
+            return resposta(str(exc))
+        return resposta(
+            f"🎁 **CÓDIGO ATIVADO — {str(opts.get('codigo')).upper()}** DO "
+            f"STREAMER **{promo['streamer_nick']}**\nJOGUE **5 HORAS** NA "
+            "CIDADE: A CADA HORA LIBERA **1 PRÊMIO**, RESGATE COM **/premio** "
+            "DENTRO DO JOGO. PROGRESSO: `/codigo-progresso`.")
+    if nome == "codigo-progresso":
+        return resposta(texto_codigo_progresso(opts.get("nick")))
     if nome == "streamer-cadastro":
         try:
             codigo, analise = criar_cadastro_streamer(
@@ -1726,6 +1836,7 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "apelar", "ia-status", "ia-punicoes", "cadastro",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
+                    "streamer-codigo", "codigo-usar", "codigo-progresso",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios"}
