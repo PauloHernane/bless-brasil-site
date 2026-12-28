@@ -33,6 +33,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import avisos_admin
 import bate_ponto
 import ia_discord
 import musica_discord
@@ -2781,6 +2782,71 @@ def iniciar_sincronizacao_ponto_jogo():
     threading.Thread(target=loop, daemon=True, name="ponto-jogo").start()
 
 
+# ---------------- Central de Avisos da Administracao ----------------
+# Gamemode grava scriptfiles/AvisosAdmin/fila.ini; aqui importa,
+# deduplica, agrupa (info vira resumo) e posta no canal de logs da
+# administracao. Sem DISCORD_BOT_TOKEN, fica na fila pendente.
+def processar_avisos_admin_jogo(baixar=None, poster=None):
+    baixar = baixar or painel.optik_download
+    try:
+        fila = baixar("/scriptfiles/AvisosAdmin/fila.ini").decode(
+            "utf-8", "replace")
+    except Exception as exc:
+        return {"mensagens": 0, "enviadas": 0,
+                "erros": [f"fila:{type(exc).__name__}"]}
+    mensagens = avisos_admin.registrar(avisos_admin.parse_fila(fila))
+    pendentes = avisos_admin.pendentes()
+    enviadas = []
+    if pendentes and (poster or BOT_TOKEN):
+        for msg in pendentes:
+            try:
+                if poster:
+                    poster(msg)
+                else:
+                    _discord_rest(
+                        "POST",
+                        f"/channels/{ADMIN_LOG_CHANNEL_ID}/messages",
+                        {"content": msg[:1900],
+                         "allowed_mentions": {"parse": []}},
+                        "Central de avisos administracao")
+                enviadas.append(msg)
+            except Exception:
+                break
+        if enviadas:
+            avisos_admin.confirmar_envio(enviadas)
+    return {"mensagens": len(mensagens), "enviadas": len(enviadas),
+            "pendentes": len(avisos_admin.pendentes()), "erros": []}
+
+
+_SINC_AVISOS_INICIADO = False
+
+
+def iniciar_sincronizacao_avisos_admin():
+    global _SINC_AVISOS_INICIADO
+    if _SINC_AVISOS_INICIADO:
+        return False
+    _SINC_AVISOS_INICIADO = True
+    intervalo = max(30, int(os.environ.get(
+        "AVISOS_ADMIN_INTERVALO_SEG", "60")))
+
+    def loop():
+        while True:
+            try:
+                r = processar_avisos_admin_jogo()
+                if r["mensagens"] or r["enviadas"]:
+                    print("[avisos-admin] mensagens="
+                          f"{r['mensagens']} enviadas={r['enviadas']} "
+                          f"pendentes={r['pendentes']}", flush=True)
+            except Exception as exc:
+                print(f"[avisos-admin] erro {type(exc).__name__}",
+                      flush=True)
+            time.sleep(intervalo)
+
+    threading.Thread(target=loop, daemon=True,
+                     name="avisos-admin").start()
+    return True
+
+
 # ---------------- Comandos administracao nivel alto ----------------
 # Espaco privado no Discord (categoria ADMINISTRAÇÃO NÍVEL ALTO):
 # somente FUNDADOR, MASTER, SUB CEO, ADMINISTRADOR e ADMIN.
@@ -2962,6 +3028,10 @@ ACOES_ADMIN = {
                                   True, "", True)]),
     "guardia-correcoes": ("manutencao", "🛠️ CORREÇÕES NA FILA", 2,
                           False, None),
+    "avisos-cidade": ("avisos", "🔔 AVISOS DA CIDADE (ÚLTIMOS)", 1,
+                      False, None),
+    "avisos-status": ("avisos", "📥 FILA DE AVISOS / STATUS", 2,
+                      False, None),
     "guardia-aprovar-correcao": ("manutencao",
                                  "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
                                  True,
@@ -2978,6 +3048,8 @@ CATEGORIAS_ADMIN = [
     ("recrutamento", "📝 RECRUTAMENTO", "SOLTAR, FECHAR E ANÚNCIOS DE LÍDERES"),
     ("tickets_ia", "🎫 TICKETS, IA E PONTO", "FILA, IA MODERADORA E HORAS"),
     ("servidor", "🖥️ SERVIDOR", "STATUS E REINICIAR COM CONFIRMAÇÃO"),
+    ("avisos", "🔔 AVISOS DA CIDADE",
+     "TUDO QUE ACONTECE NA CIDADE, SEM SPAM"),
     ("manutencao", "🤖 BLESS GUARDIÃ",
      "BUGS, VARREDURA E ATUALIZAÇÃO SEM JOGADORES"),
 ]
@@ -3035,6 +3107,17 @@ def _executar_admin(acao, campos, interacao):
                     "relatorios", "orgs"):
             tipo = {"servidor-status": "servidor"}.get(acao, acao)
             return resposta(resumo_texto(tipo))
+        if acao == "avisos-cidade":
+            return resposta(avisos_admin.texto_ultimos())
+        if acao == "avisos-status":
+            st = avisos_admin.status()
+            return resposta(
+                "🔔 **CENTRAL DE AVISOS DA ADMINISTRAÇÃO**\n"
+                f"• Eventos registrados: {st['registrados']}\n"
+                f"• Mensagens aguardando envio: {st['pendentes']}\n"
+                f"• Infos agrupadas p/ resumo: {st['infos_agrupadas']}\n"
+                "Urgentes/importantes saem agrupados; info vira resumo "
+                "a cada 5 min. No jogo: `/avisosadmin` ou menu `/staff`.")
         if acao == "guardia-status":
             return resposta(manutencao_ia.texto_status(),
                             components=manutencao_ia.componentes())
