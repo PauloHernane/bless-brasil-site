@@ -54,6 +54,10 @@ ACOES = {
     "dar_coins", "dar_diamantes", "set_level", "set_admin", "teleportar",
     "org_remover", "org_convidar", "respawn_veiculos", "reiniciar_servidor",
     "corrigir_nick", "resetar_senha",
+    # BOT MANUTENCAO (fundador pelo Discord)
+    "manut_org_renomear", "manut_org_ativar", "manut_org_desativar",
+    "manut_org_criar", "manut_org_dissolver", "manut_org_lider",
+    "manut_sistema", "manut_status",
 }
 ACOES_PERIGOSAS = {"ban", "set_admin", "reiniciar_servidor", "dar_dinheiro",
                    "dar_coins", "dar_diamantes", "cadeia", "corrigir_nick",
@@ -527,6 +531,63 @@ def resumo():
             "categorias": CATEGORIAS}
 
 
+
+def contexto_ia_hub():
+    """Liga o hub da IA aos sistemas reais sem expor segredos."""
+    def optik_status():
+        r = optik("GET", f"/api/client/servers/{OPT_SERVER}/resources")["attributes"]
+        return {"estado": r["current_state"],
+                "memoria_mb": round(r["resources"]["memory_bytes"] / 1048576),
+                "cpu": r["resources"]["cpu_absolute"],
+                "disco_mb": round(r["resources"]["disk_bytes"] / 1048576),
+                "uptime_min": round(r["resources"]["uptime"] / 60000)}
+
+    extras = {
+        "arquivo_privado": {
+            "estado": "parcial",
+            "detalhe": "categoria ARQUIVO DO CRIADOR criada so para o Paulo; "
+                       "conferencia ao vivo depende do token do bot no Render",
+            "acao_necessaria": "manter Administrador fora dos cargos de outras pessoas"},
+        "jogo_proprio": {
+            "estado": "parcial",
+            "detalhe": "Bless Brasil Brasilia esta no projeto; visual realista "
+                       "e servidor 24h ainda pendentes",
+            "acao_necessaria": "aprovar cena visual e criar conta Altare"},
+    }
+    try:
+        import discord_painel
+        recrutamento = discord_painel.recrutamento_status()
+        extras.update({
+            "tickets": {"estado": "conectado",
+                        "detalhe": "protocolo unico jogo/Discord ativo",
+                        "dados": {"resumo": discord_painel.texto_tickets_abertos(5)[:500]}},
+            "recrutamento": {"estado": "conectado",
+                             "detalhe": "formularios e painel por org/faccao ativos",
+                             "dados": {"organizacoes": len(recrutamento),
+                                       "abertos": sum(1 for x in recrutamento if x.get("aberto"))}},
+            "streamers": {"estado": "conectado",
+                          "detalhe": "codigo promocional, diamantes e comissao ativos",
+                          "dados": discord_painel.streamers_status()},
+            "rede_orgs": {"estado": "parcial",
+                          "detalhe": discord_painel.texto_rede_status()[:700],
+                          "acao_necessaria": "vincular Discords das orgs quando forem criados"},
+        })
+    except Exception as exc:
+        for sid in ("tickets", "recrutamento", "streamers", "rede_orgs"):
+            extras[sid] = {"estado": "parcial",
+                           "detalhe": f"backend Discord indisponivel ({type(exc).__name__})"}
+    try:
+        import bate_ponto
+        extras["bate_ponto"] = {
+            "estado": "conectado", "detalhe": "ponto jogo/Discord/painel ativo",
+            "dados": bate_ponto.relatorio(periodo="semana")}
+    except Exception as exc:
+        extras["bate_ponto"] = {"estado": "parcial",
+                                "detalhe": f"status falhou ({type(exc).__name__})"}
+    return {"cidade_status": samp_info, "optiklink_status": optik_status,
+            "executar_acao": executar_acao, "sistemas_extras": extras}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -587,8 +648,31 @@ class Handler(BaseHTTPRequestHandler):
                 "guardia_aviso_seg": 30,
                 "guardia_relatorio_automatico": True,
                 "central_avisos_admin": True,
+                "ia_hub": True, "comando_conecte": "/conecte",
+                "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
+                "bot_manutencao": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
+        if rota == "/.well-known/bless-ia.json":
+            import ia_hub
+            return self.responder(200, ia_hub.descoberta(), extras={
+                "Cache-Control": "public, max-age=300"})
+        if rota == "/ia/openapi.json":
+            import ia_hub
+            return self.responder(200, ia_hub.openapi(), extras={
+                "Cache-Control": "public, max-age=300"})
+        if rota in ("/ia/v1/conecte", "/ia/v1/sistemas"):
+            import ia_hub
+            ok, codigo, msg = ia_hub.autorizar(
+                self.headers.get("Authorization", ""), "read",
+                self.client_address[0])
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            if rota.endswith("/sistemas"):
+                return self.responder(200, ia_hub.descoberta())
+            auditoria("ia_hub_conecte", "leitura de todos os sistemas")
+            return self.responder(200, ia_hub.conectar_todos(
+                contexto_ia_hub(), forcar=True))
         if rota == "/bless-news.json":
             import bless_news
             return self.responder(200, bless_news.feed_publico(), extras={
@@ -665,6 +749,39 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
+        if rota in ("/ia/mcp", "/ia/v1/cidade/acao"):
+            import ia_hub
+            dados_hub = self.corpo_json()
+            escopo = "write" if rota.endswith("/cidade/acao") else "read"
+            ok, codigo, msg = ia_hub.autorizar(
+                self.headers.get("Authorization", ""), escopo,
+                self.client_address[0])
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            pode_escrever = "write" in ia_hub.escopos()
+            try:
+                if rota == "/ia/mcp":
+                    # tools/call cidade_acao tambem exige write.
+                    params = dados_hub.get("params") or {}
+                    if params.get("name") == "cidade_acao" and not pode_escrever:
+                        return self.responder(403, {"erro": "escopo write nao liberado"})
+                    resultado = ia_hub.tratar_mcp(
+                        dados_hub, contexto_ia_hub(), pode_escrever)
+                    auditoria("ia_hub_mcp", str(dados_hub.get("method", ""))[:80])
+                    if resultado is None:
+                        return self.responder(202, {"ok": True})
+                    return self.responder(200, resultado)
+                resultado = ia_hub.chamar_ferramenta(
+                    "cidade_acao", dados_hub, contexto_ia_hub(), pode_escrever)
+                auditoria("ia_hub_acao_cidade", str(dados_hub.get("acao", ""))[:80])
+                return self.responder(200, resultado)
+            except PermissionError as exc:
+                return self.responder(403, {"erro": str(exc)})
+            except ValueError as exc:
+                return self.responder(400, {"erro": str(exc)})
+            except Exception as exc:
+                auditoria("ia_hub_erro", type(exc).__name__)
+                return self.responder(502, {"erro": "falha no hub da IA"})
         if rota == "/stone/webhook":
             # Autenticacao opcional configurada no dashboard Stone/Pagar.me.
             usuario = os.environ.get("STONE_WEBHOOK_USER", "")

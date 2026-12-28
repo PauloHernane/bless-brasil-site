@@ -34,8 +34,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import avisos_admin
+import bot_manutencao
 import bate_ponto
 import ia_discord
+import ia_hub
 import musica_discord
 import painel
 import jornal_bless
@@ -1691,6 +1693,10 @@ def criar_ticket(tipo, nick, descricao, user=None, origem="discord",
                  organizacao_id=None):
     if tipo not in TIPOS_TICKET:
         raise ValueError("categoria de ticket invalida")
+    if origem == "discord" and not bot_manutencao.sistema_ativo(
+            "tickets"):
+        raise ValueError("Tickets desativados pela manutencao "
+                         "da cidade.")
     if origem not in ("discord", "jogo"):
         raise ValueError("origem de ticket invalida")
     user = user or {}
@@ -2909,6 +2915,19 @@ manutencao_ia.RELATORIOS = lambda: (
 manutencao_ia.TICKETS_BUG = _guardia_tickets_bug
 manutencao_ia.LOG_SERVIDOR = painel.log_servidor
 
+# BOT MANUTENCAO (fundador): acesso total da cidade pelo Discord.
+bot_manutencao.EXECUTAR_JOGO = lambda acao, alvo, valor, motivo, ator: \
+    painel.executar_acao(acao, alvo, valor, motivo, ator)
+bot_manutencao.DISCORD_REST = lambda metodo, caminho, corpo, motivo: \
+    _discord_rest(metodo, caminho, corpo, motivo) if BOT_TOKEN else None
+bot_manutencao.GUILD_ID = GUILD_ID
+bot_manutencao.AUDITAR = auditar
+bot_manutencao.LOG_ADMIN = _log_admin if False else None
+bot_manutencao.GUARDIA = manutencao_ia
+bot_manutencao.RECRUTAMENTO = lambda org_id, aberto, ator: \
+    definir_recrutamento(org_id, aberto=aberto, anunciar=False,
+                         ator=ator)
+
 
 def eh_admin_alto(interacao):
     if eh_fundador(interacao):
@@ -3003,6 +3022,8 @@ ACOES_ADMIN = {
                         None),
     "servidor-status": ("servidor", "🖥️ STATUS DO SERVIDOR", 1, False,
                         None),
+    "conecte": ("servidor", "🔌 /conecte — TODOS OS SISTEMAS", 3,
+                False, None),
     "reiniciar-servidor": ("servidor", "🔄 REINICIAR SERVIDOR", 4, True,
                            [_CONFIRMAR]),
     "guardia-status": ("manutencao", "🤖 BLESS GUARDIÃ — STATUS", 1,
@@ -3032,6 +3053,83 @@ ACOES_ADMIN = {
                       False, None),
     "avisos-status": ("avisos", "📥 FILA DE AVISOS / STATUS", 2,
                       False, None),
+    "manut-status": ("bot_manutencao",
+                     "🛠️ BOT MANUTENÇÃO — STATUS TOTAL", 1, True, None),
+    "manut-sistemas": ("bot_manutencao",
+                       "⚙️ SISTEMAS DA CIDADE (LISTA)", 2, True, None),
+    "manut-historico": ("bot_manutencao",
+                        "📜 HISTÓRICO DE OPERAÇÕES", 2, True, None),
+    "manut-varredura": ("bot_manutencao",
+                        "🔎 IDENTIFICAR BUGS AGORA", 1, True,
+                        [_CONFIRMAR]),
+    "manut-corrigir-bug": ("bot_manutencao",
+                           "🛠️ CORRIGIR BUG (APROVAR COR-...)", 3,
+                           True,
+                           [_campo("codigo", "Código COR-..."),
+                            _CONFIRMAR]),
+    "manut-org-renomear": ("bot_manutencao",
+                           "✏️ RENOMEAR ORG/FACÇÃO/MÁFIA", 1, True,
+                           [_campo("organizacao",
+                                   "ID da org (ex.: roxos)"),
+                            _campo("nome_novo", "Nome novo"),
+                            _CONFIRMAR]),
+    "manut-org-ativar": ("bot_manutencao",
+                         "🟢 ATIVAR ORG/FACÇÃO/MÁFIA", 3, True,
+                         [_campo("organizacao",
+                                 "ID da org (ex.: roxos)"),
+                          _CONFIRMAR]),
+    "manut-org-desativar": ("bot_manutencao",
+                            "🔴 DESATIVAR ORG/FACÇÃO/MÁFIA", 4, True,
+                            [_campo("organizacao",
+                                    "ID da org (ex.: roxos)"),
+                             _campo("nome_exato",
+                                    "Digite o NOME EXATO da org"),
+                             _CONFIRMAR]),
+    "manut-org-criar": ("bot_manutencao",
+                        "🆕 CRIAR ORG/FACÇÃO/MÁFIA/FAVELA", 3, True,
+                        [_campo("nome_novo", "Nome da nova org"),
+                         _campo("tipo",
+                                "Tipo: organizacao/faccao/mafia/favela"),
+                         _CONFIRMAR]),
+    "manut-org-dissolver": ("bot_manutencao",
+                            "💥 DISSOLVER ORG/FACÇÃO/MÁFIA", 4, True,
+                            [_campo("organizacao",
+                                    "ID da org (ex.: roxos)"),
+                             _campo("nome_exato",
+                                    "Digite o NOME EXATO da org"),
+                             _CONFIRMAR]),
+    "manut-org-lider": ("bot_manutencao",
+                        "👑 TROCAR LÍDER DA ORG", 2, True,
+                        [_campo("organizacao",
+                                "ID da org (ex.: roxos)"),
+                         _campo("nick", "Nick do líder ou NENHUM"),
+                         _CONFIRMAR]),
+    "manut-sistema-ativar": ("bot_manutencao",
+                             "🟢 ATIVAR SISTEMA", 3, True,
+                             [_campo("sistema",
+                                     "ID do sistema (ex.: tickets)"),
+                              _CONFIRMAR]),
+    "manut-sistema-desativar": ("bot_manutencao",
+                                "🔴 DESATIVAR SISTEMA COM PROBLEMA",
+                                4, True,
+                                [_campo("sistema",
+                                        "ID do sistema (ex.: tickets)"),
+                                 _campo("nome_exato",
+                                        "Digite o ID EXATO do sistema"),
+                                 _CONFIRMAR]),
+    "manut-discord-renomear": ("bot_manutencao",
+                               "✏️ RENOMEAR CARGO/CANAL DISCORD", 1,
+                               True,
+                               [_campo("tipo", "cargo ou canal"),
+                                _campo("alvo_id", "ID do cargo/canal"),
+                                _campo("nome_novo", "Nome novo"),
+                                _CONFIRMAR]),
+    "manut-discord-criar": ("bot_manutencao",
+                            "🆕 CRIAR CARGO/CANAL/CATEGORIA", 3, True,
+                            [_campo("tipo",
+                                    "cargo, canal ou categoria"),
+                             _campo("nome_novo", "Nome"),
+                             _CONFIRMAR]),
     "guardia-aprovar-correcao": ("manutencao",
                                  "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
                                  True,
@@ -3052,6 +3150,8 @@ CATEGORIAS_ADMIN = [
      "TUDO QUE ACONTECE NA CIDADE, SEM SPAM"),
     ("manutencao", "🤖 BLESS GUARDIÃ",
      "BUGS, VARREDURA E ATUALIZAÇÃO SEM JOGADORES"),
+    ("bot_manutencao", "🛠️ BOT MANUTENÇÃO — FUNDADOR",
+     "ACESSO TOTAL: BUGS, ORGS, FACÇÕES, MÁFIAS, SISTEMAS, CARGOS"),
 ]
 
 
@@ -3090,6 +3190,82 @@ def _log_admin(texto):
         pass
 
 
+bot_manutencao.LOG_ADMIN = _log_admin
+
+
+def _sistema_bloqueado(sistema):
+    """BOT MANUTENCAO desligou: sistema para de responder."""
+    if bot_manutencao.sistema_ativo(sistema):
+        return None
+    nome = bot_manutencao.SISTEMAS.get(sistema, sistema)
+    return resposta(f"🔴 **{nome}** está desativado pela "
+                    "manutenção da cidade. Volte mais tarde.")
+
+
+def _executar_bot_manutencao(acao, campos, ator):
+    """BOT MANUTENCAO: somente fundador (trava em _executar_admin)
+    + CONFIRMAR; destrutivas exigem nome exato digitado."""
+    if acao == "manut-status":
+        return bot_manutencao.texto_status()
+    if acao == "manut-sistemas":
+        return bot_manutencao.texto_sistemas()
+    if acao == "manut-historico":
+        return bot_manutencao.texto_historico()
+    if acao == "manut-varredura":
+        return bot_manutencao.varredura_e_relatorio(ator)
+    if acao == "manut-corrigir-bug":
+        return bot_manutencao.corrigir_bug(
+            str(campos.get("codigo", "")).strip().upper(), ator)
+    if acao == "manut-org-renomear":
+        return bot_manutencao.org_renomear(
+            campos.get("organizacao"), campos.get("nome_novo"), ator)
+    if acao == "manut-org-ativar":
+        return bot_manutencao.org_ativar(
+            campos.get("organizacao"), True, ator)
+    if acao in ("manut-org-desativar", "manut-org-dissolver"):
+        org = bot_manutencao.resolver_org(campos.get("organizacao"))
+        if not org:
+            raise ValueError("ORG/FACÇÃO NÃO ENCONTRADA.")
+        nome_exato = str(campos.get("nome_exato", "")).strip()
+        esperado = bot_manutencao._sem_emoji(org["nome"])
+        if nome_exato.lower() != esperado.lower():
+            raise ValueError(
+                f"NÃO EXECUTADO: digite o nome exato **{esperado}** "
+                "para confirmar esta ação destrutiva.")
+        if acao == "manut-org-desativar":
+            return bot_manutencao.org_ativar(
+                campos.get("organizacao"), False, ator)
+        return bot_manutencao.org_dissolver(
+            campos.get("organizacao"), ator)
+    if acao == "manut-org-criar":
+        return bot_manutencao.org_criar(
+            campos.get("nome_novo"), campos.get("tipo"), ator)
+    if acao == "manut-org-lider":
+        return bot_manutencao.org_lider(
+            campos.get("organizacao"), campos.get("nick"), ator)
+    if acao == "manut-sistema-ativar":
+        return bot_manutencao.sistema_definir(
+            campos.get("sistema"), True, ator)
+    if acao == "manut-sistema-desativar":
+        sid = bot_manutencao._slug(
+            campos.get("sistema")).replace("-", "_")
+        if str(campos.get("nome_exato", "")).strip().lower() != sid:
+            raise ValueError(
+                f"NÃO EXECUTADO: digite o ID exato **{sid}** para "
+                "desativar o sistema.")
+        return bot_manutencao.sistema_definir(
+            campos.get("sistema"), False, ator)
+    if acao == "manut-discord-renomear":
+        return bot_manutencao.discord_renomear(
+            str(campos.get("tipo", "")).strip().lower(),
+            campos.get("alvo_id"), campos.get("nome_novo"), ator)
+    if acao == "manut-discord-criar":
+        return bot_manutencao.discord_criar(
+            str(campos.get("tipo", "")).strip().lower(),
+            campos.get("nome_novo"), ator)
+    raise ValueError("Ação do BOT MANUTENÇÃO não reconhecida.")
+
+
 def _executar_admin(acao, campos, interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
@@ -3107,6 +3283,13 @@ def _executar_admin(acao, campos, interacao):
                     "relatorios", "orgs"):
             tipo = {"servidor-status": "servidor"}.get(acao, acao)
             return resposta(resumo_texto(tipo))
+        if acao == "conecte":
+            auditar(ator, "conecte", "todos os sistemas")
+            return resposta(ia_hub.texto_conecte(
+                painel.contexto_ia_hub(), forcar=True))
+        if acao.startswith("manut-"):
+            return resposta(_executar_bot_manutencao(
+                acao, campos, ator))
         if acao == "avisos-cidade":
             return resposta(avisos_admin.texto_ultimos())
         if acao == "avisos-status":
@@ -3331,6 +3514,13 @@ def tratar_comando(interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
     ator = f"discord:{user.get('id')}"
+    if nome == "conecte":
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 O **/conecte** É DA ADMINISTRAÇÃO DE "
+                            "NÍVEL ALTO.")
+        auditar(ator, "conecte", "todos os sistemas")
+        return resposta(ia_hub.texto_conecte(
+            painel.contexto_ia_hub(), forcar=True))
     if nome in ("menu", "inicio", "ajuda"):
         return resposta(texto_menu_principal(), components=componentes_menu())
     if nome in ("guardia", "guardia-bugs", "guardia-varredura",
@@ -3402,6 +3592,9 @@ def tratar_comando(interacao):
 
     if nome in ("tocar", "fila", "agora", "pular", "pausar", "continuar",
                 "parar-musica", "volume", "sair-spotify"):
+        bloqueio = _sistema_bloqueado("musica")
+        if bloqueio:
+            return bloqueio
         guild_id = str(interacao.get("guild_id") or GUILD_ID)
         try:
             if nome == "tocar":
@@ -3458,6 +3651,9 @@ def tratar_comando(interacao):
             f"<#{materia['canal_id']}> com **@here** assim que o token "
             "do bot estiver ativo no servidor do painel.")
     if nome == "jornal":
+        bloqueio = _sistema_bloqueado("jornal")
+        if bloqueio:
+            return bloqueio
         edicao = jornal_bless.edicao_atual()
         payload = jornal_bless.payload_discord(edicao)
         return resposta(payload["content"].replace("@here\n", ""),
@@ -3488,6 +3684,9 @@ def tratar_comando(interacao):
         return resposta(bate_ponto.texto_relatorio(
             opts.get("periodo") or "semana", org_id))
     if nome == "ticket":
+        bloqueio = _sistema_bloqueado("tickets")
+        if bloqueio:
+            return bloqueio
         return resposta(texto_painel_ticket(), components=botoes_ticket())
     if nome == "meu-ticket":
         codigo = str(opts.get("codigo", "")).strip().upper()
@@ -3533,6 +3732,9 @@ def tratar_comando(interacao):
     if nome in ("loja", "catalogo"):
         return resposta(texto_loja(), ephemeral=False)
     if nome == "comprar":
+        bloqueio = _sistema_bloqueado("loja_pix")
+        if bloqueio:
+            return bloqueio
         try:
             pedido_id, prod = criar_pedido(opts.get("produto"), opts.get("nick"),
                                            user.get("id"))

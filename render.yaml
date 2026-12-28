@@ -76,3 +76,7 @@ services:
         sync: false
       - key: STONE_WEBHOOK_PASSWORD
         sync: false
+      - key: BLESS_IA_HUB_TOKEN
+        sync: false
+      - key: BLESS_IA_HUB_SCOPES
+        value: read,write
