@@ -8,8 +8,8 @@
   Golpe, ameaca e exposicao de dados pessoais entram direto em timeout
   maior e geram alerta para a equipe revisar banimento (a IA nao bane
   sozinha: falso positivo nao pode expulsar jogador para sempre).
-- Somente Paulo (dono da guild) e bots nunca sao punidos pela IA;
-  cargo/permissao de equipe nao da imunidade nem autoriza ordens.
+- Equipe (Fundador/Admin/Moderador/Staff/Helper), bots e o dono da guild
+  nunca sao punidos pela IA.
 - Toda punicao fica registrada (codigo IA-XXXX) no canal de auto-moderacao
   e o jogador pode apelar com /apelar codigo motivo; a equipe decide.
 - Recrutamento: avalia as respostas das Fases 1 e 3 (completude,
@@ -50,7 +50,6 @@ ANALISE_CHANNEL_ID = os.environ.get(
     "DISCORD_RECRUTAMENTO_ANALISE_CHANNEL_ID", "1586943209152581854")
 IA_ATIVA = os.environ.get("IA_DISCORD_ATIVA", "1") == "1"
 IA_MODO = os.environ.get("IA_DISCORD_MODO", "punir").lower()  # punir|observar
-OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
 STAFF_ROLE_IDS = {
     "1586169380738441406", "1586918077742714980", "1586021557568929875",
     "1586021561431892039", "1586918079760306341",
@@ -64,17 +63,6 @@ ESTADO = {"gateway": "desligado", "ultimo_evento": None, "mensagens": 0,
           "punicoes": 0, "erro": None}
 # discord_painel registra: guild_id -> registro da org vinculada ou None.
 REDE_GUILD_INFO = None
-# Mensagem comum do Paulo para a Lari ("Lari, status", mencao ao bot ou
-# texto no escritorio dela). discord_painel registra o executor; sem ele,
-# a mensagem comum nao tinha rota e o bot ficava mudo (so /lari respondia).
-AO_ORDEM_LARI = None
-BOT_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
-CANAIS_LARI = {
-    os.environ.get("DISCORD_LARI_COMANDOS_CHANNEL_ID",
-                   "1587168957012381716"),
-    os.environ.get("DISCORD_LARI_ORDENS_CHANNEL_ID",
-                   "1587168982962544892"),
-}
 
 
 def _token():
@@ -564,61 +552,170 @@ def _responder_no_chat(msg, autor):
     return {"ok": True, "respondeu": topico, "canal_certo": canal_id}
 
 
+# ---------------- IAs por nome: resposta instantanea ao Paulo ----------
+# No canal privado, "/lari", "/guardia" etc. respondem na hora pelo
+# gateway, sem o Paulo precisar especificar tudo. Informacao e status
+# sao diretos. Acao que muda algo de verdade vira proposta APR-XXXX e
+# so anda depois de "/aprovar APR-XXXX" do dono. "/recusar" cancela.
+
+OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
+CANAIS_COMANDO = {
+    c.strip() for c in os.environ.get(
+        "DISCORD_CANAIS_COMANDO",
+        "1587183911266426910,1587168957012381716").split(",") if c.strip()}
+
+PERSONAS = {
+    "muse": ("🤖 Muse", "assistente pessoal do Paulo e coordenacao dos "
+             "projetos Bless Brasil", "/ajuda"),
+    "lari": ("👑 Lari — IA maior", "comanda o bot e as outras IAs, "
+             "monitora cidade, site, APK, Discord e paineis. So obedece "
+             "ao Paulo", "/lari ou /conecte"),
+    "guardia": ("🛡️ Bless Guardia", "bugs e atualizacao segura. Cidade "
+                "so atualiza vazia, com aviso de 30s e aprovacao",
+                "/guardia ou /guardia-bugs"),
+    "blessguardia": ("🛡️ Bless Guardia", "bugs e atualizacao segura",
+                     "/guardia"),
+    "manutencao": ("🛠️ Bot Manutencao", "APK, site, cidade, Discord, "
+                   "painel, loja, jornal, tickets e recrutamento",
+                   "/conecte"),
+    "moderadora": ("🛡️ IA Moderadora", "moderacao gradual com apelo, "
+                   "tickets, cadastros e candidaturas",
+                   "/ia-status ou /tickets"),
+    "cadastro": ("📋 IA do Cadastro", "cadastro de player, personagem, "
+                 "leis RP e cargo da organizacao", "/cadastros"),
+    "organizacao": ("🏛️ IA da Organizacao", "organizacoes e faccoes, "
+                    "recrutamento de lider em 3 fases com prova 90%+",
+                    "/recrutamento"),
+    "atendimento": ("🎫 IA do Atendimento", "tickets de denuncia, bug "
+                    "e geral, por prioridade", "/tickets"),
+    "loja": ("🛒 IA da Loja", "loja Pix, coins e VIP. Pix e manual: "
+             "comprovante sozinho nao libera nada", "/pedidos"),
+    "cartorio": ("⚖️ IA do Cartorio", "documentos, audiencias, "
+                 "julgamentos e processos", "/menu"),
+    "news": ("📰 Bless News", "jornal, redacao e materias da cidade",
+             "/jornal"),
+    "jornal": ("📰 Jornal Bless Brasil", "edicao do dia e materias",
+               "/jornal"),
+    "streamers": ("📺 IA dos Streamers", "cadastro de streamer, codigo "
+                  "promocional, lives e niveis", "/streamers"),
+    "musica": ("🎵 IA da Musica", "salas Spotify e radio da cidade",
+               "/agora ou /fila"),
+    "bateponto": ("🕐 IA do Bate-Ponto", "entrada, pausa, saida e "
+                  "horas de servico", "/ponto"),
+    "ponto": ("🕐 IA do Bate-Ponto", "horas de servico", "/ponto"),
+    "cidade": ("🏙️ Bless IA da Cidade", "ajuda ao jogador: entrar, "
+               "baixar, regras, comandos e empregos", "/menu"),
+}
+
+_VERBOS_SENSIVEIS = (
+    "atualiz", "deslig", "apaga", "deleta", "bane", "banir", "expuls",
+    "libera", "anuncia", "reinici", "dissolv", "remove", "revoga",
+    "publica", "sobe", "promove", "dar cargo", "da cargo")
+
+
+def _db_aprovacoes():
+    con = db()
+    con.execute("""CREATE TABLE IF NOT EXISTS ia_aprovacoes(
+        id TEXT PRIMARY KEY, persona TEXT, pedido TEXT, status TEXT,
+        criado_em INTEGER, decidido_em INTEGER)""")
+    return con
+
+
+def _postar_canal(canal_id, texto):
+    if configurada() and IA_MODO == "punir":
+        _rest("POST", f"/channels/{canal_id}/messages",
+              {"content": texto[:1900], "allowed_mentions": {"parse": []}})
+
+
+def responder_comando_ia(msg, autor):
+    """Comando /nome do Paulo no canal privado. None se nao for comando."""
+    if str(msg.get("channel_id")) not in CANAIS_COMANDO:
+        return None
+    bruto = str(msg.get("content") or "").strip()
+    texto = _norm(bruto).strip()
+    m = re.match(r"^/?([a-z]+)\b[,:]?\s*(.*)$", texto, re.S)
+    if not m:
+        return None
+    nome, resto = m.group(1), (m.group(2) or "").strip()
+    if str(autor.get("id")) != str(OWNER_ID):
+        if nome in PERSONAS or nome in ("ajuda", "aprovar", "recusar"):
+            _postar_canal(msg["channel_id"],
+                          "🔒 Ordens sensiveis ao bot sao somente do Paulo.")
+            return {"ok": True, "comando_recusado": nome}
+        return None
+    if nome in ("ajuda", "comandos"):
+        lista = " · ".join(f"`/{n}`" for n in
+                            ["lari", "guardia", "manutencao", "moderadora",
+                             "cadastro", "organizacao", "atendimento",
+                             "loja", "cartorio", "news", "streamers",
+                             "musica", "bateponto", "cidade", "muse"])
+        _postar_canal(msg["channel_id"],
+                      "📚 **IAS DO BLESS BRASIL** — chame pelo nome, sem "
+                      f"explicar tudo de novo:\n{lista}\n"
+                      "Antes de mudar algo de verdade eu apresento uma "
+                      "proposta e espero `/aprovar APR-XXXX` ou "
+                      "`/recusar APR-XXXX`.")
+        return {"ok": True, "comando": "ajuda"}
+    if nome in ("aprovar", "recusar"):
+        codigo = resto.upper().split()[0] if resto else ""
+        with _db_aprovacoes() as con:
+            row = con.execute(
+                "SELECT * FROM ia_aprovacoes WHERE id=? AND status='pendente'",
+                (codigo,)).fetchone()
+            if row:
+                novo = "aprovada" if nome == "aprovar" else "recusada"
+                con.execute(
+                    "UPDATE ia_aprovacoes SET status=?, decidido_em=? "
+                    "WHERE id=?", (novo, int(time.time()), codigo))
+        if not row:
+            _postar_canal(msg["channel_id"],
+                          f"⚠️ Nao achei proposta pendente `{codigo}`.")
+            return {"ok": True, "comando": nome, "codigo": codigo,
+                    "encontrada": False}
+        if nome == "recusar":
+            _postar_canal(msg["channel_id"],
+                          f"🚫 **{codigo} recusada.** Nada foi executado.")
+        else:
+            _postar_canal(
+                msg["channel_id"],
+                f"✅ **{codigo} aprovada, Paulo.** Registrei sua decisao "
+                f"sobre: {row['pedido'][:300]}\nExecucao registrada para "
+                "a IA responsavel seguir exatamente o que foi proposto.")
+        return {"ok": True, "comando": nome, "codigo": codigo,
+                "encontrada": True}
+    if nome not in PERSONAS:
+        return None
+    titulo, funcao, nativo = PERSONAS[nome]
+    if resto and any(v in resto for v in _VERBOS_SENSIVEIS):
+        codigo = "APR-" + "".join(secrets.choice("0123456789")
+                                   for _ in range(4))
+        pedido = f"{titulo}: {bruto[:400]}"
+        with _db_aprovacoes() as con:
+            con.execute(
+                "INSERT INTO ia_aprovacoes(id,persona,pedido,status,"
+                "criado_em) VALUES(?,?,?,'pendente',?)",
+                (codigo, nome, pedido, int(time.time())))
+        _postar_canal(
+            msg["channel_id"],
+            f"**PROPOSTA {codigo}**\n{titulo} — {funcao}.\n"
+            f"O que foi pedido: {bruto[:400]}\n"
+            "Nada foi executado ainda.\n"
+            f"Responda `/aprovar {codigo}` ou `/recusar {codigo}`")
+        return {"ok": True, "comando": nome, "proposta": codigo}
+    _postar_canal(
+        msg["channel_id"],
+        f"{titulo} presente, Paulo. ✅\nFuncao: {funcao}.\n"
+        + (f"Pedido recebido: {bruto[:300]}\n" if resto else
+           "Sem pedido especifico: sigo na acao padrao de status e "
+           "resumo do que aguarda decisao.\n")
+        + f"Dados ao vivo e botoes: `{nativo}`. "
+        "Mudanca de verdade so com proposta e seu `/aprovar`.")
+    return {"ok": True, "comando": nome}
+
+
 # Gancho dos tickets: discord_painel registra aqui para gravar as
 # respostas do jogador no log (so admins superiores veem o historico).
 AO_MENSAGEM_TICKET = None
-
-
-def _ordem_lari_da_mensagem(msg, eh_paulo):
-    """Ordem em mensagem comum do Paulo, ou None.
-
-    Aceita "Lari, ...", mencao ao bot com texto depois, ou qualquer
-    texto dele nos canais do escritorio da Lari. Outra pessoa nunca
-    entra aqui: a Lari so obedece ao Paulo.
-    """
-    if not eh_paulo or str(msg.get("guild_id")) != str(GUILD_ID):
-        return None
-    content = str(msg.get("content") or "").strip()
-    sem_mencao = re.sub(r"<@!?\d+>", " ", content).strip(" ,:;-")
-    mencionado = any(str(m.get("id")) == str(BOT_ID)
-                     for m in (msg.get("mentions") or []))
-    no_escritorio = str(msg.get("channel_id")) in CANAIS_LARI
-    if no_escritorio and sem_mencao:
-        return sem_mencao
-    if mencionado and sem_mencao:
-        return sem_mencao
-    if re.match(r"(?i)^lari\b", sem_mencao):
-        return sem_mencao
-    return None
-
-
-def _responder_lari(msg, autor, ordem):
-    if AO_ORDEM_LARI is None:
-        return {"ok": True, "lari": "sem executor registrado"}
-    try:
-        resultado = AO_ORDEM_LARI(ordem, str(autor.get("id")))
-        if isinstance(resultado, tuple):
-            texto, componentes = resultado
-        else:
-            texto, componentes = resultado, None
-    except Exception as exc:
-        texto = ("👑 **LARI PRESENTE, PAULO.** Tive um erro interno "
-                 f"({type(exc).__name__}) e nada foi executado. "
-                 "Tenta `/lari status`.")
-        componentes = None
-    payload = {"content": str(texto or "👑 LARI PRESENTE, PAULO.")[:1900],
-               "allowed_mentions": {"users": [str(autor.get("id"))]},
-               "message_reference": {"message_id": str(msg.get("id")),
-                                     "fail_if_not_exists": False}}
-    if componentes:
-        payload["components"] = componentes
-    if configurada():
-        try:
-            _rest("POST", f"/channels/{msg['channel_id']}/messages", payload)
-        except Exception as exc:
-            return {"ok": True, "lari": "erro ao responder",
-                    "erro_resposta": type(exc).__name__}
-    return {"ok": True, "lari": "respondeu", "ordem": ordem[:120]}
 
 
 def processar_mensagem(msg):
@@ -642,24 +739,25 @@ def processar_mensagem(msg):
         perms = int(member.get("permissions") or 0)
     except Exception:
         perms = 0
-    eh_paulo = bool(OWNER_ID and str(autor.get("id")) == str(OWNER_ID))
+    eh_equipe = bool(roles & STAFF_ROLE_IDS) or bool(
+        perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    comando = responder_comando_ia(msg, autor)
+    if comando is not None:
+        return comando
     if AO_MENSAGEM_TICKET is not None:
         try:
             if AO_MENSAGEM_TICKET(msg.get("channel_id"), autor, content):
                 return {"ok": True, "ticket_resposta_registrada": True}
         except Exception:
             pass
-    ordem_lari = _ordem_lari_da_mensagem(msg, eh_paulo)
-    if ordem_lari:
-        return _responder_lari(msg, autor, ordem_lari)
     achado = analisar_mensagem(
         content, len(msg.get("mentions") or []),
         bool(msg.get("mention_everyone")))
     if not achado and eh_spam(autor.get("id"), content):
         achado = ("spam/flood", 2)
-    if eh_paulo:
+    if eh_equipe:
         achado = None
     if not achado:
         return _responder_no_chat(msg, autor)
