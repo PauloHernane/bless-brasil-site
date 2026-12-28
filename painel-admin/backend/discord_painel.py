@@ -40,6 +40,7 @@ import bot_manutencao
 import bate_ponto
 import corretor_bots
 import ia_discord
+import instrucoes_ia
 import ia_hub
 import musica_discord
 import painel
@@ -3455,6 +3456,11 @@ sala_comando.AUDITAR = auditar
 sala_comando.LOG_ADMIN = _log_admin
 sala_comando.EXECUTAR_JOGO = lambda acao, alvo, valor, motivo, autor: \
     painel.executar_acao(acao, alvo, valor, motivo, autor)
+instrucoes_ia.AUDITAR = auditar
+instrucoes_ia.LOG_ADMIN = _log_admin
+instrucoes_ia.RESPONDER_GERAL = ia_discord.responder_pergunta
+instrucoes_ia.IA_ORG_TEXTO = lambda org_id: texto_ia_org(org_id)
+instrucoes_ia.RECRUTAMENTO_ABERTO = lambda org_id: recrutamento_aberto(org_id)
 
 # MANUTENCAO DO APK: pasta privada do fundador, varios sistemas.
 apk_manutencao.GUARDIA = manutencao_ia
@@ -5228,6 +5234,7 @@ MENU_CATEGORIAS = [
     ("musica", "🎵 MÚSICA SPOTIFY", "ESTAÇÕES, FILA, PULAR, PAUSAR E VOLUME"),
     ("noticias", "📰 BLESS NEWS E JORNAL", "EDIÇÃO DO DIA E NOTÍCIAS DA CIDADE"),
     ("ajuda", "❓ AJUDA", "DÚVIDAS, REGRAS E COMO ENTRAR NA CIDADE"),
+    ("instrucoes", "📚 INSTRUÇÕES E IA", "COMANDOS DO SEU CARGO + FALAR COM A IA DA ÁREA"),
     ("equipe", "🛡️ EQUIPE", "TICKETS, CADASTROS, IA E APROVAÇÕES (EQUIPE)"),
     ("admin", "👑 ADMINISTRAÇÃO", "COMANDOS DA CIDADE (NÍVEL ALTO)"),
     ("fundador", "👑 CRIADOR", "PAINEL DO FUNDADOR (SÓ NO CANAL DO CRIADOR)"),
@@ -5242,6 +5249,7 @@ MENU_TEXTOS = {
     "streamers": "📺 **STREAMERS E INFLUENCIADORES**\nCADASTRO RIGOROSO COM A IA CONFERINDO O LINK REAL, AVISO DE LIVE, CÓDIGO PROMOCIONAL, NÍVEL BRONZE/PRATA/OURO ATÉ 20% E PRÊMIOS DE 5 HORAS.",
     "musica": "🎵 **MÚSICA — SALAS SPOTIFY**\nENTRE NUMA SALA **SPOTIFY 1, 2 OU 3**, ESCOLHA A ESTAÇÃO NO MENU OU MANDE LINK DIRETO DE ÁUDIO. CONTROLE TUDO PELOS BOTÕES.",
     "noticias": "📰 **BLESS NEWS E JORNAL BLESS BRASIL**\nLEIA A EDIÇÃO DO DIA DO JORNAL IMPRESSO E ACOMPANHE AS NOTÍCIAS DA CIDADE E DO DISCORD.",
+    "instrucoes": "📚 **INSTRUÇÕES E IA POR CARGO**\nVEJA AS INSTRUÇÕES DO SEU CARGO, OS COMANDOS POR CARGO E CONVERSE COM A IA RESPONSÁVEL PELA SUA ÁREA.",
     "ajuda": "❓ **AJUDA**\nPERGUNTE NO CANAL DE DÚVIDAS (A IA RESPONDE E DIRECIONA), LEIA AS REGRAS E VEJA COMO ENTRAR NA CIDADE. NUNCA PASSE SUA SENHA PARA NINGUÉM.",
     "equipe": "🛡️ **EQUIPE**\nFILA DE TICKETS, CADASTROS, STREAMERS, CANDIDATURAS, IA MODERADORA, PONTO E APROVAÇÕES. SOMENTE A EQUIPE EXECUTA.",
     "admin": None,  # texto_painel_admin()
@@ -5408,6 +5416,8 @@ def componentes_menu(categoria=None):
                 _btn("🎫 ABRIR TICKET", "menu:cat:tickets"),
                 _btn("📋 FAZER CADASTRO", "menu:cat:cadastro", 3),
                 _btn("⚖️ APELAR", "menu:apelar", 2)]}]
+    elif categoria == "instrucoes":
+        linhas = [_select_menu(categoria)] + instrucoes_ia.componentes()
     elif categoria == "equipe":
         linhas = [_select_menu(categoria),
                   {"type": 1, "components": [
@@ -5830,6 +5840,8 @@ def tratar_componente(interacao):
             except ValueError as exc:
                 return resposta("⚠️ " + str(exc))
         return resposta("Botão do corretor não reconhecido.")
+    if custom.startswith("instru:"):
+        return instrucoes_ia.tratar_componente(interacao, resposta)
     if custom.startswith("sala:"):
         return sala_comando.tratar_componente(
             interacao, resposta, eh_paulo(interacao))
@@ -6036,6 +6048,8 @@ def tratar_modal(interacao):
         return resposta(lari.executar_ordem(
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
+    if custom.startswith("instru_modal:"):
+        return instrucoes_ia.tratar_modal(interacao, resposta)
     if custom.startswith("sala_modal:"):
         return sala_comando.tratar_modal(
             interacao, resposta, eh_paulo(interacao))

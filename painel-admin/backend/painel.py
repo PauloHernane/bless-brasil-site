@@ -664,6 +664,8 @@ class Handler(BaseHTTPRequestHandler):
                 "corretor_bots_privado_paulo": True,
                 "corretor_bots_autocorrecao_segura": True,
                 "sala_comando": True,
+                "instrucoes_ia_por_cargo": True,
+                "falar_com_ia_da_area": True,
                 "comandos_por_cargo": True,
                 "autorizacoes_paulo": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
