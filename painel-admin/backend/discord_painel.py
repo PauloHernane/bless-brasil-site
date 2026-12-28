@@ -240,6 +240,20 @@ def db():
         discord_user_id TEXT, horas REAL DEFAULT 0, premios INTEGER DEFAULT 0,
         status TEXT, criado_em INTEGER, atualizado_em INTEGER,
         UNIQUE(codigo, nick))""")
+    con.execute("""CREATE TABLE IF NOT EXISTS streamer_recompensas(
+        id TEXT PRIMARY KEY, codigo TEXT NOT NULL, streamer_nick TEXT NOT NULL,
+        discord_user_id TEXT, convidado_nick TEXT NOT NULL,
+        tipo TEXT NOT NULL, diamantes INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL, criado_em INTEGER, enviado_em INTEGER,
+        UNIQUE(codigo, convidado_nick, tipo))""")
+    con.execute("""CREATE TABLE IF NOT EXISTS streamer_comissoes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, pedido_id TEXT NOT NULL UNIQUE,
+        codigo TEXT NOT NULL, streamer_nick TEXT NOT NULL,
+        discord_user_id TEXT, comprador_nick TEXT NOT NULL,
+        valor_centavos INTEGER NOT NULL, porcentagem INTEGER NOT NULL,
+        comissao_centavos INTEGER NOT NULL, nivel INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'A_PAGAR', criado_em INTEGER,
+        pago_por TEXT, pago_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
         organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
         anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
@@ -354,6 +368,7 @@ def confirmar_pedido(pedido_id, ator):
                      int(time.time()) if enviado else None, pedido_id))
         row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
                           (pedido_id,)).fetchone()
+    registrar_comissao_streamer(row)
     auditar(ator, "pedido_confirmado", f"{pedido_id} {row['nick']} enviado={enviado}")
     return row, ("liberado na cidade (online em ate 30s; offline no proximo login)"
                  if enviado else "confirmado e na fila; falta a chave do host no backend")
@@ -369,6 +384,8 @@ def recusar_pedido(pedido_id, ator, motivo=""):
             raise ValueError("pedido ja liberado nao pode ser recusado")
         con.execute("UPDATE pedidos_manuais SET status='recusado' WHERE id=?",
                     (pedido_id,))
+        con.execute("UPDATE streamer_comissoes SET status='CANCELADA' "
+                    "WHERE pedido_id=? AND status='A_PAGAR'", (pedido_id,))
     auditar(ator, "pedido_recusado", f"{pedido_id} {motivo}")
     return row
 
@@ -818,6 +835,334 @@ PREMIOS_CODIGO = [
 ]
 
 
+
+# Streamer: +10 diamantes por codigo ativado e comissao por nivel.
+# Convite = jogador novo unico que ativou o codigo. A comissao incide
+# sobre compra Pix CONFIRMADA desse convidado; saldo fica A_PAGAR no
+# painel para Paulo pagar/conferir (nunca sai dinheiro sozinho).
+DIAMANTES_POR_CODIGO = 10
+# Cada nivel sobe exatamente +1 ponto percentual e rende +1 diamante
+# bonus (uma unica vez por nivel). Classificacao: Bronze 5-9%,
+# Prata 10-14%, Ouro 15-20%.
+NIVEIS_STREAMER = [
+    # nivel, convites minimos, porcentagem de comissao
+    (1, 0, 5), (2, 2, 6), (3, 5, 7), (4, 8, 8), (5, 12, 9),
+    (6, 16, 10), (7, 21, 11), (8, 27, 12), (9, 34, 13),
+    (10, 42, 14), (11, 51, 15), (12, 61, 16), (13, 72, 17),
+    (14, 84, 18), (15, 97, 19), (16, 111, 20),
+]
+BONUS_DIAMANTES_POR_PORCENTAGEM = 1
+
+
+def classificacao_streamer(porcentagem):
+    if porcentagem >= 15:
+        return "OURO"
+    if porcentagem >= 10:
+        return "PRATA"
+    return "BRONZE"
+
+
+def nivel_streamer(convites):
+    convites = max(0, int(convites or 0))
+    atual = NIVEIS_STREAMER[0]
+    proximo = None
+    for item in NIVEIS_STREAMER:
+        if convites >= item[1]:
+            atual = item
+        elif proximo is None:
+            proximo = item
+    return {"nivel": atual[0], "convites": convites,
+            "porcentagem": atual[2],
+            "classificacao": classificacao_streamer(atual[2]),
+            "proximo_nivel": proximo[0] if proximo else None,
+            "convites_proximo": proximo[1] if proximo else None,
+            "porcentagem_proximo": proximo[2] if proximo else None,
+            "faltam": (proximo[1] - convites) if proximo else 0}
+
+
+def _stats_streamer_con(con, codigo):
+    promo = con.execute("SELECT * FROM codigos_promo WHERE codigo=?",
+                        (codigo,)).fetchone()
+    if not promo:
+        return None
+    convites = con.execute(
+        "SELECT COUNT(*) c FROM usos_codigo WHERE codigo=?",
+        (codigo,)).fetchone()["c"]
+    recomp = con.execute(
+        "SELECT COALESCE(SUM(diamantes),0) total, "
+        "COALESCE(SUM(CASE WHEN status='ENVIADO_JOGO' THEN diamantes "
+        "ELSE 0 END),0) enviados, COALESCE(SUM(CASE WHEN "
+        "status!='ENVIADO_JOGO' THEN diamantes ELSE 0 END),0) pendentes "
+        "FROM streamer_recompensas WHERE codigo=?", (codigo,)).fetchone()
+    com = con.execute(
+        "SELECT COUNT(*) vendas, COALESCE(SUM(valor_centavos),0) vendas_centavos, "
+        "COALESCE(SUM(CASE WHEN status='A_PAGAR' THEN comissao_centavos "
+        "ELSE 0 END),0) a_pagar, COALESCE(SUM(CASE WHEN status='PAGA' "
+        "THEN comissao_centavos ELSE 0 END),0) pagas "
+        "FROM streamer_comissoes WHERE codigo=? AND status!='CANCELADA'",
+        (codigo,)).fetchone()
+    stats = nivel_streamer(convites)
+    stats.update({
+        "codigo": promo["codigo"], "streamer_nick": promo["streamer_nick"],
+        "discord_user_id": promo["discord_user_id"],
+        "completos": promo["completos"] or 0,
+        "diamantes_total": recomp["total"],
+        "diamantes_enviados": recomp["enviados"],
+        "diamantes_pendentes": recomp["pendentes"],
+        "vendas": com["vendas"], "vendas_centavos": com["vendas_centavos"],
+        "comissao_a_pagar_centavos": com["a_pagar"],
+        "comissao_paga_centavos": com["pagas"]})
+    return stats
+
+
+def sincronizar_bonus_nivel(codigo):
+    """+1 diamante por cada aumento de porcentagem ja alcancado.
+
+    Idempotente por codigo+nivel: reabrir painel/repetir ativacao nao
+    duplica. Nivel 1 (5% inicial) nao e aumento, nao gera bonus."""
+    with db() as con:
+        promo = con.execute("SELECT * FROM codigos_promo WHERE codigo=?",
+                            (str(codigo).upper(),)).fetchone()
+        if not promo:
+            return []
+        convites = con.execute(
+            "SELECT COUNT(*) c FROM usos_codigo WHERE codigo=?",
+            (promo["codigo"],)).fetchone()["c"]
+        nivel_atual = nivel_streamer(convites)["nivel"]
+        criados = []
+        for nivel, _minimo, porcentagem in NIVEIS_STREAMER:
+            if nivel == 1 or nivel > nivel_atual:
+                continue
+            recompensa_id = "DIA-" + "".join(secrets.choice(
+                "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
+            cur = con.execute(
+                "INSERT OR IGNORE INTO streamer_recompensas(id,codigo,"
+                "streamer_nick,discord_user_id,convidado_nick,tipo,"
+                "diamantes,status,criado_em) VALUES(?,?,?,?,?,?,?,"
+                "'NA_FILA',?)",
+                (recompensa_id, promo["codigo"], promo["streamer_nick"],
+                 promo["discord_user_id"], f"NIVEL_{nivel}",
+                 f"BONUS_PORCENTAGEM_{porcentagem}",
+                 BONUS_DIAMANTES_POR_PORCENTAGEM, int(time.time())))
+            if cur.rowcount:
+                criados.append(recompensa_id)
+    for recompensa_id in criados:
+        try:
+            _enviar_diamantes_jogo(recompensa_id)
+        except Exception:
+            pass
+    if criados:
+        auditar("sistema", "streamer_bonus_porcentagem",
+                f"{codigo} +{len(criados)} diamante(s) de nivel")
+    return criados
+
+
+def stats_streamer(codigo=None, discord_user_id=None, nick=None):
+    with db() as con:
+        if codigo:
+            row = con.execute("SELECT codigo FROM codigos_promo WHERE codigo=?",
+                              (str(codigo).upper(),)).fetchone()
+        elif discord_user_id:
+            row = con.execute(
+                "SELECT codigo FROM codigos_promo WHERE discord_user_id=? "
+                "ORDER BY criado_em DESC", (str(discord_user_id),)).fetchone()
+        else:
+            row = con.execute(
+                "SELECT codigo FROM codigos_promo WHERE lower(streamer_nick)=lower(?) "
+                "ORDER BY criado_em DESC", (str(nick or ""),)).fetchone()
+        return _stats_streamer_con(con, row["codigo"]) if row else None
+
+
+def streamers_status():
+    with db() as con:
+        codigos = [r["codigo"] for r in con.execute(
+            "SELECT codigo FROM codigos_promo ORDER BY usos DESC, codigo")]
+    for codigo in codigos:
+        sincronizar_bonus_nivel(codigo)
+    with db() as con:
+        streamers = [_stats_streamer_con(con, c) for c in codigos]
+        comissoes = [dict(r) for r in con.execute(
+            "SELECT * FROM streamer_comissoes ORDER BY criado_em DESC LIMIT 50")]
+    return {"niveis": [{"nivel": n, "convites": c, "porcentagem": p}
+                       for n, c, p in NIVEIS_STREAMER],
+            "diamantes_por_codigo": DIAMANTES_POR_CODIGO,
+            "bonus_diamantes_por_porcentagem":
+                BONUS_DIAMANTES_POR_PORCENTAGEM,
+            "classificacoes": [
+                {"nome": "BRONZE", "porcentagem": "5-9%"},
+                {"nome": "PRATA", "porcentagem": "10-14%"},
+                {"nome": "OURO", "porcentagem": "15-20%"}],
+            "streamers": streamers, "comissoes": comissoes}
+
+
+def _ini_valores(texto):
+    valores = {}
+    for linha in texto.decode("utf-8", "replace").splitlines():
+        if "=" in linha:
+            chave, valor = linha.split("=", 1)
+            valores[chave.strip()] = valor.strip()
+    return valores
+
+
+def _enviar_diamantes_jogo(recompensa_id):
+    """Credita pendencia agregada que codigo_promocional.inc entrega no
+    login/tick. Ledger unico impede +10 duplicado; sem OptikLink fica
+    NA_FILA e o painel pode reenviar."""
+    with db() as con:
+        row = con.execute("SELECT * FROM streamer_recompensas WHERE id=?",
+                          (recompensa_id,)).fetchone()
+    if not row or row["status"] == "ENVIADO_JOGO":
+        return bool(row)
+    if not painel.OPT_KEY:
+        with open(STATE / "fila-diamantes-streamer.jsonl", "a",
+                  encoding="utf-8") as f:
+            f.write(json.dumps(dict(row), ensure_ascii=False) + "\n")
+        return False
+    arquivo = (f"/scriptfiles/CodigosPromo/recompensa_"
+               f"{row['streamer_nick']}.ini")
+    try:
+        valores = _ini_valores(painel.optik_download(arquivo))
+    except Exception:
+        valores = {}
+    stats = stats_streamer(codigo=row["codigo"]) or nivel_streamer(0)
+    pendentes = int(valores.get("DiamantesPendentes", "0") or 0)
+    valores.update({
+        "Streamer": row["streamer_nick"], "Codigo": row["codigo"],
+        "Convites": str(stats["convites"]), "Nivel": str(stats["nivel"]),
+        "Porcentagem": str(stats["porcentagem"]),
+        "DiamantesPendentes": str(pendentes + row["diamantes"]),
+        "DiamantesTotal": str(stats["diamantes_total"])})
+    ini = "".join(f"{k}={v}\r\n" for k, v in valores.items())
+    painel.optik_write(arquivo, ini.encode())
+    with db() as con:
+        con.execute("UPDATE streamer_recompensas SET status='ENVIADO_JOGO',"
+                    "enviado_em=? WHERE id=?",
+                    (int(time.time()), recompensa_id))
+    return True
+
+
+def registrar_recompensa_ativacao(promo, convidado_nick):
+    recompensa_id = "DIA-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
+    with db() as con:
+        cur = con.execute(
+            "INSERT OR IGNORE INTO streamer_recompensas(id,codigo,"
+            "streamer_nick,discord_user_id,convidado_nick,tipo,diamantes,"
+            "status,criado_em) VALUES(?,?,?,?,?,'DIAMANTES_ATIVACAO',?,"
+            "'NA_FILA',?)",
+            (recompensa_id, promo["codigo"], promo["streamer_nick"],
+             promo["discord_user_id"], convidado_nick,
+             DIAMANTES_POR_CODIGO, int(time.time())))
+        if not cur.rowcount:
+            row = con.execute(
+                "SELECT * FROM streamer_recompensas WHERE codigo=? AND "
+                "convidado_nick=? AND tipo='DIAMANTES_ATIVACAO'",
+                (promo["codigo"], convidado_nick)).fetchone()
+            return row, False
+    try:
+        enviado = _enviar_diamantes_jogo(recompensa_id)
+    except Exception:
+        enviado = False
+    with db() as con:
+        row = con.execute("SELECT * FROM streamer_recompensas WHERE id=?",
+                          (recompensa_id,)).fetchone()
+    auditar("sistema", "streamer_diamantes",
+            f"{promo['codigo']} {convidado_nick} +{DIAMANTES_POR_CODIGO} "
+            f"enviado={enviado}")
+    return row, True
+
+
+def registrar_comissao_streamer(pedido):
+    """Comissao idempotente por pedido Pix confirmado do convidado."""
+    with db() as con:
+        uso = con.execute(
+            "SELECT u.codigo FROM usos_codigo u WHERE lower(u.nick)=lower(?)",
+            (pedido["nick"],)).fetchone()
+        if not uso:
+            return None
+        stats = _stats_streamer_con(con, uso["codigo"])
+        if not stats or stats["streamer_nick"].lower() == pedido["nick"].lower():
+            return None
+        valor = int(pedido["valor_centavos"])
+        comissao = (valor * stats["porcentagem"] + 50) // 100
+        cur = con.execute(
+            "INSERT OR IGNORE INTO streamer_comissoes(pedido_id,codigo,"
+            "streamer_nick,discord_user_id,comprador_nick,valor_centavos,"
+            "porcentagem,comissao_centavos,nivel,status,criado_em) "
+            "VALUES(?,?,?,?,?,?,?,?,?,'A_PAGAR',?)",
+            (pedido["id"], stats["codigo"], stats["streamer_nick"],
+             stats["discord_user_id"], pedido["nick"], valor,
+             stats["porcentagem"], comissao, stats["nivel"],
+             int(time.time())))
+        row = con.execute("SELECT * FROM streamer_comissoes WHERE pedido_id=?",
+                          (pedido["id"],)).fetchone()
+    if cur.rowcount:
+        auditar("sistema", "streamer_comissao",
+                f"{pedido['id']} {stats['codigo']} {stats['porcentagem']}% "
+                f"R${comissao / 100:.2f}")
+    return row
+
+
+def pagar_comissao_streamer(comissao_id, ator):
+    with db() as con:
+        cur = con.execute(
+            "UPDATE streamer_comissoes SET status='PAGA',pago_por=?,pago_em=? "
+            "WHERE id=? AND status='A_PAGAR'",
+            (str(ator), int(time.time()), int(comissao_id)))
+        row = con.execute("SELECT * FROM streamer_comissoes WHERE id=?",
+                          (int(comissao_id),)).fetchone()
+    if not row:
+        raise ValueError("comissao nao encontrada")
+    if cur.rowcount:
+        auditar(ator, "streamer_comissao_paga",
+                f"#{row['id']} {row['streamer_nick']} "
+                f"R${row['comissao_centavos'] / 100:.2f}")
+    return dict(row)
+
+
+def reenviar_diamantes_streamer(codigo):
+    with db() as con:
+        ids = [r["id"] for r in con.execute(
+            "SELECT id FROM streamer_recompensas WHERE codigo=? AND "
+            "status!='ENVIADO_JOGO'", (str(codigo).upper(),))]
+    enviados = 0
+    for recompensa_id in ids:
+        try:
+            enviados += 1 if _enviar_diamantes_jogo(recompensa_id) else 0
+        except Exception:
+            pass
+    return {"pendentes": len(ids), "enviados": enviados}
+
+
+def texto_streamer_nivel(stats):
+    if not stats:
+        return ("VOCÊ AINDA NÃO TEM CÓDIGO. STREAMER APROVADO ESCOLHE COM "
+                "`/streamer-codigo`.")
+    proximo = (f"PRÓXIMO: NÍVEL {stats['proximo_nivel']} "
+               f"({stats['porcentagem_proximo']}%) COM "
+               f"{stats['convites_proximo']} CONVITES — FALTAM "
+               f"{stats['faltam']}." if stats["proximo_nivel"] else
+               "NÍVEL MÁXIMO OURO: COMISSÃO DE **20%**.")
+    return (
+        f"📺 **STREAMER {stats['streamer_nick']} — CÓDIGO `{stats['codigo']}`**\n"
+        f"CLASSIFICAÇÃO **{stats['classificacao']}** · NÍVEL "
+        f"**{stats['nivel']}** · COMISSÃO **{stats['porcentagem']}%** · "
+        f"CONVITES **{stats['convites']}**\n{proximo}\n"
+        f"💎 DIAMANTES: **{stats['diamantes_total']}** "
+        f"({stats['diamantes_pendentes']} NA FILA DO JOGO) — "
+        f"+{DIAMANTES_POR_CODIGO} POR CÓDIGO ATIVADO E "
+        f"+{BONUS_DIAMANTES_POR_PORCENTAGEM} A CADA AUMENTO DE "
+        "PORCENTAGEM\n"
+        f"🛒 VENDAS DOS CONVIDADOS: **{stats['vendas']}** "
+        f"(R$ {stats['vendas_centavos'] / 100:.2f})\n"
+        f"💰 COMISSÃO A RECEBER: **R$ "
+        f"{stats['comissao_a_pagar_centavos'] / 100:.2f}** · JÁ PAGA: "
+        f"R$ {stats['comissao_paga_centavos'] / 100:.2f}\n"
+        "CLASSIFICAÇÃO: **BRONZE 5–9% · PRATA 10–14% · OURO 15–20%**\n"
+        "TABELA: " + " · ".join(
+            f"N{n} {c}={p}%" for n, c, p in NIVEIS_STREAMER))
+
+
 def escolher_codigo_promo(user, codigo):
     codigo = re.sub(r"[^A-Z0-9]", "", str(codigo or "").upper())
     if not (4 <= len(codigo) <= 16):
@@ -867,6 +1212,8 @@ def usar_codigo_promo(user, nick, codigo):
              int(time.time())))
         con.execute("UPDATE codigos_promo SET usos=usos+1 WHERE codigo=?",
                     (codigo,))
+    registrar_recompensa_ativacao(promo, nick)
+    sincronizar_bonus_nivel(codigo)
     auditar(f"discord:{user.get('id')}", "codigo_usado", f"{codigo} {nick}")
     return promo
 
@@ -945,7 +1292,11 @@ def tratar_comando(interacao):
             "JOGADOR NOVO USA NO JOGO COM **/usarcodigo " + codigo + "** OU "
             "NO DISCORD COM `/codigo-usar`. JOGANDO **5 HORAS**, OS PRÊMIOS "
             "LIBERAM **1 POR VEZ**: 1H R$10 MIL EM MÃOS → 2H R$10 MIL "
-            "NA CONTA PIX → 3H +1 LEVEL → 5H 1 CARRO.")
+            "NA CONTA PIX → 3H +1 LEVEL → 5H 1 CARRO.\n"
+            "VOCÊ GANHA **+10 DIAMANTES** POR CÓDIGO ATIVADO E COMISSÃO "
+            "NAS COMPRAS DOS CONVIDADOS: **BRONZE 5–9% · PRATA 10–14% · "
+            "OURO 15–20%**, +1 PONTO POR NÍVEL E **+1 DIAMANTE** A CADA "
+            "AUMENTO DE PORCENTAGEM. VEJA `/streamer-nivel`.")
     if nome == "codigo-usar":
         try:
             promo = usar_codigo_promo(user, opts.get("nick"),
@@ -957,7 +1308,13 @@ def tratar_comando(interacao):
             f"STREAMER **{promo['streamer_nick']}**\nJOGUE **5 HORAS** NA "
             "CIDADE: OS PRÊMIOS LIBERAM **1 POR VEZ** (1H, 2H, 3H E 5H), "
             "RESGATE COM **/premio** "
-            "DENTRO DO JOGO. PROGRESSO: `/codigo-progresso`.")
+            "DENTRO DO JOGO. PROGRESSO: `/codigo-progresso`. O STREAMER "
+            "GANHOU **+10 DIAMANTES** POR ESTA ATIVAÇÃO.")
+    if nome == "streamer-nivel":
+        nick_opt = str(opts.get("nick") or "").strip()
+        stats = (stats_streamer(nick=nick_opt) if nick_opt else
+                 stats_streamer(discord_user_id=user.get("id")))
+        return resposta(texto_streamer_nivel(stats))
     if nome == "codigo-progresso":
         return resposta(texto_codigo_progresso(opts.get("nick")))
     if nome == "streamer-cadastro":
@@ -1839,6 +2196,7 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "cadastros", "cadastro-aprovar", "streamer-cadastro",
                     "streamers", "streamer-aprovar", "live-avisar",
                     "streamer-codigo", "codigo-usar", "codigo-progresso",
+                    "streamer-nivel",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios"}

@@ -49,7 +49,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0d0518;padding:12px;b
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='visao', RECRUT=null;
+let CSRF=null, D=null, ABA='visao', RECRUT=null, STREAM=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function aviso(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',6000)}
@@ -71,7 +71,7 @@ async function entrar(){
 }
 async function sair(){await api('/api/logout','POST',{});location.reload()}
 async function carregar(){
-  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);montarAbas();render()}
+  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);STREAM=await api('/api/streamers').catch(()=>null);montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
 function montarAbas(){
@@ -176,6 +176,31 @@ function render(){
     <div class="card"><table><tr><th>Org</th><th>Líder</th><th>Sub-líder</th><th>Arquivo</th></tr>
     ${(q.orgs||[]).map(o=>`<tr><td><b>${esc(o.OrgNome)}</b></td><td>${esc(o.Lider||'—')}</td><td>${esc(o.SubLider||'—')}</td><td class="mut">${esc(o.arquivo)}</td></tr>`).join('')}</table></div>`;
   }
+  if(ABA==='streamers'){
+    const sts=(STREAM&&STREAM.streamers)||[], coms=(STREAM&&STREAM.comissoes)||[];
+    const medalha=c=>c==='OURO'?'🥇':c==='PRATA'?'🥈':'🥉';
+    const reais=v=>'R$ '+(Number(v||0)/100).toFixed(2).replace('.',',');
+    h=`<h2>📺 Streamers & Códigos</h2>
+    <div class="card"><p>💎 <b>+10 diamantes</b> por código ativado e <b>+1 diamante</b>
+    a cada aumento de porcentagem. Comissão nas compras Pix confirmadas dos convidados.</p>
+    <p>🥉 <b>BRONZE 5–9%</b> · 🥈 <b>PRATA 10–14%</b> · 🥇 <b>OURO 15–20%</b></p>
+    <p class="mut">${((STREAM&&STREAM.niveis)||[]).map(n=>`N${n.nivel}: ${n.convites} convites = ${n.porcentagem}%`).join(' · ')}</p></div>
+    ${sts.map(x=>`<div class="card"><h3>${medalha(x.classificacao)} ${esc(x.classificacao)} — ${esc(x.streamer_nick)}
+      <span class="mut">código ${esc(x.codigo)}</span></h3>
+      <div class="grid"><div class="card"><div class="num">${x.porcentagem}%</div>comissão · nível ${x.nivel}</div>
+      <div class="card"><div class="num">${x.convites}</div>convites${x.proximo_nivel?`<br><span class="mut">faltam ${x.faltam} p/ ${x.porcentagem_proximo}%</span>`:'<br><span class="mut">máximo</span>'}</div>
+      <div class="card"><div class="num">${x.diamantes_total}</div>diamantes (${x.diamantes_pendentes} na fila)</div>
+      <div class="card"><div class="num">${reais(x.comissao_a_pagar_centavos)}</div>comissão a pagar</div></div>
+      <p class="mut">Vendas dos convidados: ${x.vendas} (${reais(x.vendas_centavos)}) · já pago ${reais(x.comissao_paga_centavos)}</p>
+      ${x.diamantes_pendentes?`<button class="acao sec" onclick="reenviarDiamantes('${esc(x.codigo)}')">REENVIAR DIAMANTES AO JOGO</button>`:''}
+    </div>`).join('')||'<div class="card">Nenhum código de streamer ainda.</div>'}
+    <div class="card"><h3>💰 Comissões</h3>
+    ${coms.map(c=>`<p><b>${esc(c.streamer_nick)}</b> · ${esc(c.codigo)} · venda ${reais(c.valor_centavos)}
+      de ${esc(c.comprador_nick)} · ${c.porcentagem}% = <b>${reais(c.comissao_centavos)}</b>
+      <span class="tag ${c.status==='A_PAGAR'?'media':'baixa'}">${esc(c.status)}</span>
+      ${c.status==='A_PAGAR'?`<button class="acao" onclick="pagarComissao(${c.id})">MARCAR PAGA</button>`:''}</p>`).join('')||'<p class="mut">Nenhuma comissão ainda.</p>'}
+    </div>`;
+  }
   if(ABA==='recrutamento'){
     const orgs=(RECRUT&&RECRUT.organizacoes)||[];
     h=`<h2>📝 Recrutamento de Líderes</h2>
@@ -249,6 +274,17 @@ function render(){
     <pre id="auditoria"></pre></div>`;
   }
   $('conteudo').innerHTML=h;
+}
+async function pagarComissao(id){
+  if(!confirm('Você já pagou esta comissão ao streamer?'))return;
+  try{await api('/api/streamers','POST',{acao:'pagar_comissao',comissao_id:id,confirmar:true});
+    aviso('✅ Comissão marcada como paga');setTimeout(carregar,600)}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function reenviarDiamantes(codigo){
+  try{const r=await api('/api/streamers','POST',{acao:'reenviar_diamantes',codigo});
+    aviso(`💎 ${r.enviados}/${r.pendentes} recompensas enviadas ao jogo`);setTimeout(carregar,600)}
+  catch(e){aviso('⚠️ '+e.message)}
 }
 async function recrutar(org,aberto,anunciar){
   try{const r=await api('/api/recrutamento','POST',{organizacao:org,aberto,anunciar});

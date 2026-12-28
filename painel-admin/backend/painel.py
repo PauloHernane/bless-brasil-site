@@ -444,6 +444,8 @@ CATEGORIAS = [
      "descricao": "Contas do SQLite, dinheiro, Bless Coins, diamantes, level e admin."},
     {"id": "orgs", "nome": "Organizacoes", "icone": "🏛️",
      "descricao": "13 organizacoes, lideres, convidar e remover membros."},
+    {"id": "streamers", "nome": "Streamers", "icone": "📺",
+     "descricao": "Codigos, convites, Bronze/Prata/Ouro, diamantes e comissao ate 20%."},
     {"id": "recrutamento", "nome": "Recrutamento", "icone": "📝",
      "descricao": "Soltar/fechar recrutamento de lider por org/faccao e anuncio no Discord a cada 30 minutos."},
     {"id": "cidade", "nome": "Cidade & Governo", "icone": "👑",
@@ -564,6 +566,9 @@ class Handler(BaseHTTPRequestHandler):
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
                 "recrutamento_bot_token": bool(os.environ.get("DISCORD_BOT_TOKEN")),
                 "recrutamento_intervalo_min": 30,
+                "streamer_diamantes_por_codigo": 10,
+                "streamer_bonus_por_porcentagem": 1,
+                "streamer_comissao_maxima": 20,
                 "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir")})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
@@ -603,6 +608,9 @@ class Handler(BaseHTTPRequestHandler):
                 "organizacoes": discord_painel.recrutamento_status(),
                 "bot_token_configurado": bool(discord_painel.BOT_TOKEN),
                 "intervalo_min": discord_painel.RECRUTAMENTO_INTERVALO_SEG // 60})
+        if rota == "/api/streamers":
+            import discord_painel
+            return self.responder(200, discord_painel.streamers_status())
         if rota == "/api/auditoria":
             linhas = []
             arq = STATE / "auditoria.jsonl"
@@ -717,6 +725,23 @@ class Handler(BaseHTTPRequestHandler):
                       f"{item['id']} aberto={item['aberto']} anunciar={item['anunciar']}")
             return self.responder(200, {"ok": True, "organizacao": item,
                                         "anuncio_agora": resultado})
+        if rota == "/api/streamers":
+            import discord_painel
+            try:
+                if dados.get("acao") == "pagar_comissao":
+                    if dados.get("confirmar") is not True:
+                        return self.responder(400, {"erro": "confirmar pagamento"})
+                    item = discord_painel.pagar_comissao_streamer(
+                        int(dados.get("comissao_id", 0)), "Painel:" + s["usuario"])
+                    auditoria("streamer_comissao_paga", str(item["id"]))
+                    return self.responder(200, {"ok": True, "comissao": item})
+                if dados.get("acao") == "reenviar_diamantes":
+                    item = discord_painel.reenviar_diamantes_streamer(
+                        str(dados.get("codigo", "")))
+                    return self.responder(200, {"ok": True, **item})
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(400, {"erro": "acao invalida"})
         if rota == "/api/logout":
             sessoes.pop(token, None)
             auditoria("logout", s["usuario"])
