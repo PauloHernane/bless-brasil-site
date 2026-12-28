@@ -570,7 +570,10 @@ class Handler(BaseHTTPRequestHandler):
                 "streamer_bonus_por_porcentagem": 1,
                 "streamer_comissao_maxima": 20,
                 "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
-                "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir")})
+                "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
+                "tickets_jogo_discord": True,
+                "tickets_jogo_intervalo_seg": int(os.environ.get(
+                    "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -783,6 +786,7 @@ if __name__ == "__main__":
     try:
         import discord_painel
         discord_painel.iniciar_agendador_recrutamento()
+        discord_painel.iniciar_sincronizacao_tickets_jogo()
         import ia_discord
         ia_discord.iniciar_ia()
         print("Agendador de recrutamento ligado (anuncio a cada 30 min "

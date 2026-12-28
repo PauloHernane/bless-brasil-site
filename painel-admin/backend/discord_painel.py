@@ -277,10 +277,30 @@ def db():
     for nome_c, tipo_c in (("protocolo", "INTEGER"),
                            ("reivindicado_por", "TEXT"),
                            ("reivindicado_em", "INTEGER"),
-                           ("perguntas", "TEXT")):
+                           ("perguntas", "TEXT"),
+                           ("origem", "TEXT NOT NULL DEFAULT 'discord'"),
+                           ("origem_id", "TEXT"),
+                           ("contexto", "TEXT"),
+                           ("atualizado_em", "INTEGER"),
+                           ("discord_publicado_em", "INTEGER"),
+                           ("log_publicado_em", "INTEGER"),
+                           ("fila_publicada_em", "INTEGER"),
+                           ("sincronizado_jogo_em", "INTEGER")):
         if nome_c not in colunas_tkt:
             con.execute(
                 f"ALTER TABLE tickets_players ADD COLUMN {nome_c} {tipo_c}")
+    for indice in (
+            """CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_origem_id
+               ON tickets_players(origem_id)
+               WHERE origem_id IS NOT NULL AND origem_id<>''""",
+            """CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_protocolo
+               ON tickets_players(protocolo) WHERE protocolo IS NOT NULL"""):
+        try:
+            con.execute(indice)
+        except sqlite3.IntegrityError:
+            # Banco antigo com duplicidade nao pode derrubar o backend;
+            # a reserva nova usa BEGIN IMMEDIATE e nao cria outra.
+            pass
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -1373,100 +1393,197 @@ def _discord_rest(metodo, caminho, corpo=None, motivo="Ticket Bless Brasil"):
 
 def _overwrites_ticket(user_id):
     ver = 1024 | 2048 | 65536 | 32768 | 64  # ver, enviar, historico, anexar, reagir
-    ow = [{"id": GUILD_ID, "type": 0, "allow": "0", "deny": "1024"},
-          {"id": str(user_id), "type": 1, "allow": str(ver), "deny": "0"}]
+    ow = [{"id": GUILD_ID, "type": 0, "allow": "0", "deny": "1024"}]
+    if user_id:
+        ow.append({"id": str(user_id), "type": 1,
+                   "allow": str(ver), "deny": "0"})
     for cargo in sorted(STAFF_ROLE_IDS):
         ow.append({"id": cargo, "type": 0,
                    "allow": str(ver | 8192 | 16384), "deny": "0"})
     return ow
 
 
-def criar_ticket(tipo, nick, descricao, user):
+def _ticket_por_codigo(codigo):
+    with db() as con:
+        return con.execute("SELECT * FROM tickets_players WHERE id=?",
+                           (codigo,)).fetchone()
+
+
+def _publicar_ticket_discord(codigo):
+    """Publica canal/fila/log uma unica vez, sempre com o protocolo
+    ja reservado no banco. Pode ser repetido apos falha/token ausente."""
+    row = _ticket_por_codigo(codigo)
+    if not row or not BOT_TOKEN:
+        return row
+    rotulo = TIPOS_TICKET[row["tipo"]][0]
+    origem_txt = "🎮 ABERTO NO JOGO" if row["origem"] == "jogo" else "💬 ABERTO NO DISCORD"
+    canal_id = row["canal_id"] or ""
+    if not canal_id:
+        try:
+            nome_canal = re.sub(
+                r"[^a-z0-9-]", "-",
+                f"{row['tipo']}-{row['nick'].lower()}-{codigo[4:].lower()}")
+            canal = _discord_rest("POST", f"/guilds/{GUILD_ID}/channels", {
+                "name": nome_canal[:90], "type": 0,
+                "parent_id": TICKET_CATEGORIA_ID,
+                "topic": (f"{rotulo} {protocolo_texto(row)} | {row['nick']} | "
+                          f"PRIORIDADE {row['prioridade']} | {origem_txt} | "
+                          "PRIVADO: JOGADOR + EQUIPE")[:1024],
+                "permission_overwrites": _overwrites_ticket(
+                    row["discord_user_id"]),
+            }, f"Ticket {codigo}")
+            canal_id = str(canal.get("id", ""))
+            if canal_id:
+                with db() as con:
+                    con.execute(
+                        "UPDATE tickets_players SET canal_id=?,"
+                        "discord_publicado_em=?,atualizado_em=? WHERE id=?",
+                        (canal_id, int(time.time()), int(time.time()), codigo))
+                mencao = (f"<@{row['discord_user_id']}> · "
+                          if row["discord_user_id"] else "")
+                _discord_rest("POST", f"/channels/{canal_id}/messages", {
+                    "content": (
+                        f"🎫 **{rotulo} — {protocolo_texto(row)}** · "
+                        f"PRIORIDADE **{row['prioridade']}** · {origem_txt}\n"
+                        f"{mencao}personagem **{row['nick']}**\n\n"
+                        f"❓ **PERGUNTA/RELATO DO JOGADOR:**\n"
+                        f"{row['descricao'][:1500]}\n"
+                        + (f"\n📍 **CONTEXTO DO JOGO:** {row['contexto'][:500]}\n"
+                           if row["contexto"] else "")
+                        + "\n🤖 IA: ticket registrado e triado. **Admin: toque "
+                        "em REIVINDICAR para assumir o atendimento.** "
+                        + ("Jogador: acompanhe pelo mesmo protocolo no jogo "
+                           "com `/meuticket` e responda aqui se tiver Discord."
+                           if row["origem"] == "jogo" else
+                           "Jogador: responda aqui e mande foto/print se tiver.")),
+                    "components": botoes_atendimento(codigo),
+                    "allowed_mentions": (
+                        {"users": [str(row["discord_user_id"])]}
+                        if row["discord_user_id"] else {"parse": []}),
+                }, f"Ticket {codigo}")
+        except Exception:
+            canal_id = canal_id or ""
+    row = _ticket_por_codigo(codigo)
+    if not row["log_publicado_em"]:
+        try:
+            _discord_rest(
+                "POST", f"/channels/{TICKET_HISTORICO_CHANNEL_ID}/messages",
+                {"content": (
+                    f"🎫 **LOG TICKET — {protocolo_texto(row)}**\n"
+                    f"{rotulo} · PRIORIDADE **{row['prioridade']}** · "
+                    f"**{row['nick']}** · {origem_txt}"
+                    + (f" (<@{row['discord_user_id']}>)"
+                       if row["discord_user_id"] else "")
+                    + f"\n❓ PERGUNTA/RELATO: {row['descricao'][:900]}"
+                    + (f"\n📍 CONTEXTO: {row['contexto'][:400]}"
+                       if row["contexto"] else ""))[:1900],
+                 "allowed_mentions": {"parse": []}},
+                "Log de ticket")
+            with db() as con:
+                con.execute("UPDATE tickets_players SET log_publicado_em=? "
+                            "WHERE id=?", (int(time.time()), codigo))
+        except Exception:
+            pass
+    row = _ticket_por_codigo(codigo)
+    if not row["fila_publicada_em"]:
+        try:
+            _discord_rest("POST", f"/channels/{TICKET_LOG_CHANNEL_ID}/messages", {
+                "content": (f"🎫 **NOVO TICKET — {protocolo_texto(row)}** — "
+                            f"{rotulo} · PRIORIDADE **{row['prioridade']}** · "
+                            f"**{row['nick']}** · {origem_txt}"
+                            + (f" (<@{row['discord_user_id']}>)"
+                               if row["discord_user_id"] else "")
+                            + (f" · <#{canal_id}>" if canal_id else
+                               " · sem canal privado (falta token/permissao)")),
+                "components": botoes_atendimento(codigo),
+                "allowed_mentions": {"parse": []},
+            }, f"Ticket {codigo}")
+            with db() as con:
+                con.execute("UPDATE tickets_players SET fila_publicada_em=? "
+                            "WHERE id=?", (int(time.time()), codigo))
+        except Exception:
+            pass
+    return _ticket_por_codigo(codigo)
+
+
+def criar_ticket(tipo, nick, descricao, user=None, origem="discord",
+                 origem_id=None, contexto=""):
     if tipo not in TIPOS_TICKET:
         raise ValueError("categoria de ticket invalida")
+    if origem not in ("discord", "jogo"):
+        raise ValueError("origem de ticket invalida")
+    user = user or {}
     nick = str(nick or "").strip()
-    descricao = str(descricao or "").strip()
+    descricao = " ".join(str(descricao or "").split())
+    contexto = " ".join(str(contexto or "").split())[:500]
+    origem_id = str(origem_id or "").strip().upper() or None
+    if origem == "jogo" and not re.fullmatch(r"JOGO-[A-Z0-9-]{8,48}",
+                                             origem_id or ""):
+        raise ValueError("identificador do ticket do jogo invalido")
     if not NICK_OK.match(nick):
         raise ValueError("NICK INVÁLIDO. USE O PERSONAGEM EXATO Nome_Sobrenome.")
     if len(descricao) < 10:
         raise ValueError("EXPLIQUE MELHOR: MÍNIMO DE 10 LETRAS.")
-    with db() as con:
-        aberto = con.execute(
-            "SELECT id FROM tickets_players WHERE discord_user_id=? "
-            "AND tipo=? AND status='ABERTO'", (str(user.get("id")), tipo)
-        ).fetchone()
+    prioridade = _prioridade_ticket(tipo, descricao)
+    agora = int(time.time())
+    # Reserva atomica: protocolo e codigo nascem uma vez. Reimportar a
+    # mesma fila do jogo devolve exatamente o mesmo ticket/protocolo.
+    con = db()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if origem_id:
+            existente = con.execute(
+                "SELECT * FROM tickets_players WHERE origem_id=?",
+                (origem_id,)).fetchone()
+            if existente:
+                con.commit()
+                row = _publicar_ticket_discord(existente["id"])
+                return row["id"], row["prioridade"], row["canal_id"] or ""
+        if origem == "jogo":
+            aberto = con.execute(
+                "SELECT id,protocolo FROM tickets_players "
+                "WHERE lower(nick)=lower(?) AND tipo=? "
+                "AND status IN ('ABERTO','EM_ATENDIMENTO')",
+                (nick, tipo)).fetchone()
+        else:
+            aberto = con.execute(
+                "SELECT id,protocolo FROM tickets_players "
+                "WHERE discord_user_id=? AND tipo=? "
+                "AND status IN ('ABERTO','EM_ATENDIMENTO')",
+                (str(user.get("id")), tipo)).fetchone()
         if aberto:
             raise ValueError(
                 f"VOCÊ JÁ TEM UM TICKET ABERTO NESSA CATEGORIA: "
-                f"`{aberto['id']}`. AGUARDE A EQUIPE OU FECHE COM A EQUIPE.")
-    codigo = "TKT-" + "".join(secrets.choice(
-        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
-    with db() as con:
-        protocolo = (con.execute(
+                f"PROTOCOLO Nº {int(aberto['protocolo'] or 0):04d} · "
+                f"`{aberto['id']}`. AGUARDE A EQUIPE.")
+        while True:
+            codigo = "TKT-" + "".join(secrets.choice(
+                "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+            if not con.execute("SELECT 1 FROM tickets_players WHERE id=?",
+                               (codigo,)).fetchone():
+                break
+        protocolo = con.execute(
             "SELECT COALESCE(MAX(protocolo),0)+1 AS n FROM tickets_players"
-        ).fetchone()["n"])
-    prioridade = _prioridade_ticket(tipo, descricao)
-    rotulo = TIPOS_TICKET[tipo][0]
-    canal_id = ""
-    if BOT_TOKEN:
-        try:
-            nome_canal = re.sub(r"[^a-z0-9-]", "-",
-                                f"{tipo}-{nick.lower()}-{codigo[4:].lower()}")
-            canal = _discord_rest("POST", f"/guilds/{GUILD_ID}/channels", {
-                "name": nome_canal[:90], "type": 0,
-                "parent_id": TICKET_CATEGORIA_ID,
-                "topic": (f"{rotulo} PROTOCOLO Nº {protocolo:04d} {codigo} "
-                          f"| {nick} | PRIORIDADE {prioridade} | PRIVADO: "
-                          "JOGADOR + EQUIPE")[:1024],
-                "permission_overwrites": _overwrites_ticket(user.get("id")),
-            }, f"Ticket {codigo}")
-            canal_id = str(canal.get("id", ""))
-            if canal_id:
-                _discord_rest("POST", f"/channels/{canal_id}/messages", {
-                    "content": (
-                        f"🎫 **{rotulo} — PROTOCOLO Nº {protocolo:04d} · "
-                        f"`{codigo}`** · PRIORIDADE **{prioridade}**\n"
-                        f"<@{user.get('id')}> · personagem **{nick}**\n\n"
-                        f"❓ **PERGUNTA/RELATO DO JOGADOR:**\n"
-                        f"{descricao[:1500]}\n\n"
-                        "🤖 IA: ticket registrado e triado. **Admin: toque "
-                        "em REIVINDICAR para assumir o atendimento.** "
-                        "Jogador: responda aqui e mande foto/print se tiver."),
-                    "components": botoes_atendimento(codigo),
-                    "allowed_mentions": {"users": [str(user.get("id"))]},
-                }, f"Ticket {codigo}")
-        except Exception:
-            canal_id = ""
-    with db() as con:
+        ).fetchone()["n"]
         con.execute(
             "INSERT INTO tickets_players(id,tipo,nick,descricao,prioridade,"
             "discord_user_id,discord_username,canal_id,status,criado_em,"
-            "protocolo) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            "protocolo,origem,origem_id,contexto,atualizado_em) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (codigo, tipo, nick, descricao[:1000], prioridade,
-             str(user.get("id")), str(user.get("username", "")), canal_id,
-             "ABERTO", int(time.time()), protocolo))
-    auditar(f"discord:{user.get('id')}", "ticket_criado",
-            f"{codigo} protocolo={protocolo} {tipo} {nick} {prioridade} "
-            f"canal={canal_id or '-'}")
-    _log_ticket(
-        f"🎫 **LOG TICKET — PROTOCOLO Nº {protocolo:04d} · `{codigo}`**\n"
-        f"{rotulo} · PRIORIDADE **{prioridade}** · **{nick}** "
-        f"(<@{user.get('id')}>)\n❓ PERGUNTA/RELATO: {descricao[:900]}")
-    try:
-        _discord_rest("POST", f"/channels/{TICKET_LOG_CHANNEL_ID}/messages", {
-            "content": (f"🎫 **NOVO TICKET — PROTOCOLO Nº {protocolo:04d} "
-                        f"· `{codigo}`** — {rotulo} · "
-                        f"PRIORIDADE **{prioridade}** · **{nick}** "
-                        f"(<@{user.get('id')}>)"
-                        + (f" · <#{canal_id}>" if canal_id else
-                           " · sem canal privado (falta token no Render)")),
-            "components": botoes_atendimento(codigo),
-            "allowed_mentions": {"parse": []},
-        }, f"Ticket {codigo}")
+             str(user.get("id") or ""), str(user.get("username", "")), "",
+             "ABERTO", agora, protocolo, origem, origem_id, contexto, agora))
+        con.commit()
     except Exception:
-        pass
-    return codigo, prioridade, canal_id
-
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    auditar(f"{origem}:{user.get('id') or nick}", "ticket_criado",
+            f"{codigo} protocolo={protocolo} {tipo} {nick} {prioridade} "
+            f"origem={origem} origem_id={origem_id or '-'}")
+    row = _publicar_ticket_discord(codigo)
+    return codigo, prioridade, (row["canal_id"] or "") if row else ""
 
 def texto_tickets_abertos(limite=15):
     with db() as con:
@@ -1481,6 +1598,7 @@ def texto_tickets_abertos(limite=15):
     for r in rows:
         linhas.append(
             f"• {protocolo_texto(r)} {TIPOS_TICKET[r['tipo']][0]} · "
+            f"{'🎮 JOGO' if r['origem'] == 'jogo' else '💬 DISCORD'} · "
             f"**{r['prioridade']}** · {r['nick']} — "
             f"{r['descricao'][:60]}"
             + (f" · 🙋 <@{r['reivindicado_por']}>" if r["reivindicado_por"]
@@ -1501,7 +1619,10 @@ def fechar_ticket(codigo, ator):
             return row, "JÁ ESTAVA FECHADO."
         con.execute(
             "UPDATE tickets_players SET status='FECHADO', fechado_por=?, "
-            "fechado_em=? WHERE id=?", (str(ator), int(time.time()), codigo))
+            "fechado_em=?, atualizado_em=? WHERE id=?",
+            (str(ator), int(time.time()), int(time.time()), codigo))
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
     if row["canal_id"] and BOT_TOKEN:
         try:
             corpo = {"permission_overwrites": [
@@ -1529,6 +1650,7 @@ def fechar_ticket(codigo, ator):
         f"{row['descricao'][:600]}"
         + (f"\n💬 PERGUNTAS E RESPOSTAS:\n{row['perguntas'][:900]}"
            if row["perguntas"] else ""))
+    sincronizar_ticket_jogo(codigo)
     return row, "FECHADO E ARQUIVADO (histórico preservado)."
 
 
@@ -1548,8 +1670,10 @@ def reivindicar_ticket(codigo, admin_user):
                 f"JÁ REIVINDICADO POR <@{row['reivindicado_por']}>.")
         con.execute(
             "UPDATE tickets_players SET status='EM_ATENDIMENTO', "
-            "reivindicado_por=?, reivindicado_em=? WHERE id=?",
-            (str(admin_user.get("id")), int(time.time()), codigo))
+            "reivindicado_por=?, reivindicado_em=?, atualizado_em=? "
+            "WHERE id=?",
+            (str(admin_user.get("id")), int(time.time()),
+             int(time.time()), codigo))
         row = con.execute("SELECT * FROM tickets_players WHERE id=?",
                           (codigo,)).fetchone()
     auditar(f"discord:{admin_user.get('id')}", "ticket_reivindicado", codigo)
@@ -1558,16 +1682,20 @@ def reivindicar_ticket(codigo, admin_user):
             _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
                 "content": (f"🙋 **ATENDIMENTO REIVINDICADO** — "
                             f"{protocolo_texto(row)}\n"
-                            f"<@{row['discord_user_id']}>, o admin "
-                            f"<@{admin_user.get('id')}> assumiu seu ticket "
-                            "e vai te responder aqui."),
-                "allowed_mentions": {"users": [str(row["discord_user_id"]),
-                                               str(admin_user.get("id"))]},
+                            + (f"<@{row['discord_user_id']}>, "
+                             if row["discord_user_id"] else
+                             f"**{row['nick']}** (ticket aberto no jogo), ")
+                            + f"o admin <@{admin_user.get('id')}> assumiu "
+                            "seu ticket e vai te responder aqui."),
+                "allowed_mentions": {"users": [
+                    u for u in (str(row["discord_user_id"] or ""),
+                                str(admin_user.get("id"))) if u]},
             }, f"Reivindicar {codigo}")
         except Exception:
             pass
     _log_ticket(f"🙋 **LOG TICKET REIVINDICADO — {protocolo_texto(row)}** "
                 f"por <@{admin_user.get('id')}> · {row['nick']}")
+    sincronizar_ticket_jogo(codigo)
     return row
 
 
@@ -1587,16 +1715,25 @@ def perguntar_ticket(codigo, pergunta, admin_user):
         registro = (f"❓ ADMIN <@{admin_user.get('id')}>: {pergunta[:500]}")
         con.execute(
             "UPDATE tickets_players SET perguntas=COALESCE(perguntas,'') "
-            "|| ? WHERE id=?", (registro + "\n", codigo))
+            "|| ?, atualizado_em=? WHERE id=?",
+            (registro + "\n", int(time.time()), codigo))
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
     if row["canal_id"] and BOT_TOKEN:
         _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
             "content": (f"❓ **PERGUNTA DO ADMIN** — "
                         f"{protocolo_texto(row)}\n"
-                        f"<@{row['discord_user_id']}>, {pergunta[:900]}\n"
-                        "Responda aqui neste canal."),
-            "allowed_mentions": {"users": [str(row["discord_user_id"])]},
+                        + (f"<@{row['discord_user_id']}>, "
+                         if row["discord_user_id"] else
+                         f"**{row['nick']}** (ticket aberto no jogo), ")
+                        + f"{pergunta[:900]}\nResponda aqui neste canal "
+                        "ou pelo jogo com o mesmo protocolo."),
+            "allowed_mentions": (
+                {"users": [str(row["discord_user_id"])]}
+                if row["discord_user_id"] else {"parse": []}),
         }, f"Pergunta {codigo}")
     _log_ticket(f"❓ **LOG PERGUNTA — {protocolo_texto(row)}**\n{registro}")
+    sincronizar_ticket_jogo(codigo)
     return row
 
 
@@ -1612,9 +1749,229 @@ def registrar_resposta_ticket(canal_id, user, conteudo):
         registro = f"💬 JOGADOR {row['nick']}: {str(conteudo)[:500]}"
         con.execute(
             "UPDATE tickets_players SET perguntas=COALESCE(perguntas,'') "
-            "|| ? WHERE id=?", (registro + "\n", row["id"]))
+            "|| ?, atualizado_em=? WHERE id=?",
+            (registro + "\n", int(time.time()), row["id"]))
     _log_ticket(f"💬 **LOG RESPOSTA — {protocolo_texto(row)}**\n{registro}")
     return row
+
+
+
+# ---------------- Sincronizacao jogo <-> Discord ----------------
+# Gamemode grava scriptfiles/TicketsJogo/fila.ini (Total + ticket_N=
+# origem_id) e pendentes/<origem_id>.ini. Backend importa uma vez por
+# origem_id, reserva o MESMO protocolo/codigo do Discord e devolve
+# confirmacoes/<origem_id>.ini + status/<codigo>.ini para o jogo.
+TICKETS_JOGO_INTERVALO_SEG = int(os.environ.get(
+    "TICKETS_JOGO_INTERVALO_SEG", "30"))
+
+
+def _ini_seguro(valor):
+    return " ".join(str(valor or "").split())[:900]
+
+
+def _ini_ticket_jogo(row):
+    perguntas = _ini_seguro((row["perguntas"] or "").replace("\n", " | "))
+    return (
+        f"OrigemId={row['origem_id'] or ''}\r\n"
+        f"Protocolo={int(row['protocolo'] or 0)}\r\n"
+        f"Codigo={row['id']}\r\n"
+        f"Tipo={row['tipo']}\r\n"
+        f"Nick={row['nick']}\r\n"
+        f"Prioridade={row['prioridade']}\r\n"
+        f"Status={row['status']}\r\n"
+        f"CanalDiscord={row['canal_id'] or ''}\r\n"
+        f"ReivindicadoPor={row['reivindicado_por'] or ''}\r\n"
+        f"PerguntasRespostas={perguntas}\r\n"
+        f"CriadoEm={int(row['criado_em'] or 0)}\r\n"
+        f"AtualizadoEm={int(row['atualizado_em'] or row['criado_em'] or 0)}\r\n"
+        f"SincronizadoEm={int(time.time())}\r\n")
+
+
+def sincronizar_ticket_jogo(codigo, escritor=None):
+    """Escreve confirmacao/status no servidor. Sem OptikLink, fica
+    pendente no banco e o agendador tenta de novo (sem duplicar)."""
+    row = _ticket_por_codigo(str(codigo or "").strip().upper())
+    if not row or row["origem"] != "jogo" or not row["origem_id"]:
+        return False
+    escritor = escritor or painel.optik_write
+    if escritor is painel.optik_write and not painel.OPT_KEY:
+        return False
+    conteudo = _ini_ticket_jogo(row).encode()
+    escritor(f"/scriptfiles/TicketsJogo/confirmacoes/{row['origem_id']}.ini",
+             conteudo)
+    escritor(f"/scriptfiles/TicketsJogo/status/{row['id']}.ini", conteudo)
+    with db() as con:
+        con.execute("UPDATE tickets_players SET sincronizado_jogo_em=? "
+                    "WHERE id=?", (int(time.time()), row["id"]))
+    return True
+
+
+def importar_ticket_jogo(dados):
+    tipo = str(dados.get("Tipo", "")).strip().lower()
+    nick = str(dados.get("Nick", "")).strip()
+    descricao = str(dados.get("Descricao", "")).strip()
+    origem_id = str(dados.get("OrigemId", "")).strip().upper()
+    contexto = _ini_seguro(
+        f"level={dados.get('Level','?')} org={dados.get('Org','-')} "
+        f"pos={dados.get('Posicao','-')} interior={dados.get('Interior','0')} "
+        f"mundo={dados.get('Mundo','0')} veiculo={dados.get('Veiculo','-')} "
+        f"hora_jogo={dados.get('Hora','-')}")
+    codigo, prioridade, canal = criar_ticket(
+        tipo, nick, descricao, {}, origem="jogo", origem_id=origem_id,
+        contexto=contexto)
+    sincronizar_ticket_jogo(codigo)
+    row = _ticket_por_codigo(codigo)
+    return {"codigo": codigo, "protocolo": int(row["protocolo"] or 0),
+            "prioridade": prioridade, "canal_id": canal,
+            "status": row["status"]}
+
+
+
+def registrar_resposta_ticket_jogo(origem_id, texto):
+    """Resposta digitada no jogo entra no mesmo ticket/protocolo."""
+    origem_id = str(origem_id or "").strip().upper()
+    texto = " ".join(str(texto or "").split())[:500]
+    if len(texto) < 2:
+        raise ValueError("resposta curta demais")
+    with db() as con:
+        row = con.execute(
+            "SELECT * FROM tickets_players WHERE origem_id=?",
+            (origem_id,)).fetchone()
+        if not row:
+            raise ValueError("ticket do jogo ainda nao sincronizado")
+        if row["status"] == "FECHADO":
+            raise ValueError("ticket ja fechado")
+        registro = f"🎮💬 JOGADOR NO JOGO {row['nick']}: {texto}"
+        if registro in (row["perguntas"] or ""):
+            return row
+        con.execute(
+            "UPDATE tickets_players SET perguntas=COALESCE(perguntas,'') "
+            "|| ?, atualizado_em=? WHERE id=?",
+            (registro + "\n", int(time.time()), row["id"]))
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (row["id"],)).fetchone()
+    if row["canal_id"] and BOT_TOKEN:
+        try:
+            _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
+                "content": (f"🎮💬 **RESPOSTA DO JOGO — "
+                            f"{protocolo_texto(row)}**\n"
+                            f"**{row['nick']}:** {texto}"),
+                "allowed_mentions": {"parse": []},
+            }, f"Resposta jogo {row['id']}")
+        except Exception:
+            pass
+    _log_ticket(f"🎮💬 **LOG RESPOSTA DO JOGO — {protocolo_texto(row)}**\n"
+                f"{registro}")
+    sincronizar_ticket_jogo(row["id"])
+    return row
+
+
+def processar_fila_tickets_jogo(baixar=None, escritor=None):
+    """Importa fila do jogo e republica pendencias dos dois lados."""
+    baixar = baixar or painel.optik_download
+    if baixar is painel.optik_download and not painel.OPT_KEY:
+        return {"importados": [], "erros": ["sem_optiklink"],
+                "sincronizados": 0}
+    importados, erros = [], []
+    try:
+        fila = painel.parse_ini(baixar(
+            "/scriptfiles/TicketsJogo/fila.ini").decode("utf-8", "replace"))
+    except Exception as exc:
+        fila = {}
+        erros.append(f"fila:{type(exc).__name__}")
+    total = 0
+    try:
+        total = max(0, min(int(fila.get("Total", 0)), 500))
+    except (TypeError, ValueError):
+        total = 0
+    for i in range(1, total + 1):
+        origem_id = str(fila.get(f"ticket_{i}", "")).strip().upper()
+        if not re.fullmatch(r"JOGO-[A-Z0-9-]{8,48}", origem_id):
+            continue
+        with db() as con:
+            ja = con.execute(
+                "SELECT id FROM tickets_players WHERE origem_id=?",
+                (origem_id,)).fetchone()
+        if ja:
+            continue
+        try:
+            dados = painel.parse_ini(baixar(
+                f"/scriptfiles/TicketsJogo/pendentes/{origem_id}.ini"
+            ).decode("utf-8", "replace"))
+            dados.setdefault("OrigemId", origem_id)
+            importados.append(importar_ticket_jogo(dados))
+        except Exception as exc:
+            erros.append(f"{origem_id}:{type(exc).__name__}:{exc}"[:180])
+    try:
+        fila_resp = painel.parse_ini(baixar(
+            "/scriptfiles/TicketsJogo/fila_respostas.ini"
+        ).decode("utf-8", "replace"))
+    except Exception:
+        fila_resp = {}
+    try:
+        total_resp = max(0, min(int(fila_resp.get("Total", 0)), 500))
+    except (TypeError, ValueError):
+        total_resp = 0
+    for i in range(1, total_resp + 1):
+        bruto = str(fila_resp.get(f"resposta_{i}", ""))
+        if "|" not in bruto:
+            continue
+        origem_id, texto = bruto.split("|", 1)
+        try:
+            registrar_resposta_ticket_jogo(origem_id, texto)
+        except Exception as exc:
+            erros.append(f"resposta:{origem_id}:{type(exc).__name__}")
+    # Discord sem token/permissao na criacao: tenta publicar de novo.
+    with db() as con:
+        pendentes_discord = [r["id"] for r in con.execute(
+            "SELECT id FROM tickets_players WHERE status IN "
+            "('ABERTO','EM_ATENDIMENTO') AND (canal_id IS NULL OR "
+            "canal_id='' OR log_publicado_em IS NULL OR "
+            "fila_publicada_em IS NULL) ORDER BY protocolo LIMIT 20")]
+        pendentes_jogo = [r["id"] for r in con.execute(
+            "SELECT id FROM tickets_players WHERE origem='jogo' AND "
+            "(sincronizado_jogo_em IS NULL OR sincronizado_jogo_em < "
+            "COALESCE(atualizado_em, criado_em)) ORDER BY protocolo "
+            "LIMIT 50")]
+    for codigo in pendentes_discord:
+        try:
+            _publicar_ticket_discord(codigo)
+        except Exception as exc:
+            erros.append(f"discord:{codigo}:{type(exc).__name__}")
+    sincronizados = 0
+    for codigo in pendentes_jogo:
+        try:
+            if sincronizar_ticket_jogo(codigo, escritor=escritor):
+                sincronizados += 1
+        except Exception as exc:
+            erros.append(f"jogo:{codigo}:{type(exc).__name__}")
+    return {"importados": importados, "erros": erros,
+            "sincronizados": sincronizados}
+
+
+_SINC_TICKETS_INICIADO = False
+
+
+def iniciar_sincronizacao_tickets_jogo():
+    global _SINC_TICKETS_INICIADO
+    if _SINC_TICKETS_INICIADO:
+        return False
+    _SINC_TICKETS_INICIADO = True
+
+    def loop():
+        while True:
+            try:
+                resultado = processar_fila_tickets_jogo()
+                if resultado["importados"] or resultado["sincronizados"]:
+                    print("[tickets-jogo] importados="
+                          f"{len(resultado['importados'])} sincronizados="
+                          f"{resultado['sincronizados']}", flush=True)
+            except Exception as exc:
+                print(f"[tickets-jogo] erro {type(exc).__name__}", flush=True)
+            time.sleep(max(10, TICKETS_JOGO_INTERVALO_SEG))
+
+    threading.Thread(target=loop, daemon=True).start()
+    return True
 
 
 ia_discord.AO_MENSAGEM_TICKET = registrar_resposta_ticket
