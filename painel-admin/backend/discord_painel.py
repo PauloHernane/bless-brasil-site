@@ -3450,6 +3450,13 @@ def _lari_log_escritorio(texto):
 
 lari.LOG_ESCRITORIO = _lari_log_escritorio
 lari.TESTADOR = personagem_testador
+# Mensagem comum do Paulo ("Lari, ...", mencao ou escritorio) tambem
+# chega na Lari pelo gateway; antes so /lari, botao e modal respondiam.
+ia_discord.AO_ORDEM_LARI = lambda ordem, autor_id: (
+    lari.executar_ordem(ordem, origem="discord",
+                        identidade=str(autor_id),
+                        ator=f"discord:{autor_id}"),
+    lari.componentes())
 personagem_testador.LARI_LOG = _lari_log_escritorio
 
 

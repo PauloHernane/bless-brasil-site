@@ -64,6 +64,17 @@ ESTADO = {"gateway": "desligado", "ultimo_evento": None, "mensagens": 0,
           "punicoes": 0, "erro": None}
 # discord_painel registra: guild_id -> registro da org vinculada ou None.
 REDE_GUILD_INFO = None
+# Mensagem comum do Paulo para a Lari ("Lari, status", mencao ao bot ou
+# texto no escritorio dela). discord_painel registra o executor; sem ele,
+# a mensagem comum nao tinha rota e o bot ficava mudo (so /lari respondia).
+AO_ORDEM_LARI = None
+BOT_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
+CANAIS_LARI = {
+    os.environ.get("DISCORD_LARI_COMANDOS_CHANNEL_ID",
+                   "1587168957012381716"),
+    os.environ.get("DISCORD_LARI_ORDENS_CHANNEL_ID",
+                   "1587168982962544892"),
+}
 
 
 def _token():
@@ -558,6 +569,58 @@ def _responder_no_chat(msg, autor):
 AO_MENSAGEM_TICKET = None
 
 
+def _ordem_lari_da_mensagem(msg, eh_paulo):
+    """Ordem em mensagem comum do Paulo, ou None.
+
+    Aceita "Lari, ...", mencao ao bot com texto depois, ou qualquer
+    texto dele nos canais do escritorio da Lari. Outra pessoa nunca
+    entra aqui: a Lari so obedece ao Paulo.
+    """
+    if not eh_paulo or str(msg.get("guild_id")) != str(GUILD_ID):
+        return None
+    content = str(msg.get("content") or "").strip()
+    sem_mencao = re.sub(r"<@!?\d+>", " ", content).strip(" ,:;-")
+    mencionado = any(str(m.get("id")) == str(BOT_ID)
+                     for m in (msg.get("mentions") or []))
+    no_escritorio = str(msg.get("channel_id")) in CANAIS_LARI
+    if no_escritorio and sem_mencao:
+        return sem_mencao
+    if mencionado and sem_mencao:
+        return sem_mencao
+    if re.match(r"(?i)^lari\b", sem_mencao):
+        return sem_mencao
+    return None
+
+
+def _responder_lari(msg, autor, ordem):
+    if AO_ORDEM_LARI is None:
+        return {"ok": True, "lari": "sem executor registrado"}
+    try:
+        resultado = AO_ORDEM_LARI(ordem, str(autor.get("id")))
+        if isinstance(resultado, tuple):
+            texto, componentes = resultado
+        else:
+            texto, componentes = resultado, None
+    except Exception as exc:
+        texto = ("👑 **LARI PRESENTE, PAULO.** Tive um erro interno "
+                 f"({type(exc).__name__}) e nada foi executado. "
+                 "Tenta `/lari status`.")
+        componentes = None
+    payload = {"content": str(texto or "👑 LARI PRESENTE, PAULO.")[:1900],
+               "allowed_mentions": {"users": [str(autor.get("id"))]},
+               "message_reference": {"message_id": str(msg.get("id")),
+                                     "fail_if_not_exists": False}}
+    if componentes:
+        payload["components"] = componentes
+    if configurada():
+        try:
+            _rest("POST", f"/channels/{msg['channel_id']}/messages", payload)
+        except Exception as exc:
+            return {"ok": True, "lari": "erro ao responder",
+                    "erro_resposta": type(exc).__name__}
+    return {"ok": True, "lari": "respondeu", "ordem": ordem[:120]}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -588,6 +651,9 @@ def processar_mensagem(msg):
                 return {"ok": True, "ticket_resposta_registrada": True}
         except Exception:
             pass
+    ordem_lari = _ordem_lari_da_mensagem(msg, eh_paulo)
+    if ordem_lari:
+        return _responder_lari(msg, autor, ordem_lari)
     achado = analisar_mensagem(
         content, len(msg.get("mentions") or []),
         bool(msg.get("mention_everyone")))
