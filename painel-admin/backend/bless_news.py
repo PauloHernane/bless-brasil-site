@@ -29,6 +29,11 @@ DB_PATH = Path(os.environ.get("DISCORD_PAINEL_DB", STATE / "discord-painel.db"))
 
 CHANNEL_ID = os.environ.get("DISCORD_BLESS_NEWS_CHANNEL_ID",
                             "1586956385822965791")  # BLESS-NEWS
+ATUALIZACOES_CHANNEL_ID = os.environ.get(
+    "DISCORD_ATUALIZACOES_CHANNEL_ID", "1586021676632776865")
+SITE_URL = os.environ.get(
+    "BLESS_SITE_URL", "https://paulohernane.github.io/bless-brasil-site/")
+_anunciador_cidade = None
 ATIVA = os.environ.get("BLESS_NEWS_IA_ATIVA", "1") == "1"
 INTERVALO_SEG = max(300, int(os.environ.get("BLESS_NEWS_INTERVALO_MIN", "30")) * 60)
 URGENTE_SEG = max(60, int(os.environ.get("BLESS_NEWS_URGENTE_MIN", "5")) * 60)
@@ -93,6 +98,9 @@ def db():
         criado_em INTEGER NOT NULL, publicado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS bless_news_estado(
         chave TEXT PRIMARY KEY, valor TEXT)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS bless_news_publicacoes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, publicado_em INTEGER NOT NULL,
+        itens TEXT NOT NULL, resumo TEXT NOT NULL)""")
     return con
 
 
@@ -169,6 +177,7 @@ def montar_payload(rows):
             "title": "📰 BLESS NEWS",
             "description": "\n".join(linhas)[:4000],
             "color": 0xFF8F00,
+            "url": SITE_URL + "#novidades",
             "footer": {"text": "BLESS NEWS • BLESS BRASIL ROLEPLAY • "
                                "JORNALISMO DA CIDADE"},
         }],
@@ -180,12 +189,12 @@ def montar_payload(rows):
     return payload
 
 
-def _postar(payload):
+def _postar(payload, channel_id=None):
     token = _token()
     if not token:
         return False
     req = urllib.request.Request(
-        f"https://discord.com/api/v10/channels/{CHANNEL_ID}/messages",
+        f"https://discord.com/api/v10/channels/{channel_id or CHANNEL_ID}/messages",
         data=json.dumps(payload).encode(), method="POST")
     req.add_header("Authorization", token)
     req.add_header("Content-Type", "application/json")
@@ -201,7 +210,29 @@ def _postar(payload):
         return False
 
 
-def processar(agora=None, poster=None, forcar=False):
+def _itens_publicos(rows):
+    return [{"emoji": emoji, "rotulo": rotulo, "titulo": titulo,
+             "descricao": descricao}
+            for _, emoji, rotulo, titulo, descricao in _agrupar(rows)]
+
+
+def _resumo_cidade(itens):
+    partes = [f"{i['rotulo']}: {i['titulo']}" for i in itens[:3]]
+    return limpar("BLESS NEWS: " + " | ".join(partes), 160)
+
+
+def feed_publico(limite=10):
+    """Boletins publicados para o site (sem dado pessoal, sem IP)."""
+    with db() as con:
+        rows = con.execute(
+            "SELECT publicado_em, itens FROM bless_news_publicacoes "
+            "ORDER BY id DESC LIMIT ?", (max(1, min(30, int(limite))),)).fetchall()
+    return {"fonte": "BLESS NEWS", "site": SITE_URL,
+            "boletins": [{"publicado_em": r["publicado_em"],
+                          "itens": json.loads(r["itens"])} for r in rows]}
+
+
+def processar(agora=None, poster=None, forcar=False, anunciador_cidade=None):
     """Publica boletim se houver evento e o intervalo anti-spam permitir."""
     if not ATIVA:
         return {"publicado": False, "motivo": "desativada"}
@@ -219,16 +250,35 @@ def processar(agora=None, poster=None, forcar=False):
             return {"publicado": False, "motivo": "anti-spam",
                     "pendentes": len(rows)}
         payload = montar_payload(rows)
+        poster_real = poster is None
         poster = poster or _postar
         if not poster(payload):
             return {"publicado": False, "motivo": "sem token ou Discord recusou",
                     "pendentes": len(rows)}
+        # Simultaneo: canal de atualizacoes + feed do site + cidade.
+        itens = _itens_publicos(rows)
+        resumo = _resumo_cidade(itens)
+        atualizacoes_ok = False
+        if poster_real and ATUALIZACOES_CHANNEL_ID != CHANNEL_ID:
+            atualizacoes_ok = _postar(payload, ATUALIZACOES_CHANNEL_ID)
+        con.execute(
+            "INSERT INTO bless_news_publicacoes(publicado_em,itens,resumo) "
+            "VALUES(?,?,?)",
+            (agora, json.dumps(itens, ensure_ascii=False), resumo))
         chaves = [r["chave"] for r in rows]
         con.executemany(
             "UPDATE bless_news_fila SET publicado_em=? WHERE chave=?",
             [(agora, c) for c in chaves])
         _estado_set(con, "ultima_publicacao", agora)
-        return {"publicado": True, "eventos": len(rows)}
+    cidade_ok = False
+    anunciador = anunciador_cidade or _anunciador_cidade
+    if anunciador:
+        try:
+            cidade_ok = bool(anunciador(resumo))
+        except Exception:
+            cidade_ok = False
+    return {"publicado": True, "eventos": len(rows), "site": True,
+            "atualizacoes_discord": atualizacoes_ok, "cidade": cidade_ok}
 
 
 # ---------------- Coletores ----------------
@@ -395,9 +445,11 @@ def status():
 _iniciada = False
 
 
-def iniciar(coletor_cidade=None):
+def iniciar(coletor_cidade=None, anunciador_cidade=None):
     """Thread: coleta cidade+Discord a cada minuto e publica o boletim."""
-    global _iniciada
+    global _iniciada, _anunciador_cidade
+    if anunciador_cidade:
+        _anunciador_cidade = anunciador_cidade
     if _iniciada or not ATIVA:
         return
     _iniciada = True

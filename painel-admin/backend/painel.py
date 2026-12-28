@@ -531,10 +531,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def responder(self, codigo, obj, tipo="application/json"):
+    def responder(self, codigo, obj, tipo="application/json", extras=None):
         corpo = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(codigo)
         self.send_header("Content-Type", tipo + "; charset=utf-8")
+        for chave, valor in (extras or {}).items():
+            self.send_header(chave, valor)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -576,8 +578,15 @@ class Handler(BaseHTTPRequestHandler):
                 "tickets_jogo_discord": True,
                 "rede_orgs_discord": True, "bate_ponto": True,
                 "bless_news_ia": True, "musica_spotify": True,
+                "bless_news_site_discord_cidade": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
+        if rota == "/bless-news.json":
+            import bless_news
+            return self.responder(200, bless_news.feed_publico(), extras={
+                "Access-Control-Allow-Origin":
+                    "https://paulohernane.github.io",
+                "Cache-Control": "public, max-age=60"})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -806,8 +815,11 @@ if __name__ == "__main__":
         import musica_discord
         musica_discord.iniciar_player()
         import bless_news
-        bless_news.iniciar(lambda: (eventos_ponte(),
-                                    (status_ponte() or {}).get("online", 0)))
+        bless_news.iniciar(
+            lambda: (eventos_ponte(),
+                     (status_ponte() or {}).get("online", 0)),
+            anunciador_cidade=lambda texto: executar_acao(
+                "anuncio", "", texto, "Bless News", "BlessNews").get("ok"))
         print("Agendador de recrutamento ligado (anuncio a cada 30 min "
               "para org/faccao solta).")
     except Exception as exc:

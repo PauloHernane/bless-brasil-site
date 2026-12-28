@@ -149,6 +149,7 @@
 <section id="novidades">
   <h2>🔥 <em>Novidades</em> da cidade</h2>
   <p class="sub">O que entrou nas últimas atualizações do Bless Brasil:</p>
+  <div id="bless-news" class="cards" aria-live="polite"></div>
   <div class="cards">
     <div class="card"><h3>🎆 Réveillon na Praia</h3><p>Dia <b>31/12</b> na Praia do Rio: contagem regressiva em letras grandes, fogos à meia-noite, sorteio entre quem estiver online e <b>12 presentes escondidos</b> pela cidade.</p></div>
     <div class="card"><h3>🎙️ Rádio de voz novo</h3><p>Voz por organização e COPOM. Abaixo do <b>level 3</b> você ouve e digita no rádio; do level 3 pra cima, fala segurando o botão de voz.</p></div>
@@ -169,7 +170,7 @@
     <div class="org" style="border-color:#e01e2b"><b>🏥 Hospital</b><span>Atendimento e resgate de quem cair.</span></div>
     <div class="org" style="border-color:#9333ea"><b>🟣 Roxos</b><span>Território e respeito na favela.</span></div>
     <div class="org" style="border-color:#16a34a"><b>🟢 Verdes</b><span>Disputa de território palmo a palmo.</span></div>
-    <div class="org" style="border-color:#f97316"><b>📺 Rio News</b><span>Jornalismo ao vivo do que acontece.</span></div>
+    <div class="org" style="border-color:#f97316"><b>📺 Bless News</b><span>Jornalismo ao vivo do que acontece.</span></div>
     <div class="org" style="border-color:#06b6d4"><b>🌊 Litoral</b><span>A galera da praia e do calçadão.</span></div>
   </div>
   <div class="cards" style="margin-top:22px">
@@ -252,6 +253,23 @@ function copiarIP(btn){
   else fallback();
   function fallback(){var ta=document.createElement('textarea');ta.value=ip;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){prompt('Copie o IP:',ip);}document.body.removeChild(ta);}
 }
+// Bless News: mesmo boletim do Discord e da cidade, direto do backend.
+fetch('https://bless-brasil-painel-admin.onrender.com/bless-news.json')
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(d){
+    if(!d||!d.boletins||!d.boletins.length)return;
+    var box=document.getElementById('bless-news');box.innerHTML='';
+    d.boletins.slice(0,3).forEach(function(b){
+      (b.itens||[]).slice(0,4).forEach(function(i){
+        var card=document.createElement('div');card.className='card';
+        var h=document.createElement('h3');
+        h.textContent=(i.emoji||'📰')+' BLESS NEWS • '+(i.rotulo||'CIDADE');
+        var p=document.createElement('p');
+        p.textContent=i.titulo+(i.descricao?' — '+i.descricao:'');
+        card.appendChild(h);card.appendChild(p);box.appendChild(card);
+      });
+    });
+  }).catch(function(){});
 </script>
 </body>
 </html>
