@@ -36,6 +36,12 @@ services:
         value: punir
       - key: DISCORD_IA_LOG_CHANNEL_ID
         value: "1586131476238569523"
+      - key: BLESS_NEWS_IA_ATIVA
+        value: "1"
+      - key: DISCORD_BLESS_NEWS_CHANNEL_ID
+        value: "1586956385822965791"
+      - key: BLESS_NEWS_INTERVALO_MIN
+        value: "30"
       - key: DISCORD_ANUNCIOS_CHANNEL_ID
         value: "1586159375544881273"
       - key: DISCORD_FORMULARIOS_CHANNEL_ID

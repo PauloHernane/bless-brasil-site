@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+"""IA Bless News: publica acontecimentos relevantes da cidade e do Discord.
+
+Regras:
+- Todo boletim sai com @here, sem IP e sem dados pessoais.
+- Eventos entram numa fila deduplicada e sao agrupados num boletim,
+  no maximo 1 a cada BLESS_NEWS_INTERVALO_MIN (padrao 30 min).
+- Evento urgente (prioridade >= 90) pode sair antes, respeitando
+  BLESS_NEWS_URGENTE_MIN (padrao 5 min) entre publicacoes.
+- Nada de spam: entrada/saida de jogador, ticket, compra e punicao
+  viram resumo agregado, sem detalhes privados.
+- Sem DISCORD_BOT_TOKEN no host, a fila fica guardada e nada quebra.
+"""
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
+STATE.mkdir(parents=True, exist_ok=True)
+DB_PATH = Path(os.environ.get("DISCORD_PAINEL_DB", STATE / "discord-painel.db"))
+
+CHANNEL_ID = os.environ.get("DISCORD_BLESS_NEWS_CHANNEL_ID",
+                            "1586956385822965791")  # BLESS-NEWS
+ATIVA = os.environ.get("BLESS_NEWS_IA_ATIVA", "1") == "1"
+INTERVALO_SEG = max(300, int(os.environ.get("BLESS_NEWS_INTERVALO_MIN", "30")) * 60)
+URGENTE_SEG = max(60, int(os.environ.get("BLESS_NEWS_URGENTE_MIN", "5")) * 60)
+MAX_EVENTOS = 8
+
+IP_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b")
+CONVITE_RE = re.compile(r"(?:https?://)?(?:discord\.gg|discord\.com/invite)/\S+", re.I)
+EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
+CPF_RE = re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
+FONE_RE = re.compile(r"\b\(?\d{2}\)?\s?9\d{4}-?\d{4}\b")
+MENCAO_RE = re.compile(r"<@[!&]?\d+>|@everyone|@here", re.I)
+
+# tipo -> (emoji, rotulo, prioridade padrao, agrega?)
+TIPOS = {
+    "cidade_online": ("🏙️", "CIDADE", 70, False),
+    "cidade_movimento": ("🚶", "MOVIMENTO NA CIDADE", 40, True),
+    "cidade_evento": ("🎉", "EVENTO NA CIDADE", 90, False),
+    "governo": ("🏛️", "GOVERNO", 80, False),
+    "recrutamento": ("📝", "RECRUTAMENTO", 75, False),
+    "lider_entrevista": ("👑", "LIDERANÇA", 70, False),
+    "cadastro_aprovado": ("✅", "NOVO CIDADÃO", 45, True),
+    "streamer_aprovado": ("📺", "STREAMER OFICIAL", 65, False),
+    "live": ("🔴", "AO VIVO", 85, False),
+    "rede_org": ("🌐", "REDE DAS ORGANIZAÇÕES", 70, False),
+    "tickets_resumo": ("🎫", "ATENDIMENTO", 35, True),
+    "compras_resumo": ("🛒", "LOJA BLESS", 35, True),
+    "moderacao_resumo": ("🛡️", "MODERAÇÃO", 35, True),
+    "ponto_resumo": ("🕐", "SERVIÇO NA CIDADE", 35, True),
+    "anuncio": ("📢", "COMUNICADO", 85, False),
+}
+
+
+def _token():
+    bruto = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not bruto:
+        return ""
+    return bruto if bruto.lower().startswith("bot ") else "Bot " + bruto
+
+
+def configurada():
+    return ATIVA and bool(_token())
+
+
+def limpar(texto, limite=240):
+    texto = str(texto or "")
+    texto = IP_RE.sub("", texto)
+    texto = CONVITE_RE.sub("", texto)
+    texto = EMAIL_RE.sub("", texto)
+    texto = CPF_RE.sub("", texto)
+    texto = FONE_RE.sub("", texto)
+    texto = MENCAO_RE.sub("", texto)
+    texto = re.sub(r"\s+", " ", texto).strip(" -|•")
+    return texto[:limite]
+
+
+def db():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.execute("""CREATE TABLE IF NOT EXISTS bless_news_fila(
+        chave TEXT PRIMARY KEY, tipo TEXT NOT NULL, titulo TEXT NOT NULL,
+        descricao TEXT, fonte TEXT, prioridade INTEGER NOT NULL,
+        criado_em INTEGER NOT NULL, publicado_em INTEGER)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS bless_news_estado(
+        chave TEXT PRIMARY KEY, valor TEXT)""")
+    return con
+
+
+def _estado_get(con, chave, padrao=None):
+    row = con.execute("SELECT valor FROM bless_news_estado WHERE chave=?",
+                      (chave,)).fetchone()
+    return row["valor"] if row else padrao
+
+
+def _estado_set(con, chave, valor):
+    con.execute("INSERT INTO bless_news_estado(chave,valor) VALUES(?,?) "
+                "ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+                (chave, str(valor)))
+
+
+def registrar_evento(tipo, titulo, descricao="", fonte="discord",
+                     prioridade=None, chave=None, agora=None):
+    """Enfileira evento relevante. Retorna True se entrou (sem duplicar)."""
+    if tipo not in TIPOS:
+        return False
+    titulo, descricao = limpar(titulo, 140), limpar(descricao, 300)
+    if not titulo:
+        return False
+    agora = int(agora or time.time())
+    prioridade = TIPOS[tipo][2] if prioridade is None else int(prioridade)
+    if not chave:
+        bruto = f"{tipo}|{titulo}|{descricao}|{agora // 3600}"
+        chave = hashlib.sha256(bruto.encode()).hexdigest()[:24]
+    with db() as con:
+        cur = con.execute(
+            "INSERT OR IGNORE INTO bless_news_fila"
+            "(chave,tipo,titulo,descricao,fonte,prioridade,criado_em) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (str(chave)[:120], tipo, titulo, descricao, fonte,
+             prioridade, agora))
+        return cur.rowcount > 0
+
+
+def _agrupar(rows):
+    """Tipos agregaveis viram uma linha-resumo; demais ficam individuais."""
+    itens, grupos = [], {}
+    for r in rows:
+        emoji, rotulo, _, agrega = TIPOS[r["tipo"]]
+        if agrega:
+            grupos.setdefault(r["tipo"], []).append(r)
+        else:
+            itens.append((r["prioridade"], emoji, rotulo,
+                          r["titulo"], r["descricao"] or ""))
+    for tipo, lista in grupos.items():
+        emoji, rotulo, _, _ = TIPOS[tipo]
+        if len(lista) == 1:
+            r = lista[0]
+            itens.append((r["prioridade"], emoji, rotulo,
+                          r["titulo"], r["descricao"] or ""))
+        else:
+            titulos = "; ".join(limpar(r["titulo"], 60) for r in lista[:5])
+            itens.append((max(r["prioridade"] for r in lista), emoji, rotulo,
+                          f"{len(lista)} registros no período", titulos))
+    itens.sort(key=lambda x: -x[0])
+    return itens[:MAX_EVENTOS]
+
+
+def montar_payload(rows):
+    itens = _agrupar(rows)
+    linhas = []
+    for _, emoji, rotulo, titulo, descricao in itens:
+        linha = f"{emoji} **{rotulo}:** {titulo}"
+        if descricao:
+            linha += f" — {descricao}"
+        linhas.append(linha)
+    payload = {
+        "content": "@here\n📰 **BLESS NEWS — ACONTECEU NA CIDADE**",
+        "embeds": [{
+            "title": "📰 BLESS NEWS",
+            "description": "\n".join(linhas)[:4000],
+            "color": 0xFF8F00,
+            "footer": {"text": "BLESS NEWS • BLESS BRASIL ROLEPLAY • "
+                               "JORNALISMO DA CIDADE"},
+        }],
+        "allowed_mentions": {"parse": ["everyone"]},
+    }
+    # Trava final: nenhum IP/dado pessoal escapa, mesmo vindo da fila.
+    texto = json.dumps(payload, ensure_ascii=False)
+    assert not IP_RE.search(texto.replace("@here", "")), "IP no boletim"
+    return payload
+
+
+def _postar(payload):
+    token = _token()
+    if not token:
+        return False
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/channels/{CHANNEL_ID}/messages",
+        data=json.dumps(payload).encode(), method="POST")
+    req.add_header("Authorization", token)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("User-Agent", "DiscordBot (BlessBrasil, 1.0)")
+    req.add_header("X-Audit-Log-Reason", "Bless News IA")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            raise RuntimeError("redirect recusado")
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=20) as r:
+            return r.status in (200, 201)
+    except (urllib.error.URLError, RuntimeError, TimeoutError):
+        return False
+
+
+def processar(agora=None, poster=None, forcar=False):
+    """Publica boletim se houver evento e o intervalo anti-spam permitir."""
+    if not ATIVA:
+        return {"publicado": False, "motivo": "desativada"}
+    agora = int(agora or time.time())
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM bless_news_fila WHERE publicado_em IS NULL "
+            "ORDER BY prioridade DESC, criado_em ASC LIMIT 40").fetchall()
+        if not rows:
+            return {"publicado": False, "motivo": "fila vazia"}
+        ultima = int(_estado_get(con, "ultima_publicacao", "0") or 0)
+        urgente = any(r["prioridade"] >= 90 for r in rows)
+        espera = URGENTE_SEG if urgente else INTERVALO_SEG
+        if not forcar and ultima and agora - ultima < espera:
+            return {"publicado": False, "motivo": "anti-spam",
+                    "pendentes": len(rows)}
+        payload = montar_payload(rows)
+        poster = poster or _postar
+        if not poster(payload):
+            return {"publicado": False, "motivo": "sem token ou Discord recusou",
+                    "pendentes": len(rows)}
+        chaves = [r["chave"] for r in rows]
+        con.executemany(
+            "UPDATE bless_news_fila SET publicado_em=? WHERE chave=?",
+            [(agora, c) for c in chaves])
+        _estado_set(con, "ultima_publicacao", agora)
+        return {"publicado": True, "eventos": len(rows)}
+
+
+# ---------------- Coletores ----------------
+
+def _tabela_existe(con, nome):
+    return bool(con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (nome,)).fetchone())
+
+
+def coletar_discord(agora=None):
+    """Le o banco do backend e enfileira o que e noticia (sem privado)."""
+    agora = int(agora or time.time())
+    novos = 0
+    with db() as con:
+        cursor = _estado_get(con, "cursor_discord")
+        if cursor is None:  # primeira vez: nao publica o passado
+            _estado_set(con, "cursor_discord", agora)
+            return 0
+        desde = int(cursor)
+        consultas = []
+        if _tabela_existe(con, "cadastros_players"):
+            consultas.append((
+                "SELECT nick, organizacao_nome, aprovado_em t "
+                "FROM cadastros_players WHERE status='APROVADO' "
+                "AND aprovado_em>? AND aprovado_em<=?", "cadastro_aprovado",
+                lambda r: (f"{r['nick']} entrou para "
+                           f"{r['organizacao_nome'] or 'a cidade'}", "")))
+        if _tabela_existe(con, "streamers_cadastro"):
+            consultas.append((
+                "SELECT nick, plataforma, criado_em t FROM streamers_cadastro "
+                "WHERE status='APROVADO' AND criado_em>? AND criado_em<=?",
+                "streamer_aprovado",
+                lambda r: (f"{r['nick']} é o novo streamer oficial",
+                           r["plataforma"] or "")))
+        if _tabela_existe(con, "candidaturas_lider"):
+            consultas.append((
+                "SELECT organizacao_nome, fase3_em t FROM candidaturas_lider "
+                "WHERE status='AGUARDANDO_ENTREVISTA' AND fase3_em>? "
+                "AND fase3_em<=?", "lider_entrevista",
+                lambda r: (f"Candidato a líder de {r['organizacao_nome']} "
+                           "passou nas 3 fases e vai para a entrevista", "")))
+        if _tabela_existe(con, "recrutamento_config"):
+            consultas.append((
+                "SELECT organizacao_id, atualizado_em t "
+                "FROM recrutamento_config WHERE aberto=1 AND anunciar=1 "
+                "AND atualizado_em>? AND atualizado_em<=?", "recrutamento",
+                lambda r: (f"Recrutamento de líder aberto: "
+                           f"{str(r['organizacao_id']).replace('-', ' ').title()}",
+                           "Formulário + prova 90% + entrevista")))
+        if _tabela_existe(con, "rede_orgs"):
+            consultas.append((
+                "SELECT organizacao_id, atualizado_em t FROM rede_orgs "
+                "WHERE status='VINCULADO' AND atualizado_em>? "
+                "AND atualizado_em<=?", "rede_org",
+                lambda r: (f"Discord de {str(r['organizacao_id']).replace('-', ' ').title()} "
+                           "interligado ao geral", "")))
+        if _tabela_existe(con, "tickets_players"):
+            consultas.append((
+                "SELECT COUNT(*) qtd, MAX(fechado_em) t FROM tickets_players "
+                "WHERE fechado_em>? AND fechado_em<=? HAVING qtd>0",
+                "tickets_resumo",
+                lambda r: (f"{r['qtd']} ticket(s) atendido(s) e fechado(s)", "")))
+        if _tabela_existe(con, "pedidos_manuais"):
+            consultas.append((
+                "SELECT COUNT(*) qtd, MAX(confirmado_em) t "
+                "FROM pedidos_manuais WHERE confirmado_em>? "
+                "AND confirmado_em<=? HAVING qtd>0", "compras_resumo",
+                lambda r: (f"{r['qtd']} compra(s) Pix confirmada(s) na loja", "")))
+        if _tabela_existe(con, "ia_punicoes"):
+            consultas.append((
+                "SELECT COUNT(*) qtd, MAX(criado_em) t FROM ia_punicoes "
+                "WHERE criado_em>? AND criado_em<=? HAVING qtd>0",
+                "moderacao_resumo",
+                lambda r: (f"IA moderadora atuou em {r['qtd']} caso(s)", "")))
+        if _tabela_existe(con, "auditoria_discord"):
+            consultas.append((
+                "SELECT detalhe, hora t FROM auditoria_discord "
+                "WHERE acao='live_anunciada' AND hora>? AND hora<=?",
+                "live", lambda r: (f"{r['detalhe']} entrou ao vivo", "")))
+            consultas.append((
+                "SELECT detalhe, hora t FROM auditoria_discord "
+                "WHERE acao='anuncio' AND hora>? AND hora<=?",
+                "anuncio", lambda r: (str(r["detalhe"]), "")))
+        for sql, tipo, montar in consultas:
+            for r in con.execute(sql, (desde, agora)).fetchall():
+                titulo, descricao = montar(r)
+                chave = hashlib.sha256(
+                    f"{tipo}|{titulo}|{r['t']}".encode()).hexdigest()[:24]
+                # registrar fora desta conexao para nao travar o cursor
+                novos += 1 if _registrar_na_conexao(
+                    con, tipo, titulo, descricao, chave, agora) else 0
+        _estado_set(con, "cursor_discord", agora)
+    return novos
+
+
+def _registrar_na_conexao(con, tipo, titulo, descricao, chave, agora):
+    titulo, descricao = limpar(titulo, 140), limpar(descricao, 300)
+    if not titulo:
+        return False
+    cur = con.execute(
+        "INSERT OR IGNORE INTO bless_news_fila"
+        "(chave,tipo,titulo,descricao,fonte,prioridade,criado_em) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (chave, tipo, titulo, descricao, "discord", TIPOS[tipo][2], agora))
+    return cur.rowcount > 0
+
+
+def coletar_cidade(eventos, online, agora=None):
+    """Eventos da ponte do jogo: movimento agregado + marco de online."""
+    agora = int(agora or time.time())
+    novos = 0
+    with db() as con:
+        cursor = _estado_get(con, "cursor_cidade")
+        linhas = [l for l in (eventos or []) if l.strip()]
+        if cursor is None:
+            _estado_set(con, "cursor_cidade", len(linhas))
+            _estado_set(con, "pico_online", int(online or 0))
+            return 0
+        desde = int(cursor)
+        if desde > len(linhas):  # log rotacionou
+            desde = 0
+        novas = linhas[desde:]
+        _estado_set(con, "cursor_cidade", len(linhas))
+        entraram = []
+        for linha in novas:
+            m = re.search(r"\bentrou\s+([A-Za-z0-9_.[\]]+)", linha)
+            if m:
+                entraram.append(m.group(1))
+        if entraram:
+            nomes = ", ".join(entraram[:5])
+            novos += 1 if _registrar_na_conexao(
+                con, "cidade_movimento",
+                f"{len(entraram)} cidadão(ões) entraram na cidade",
+                nomes, hashlib.sha256(
+                    f"mov|{desde}|{len(linhas)}".encode()).hexdigest()[:24],
+                agora) else 0
+        online = int(online or 0)
+        pico = int(_estado_get(con, "pico_online", "0") or 0)
+        for marco in (5, 10, 15, 20, 30, 40, 50):
+            if pico < marco <= online:
+                novos += 1 if _registrar_na_conexao(
+                    con, "cidade_online",
+                    f"Cidade cheia: {online} jogadores online agora",
+                    f"Marco de {marco} online alcançado",
+                    f"marco-online-{marco}-{agora // 86400}", agora) else 0
+        if online > pico:
+            _estado_set(con, "pico_online", online)
+    return novos
+
+
+def status():
+    with db() as con:
+        pendentes = con.execute(
+            "SELECT COUNT(*) c FROM bless_news_fila "
+            "WHERE publicado_em IS NULL").fetchone()["c"]
+        ultima = int(_estado_get(con, "ultima_publicacao", "0") or 0)
+    return {"ativa": ATIVA, "configurada": configurada(),
+            "canal": CHANNEL_ID, "pendentes": pendentes,
+            "ultima_publicacao": ultima,
+            "intervalo_min": INTERVALO_SEG // 60}
+
+
+_iniciada = False
+
+
+def iniciar(coletor_cidade=None):
+    """Thread: coleta cidade+Discord a cada minuto e publica o boletim."""
+    global _iniciada
+    if _iniciada or not ATIVA:
+        return
+    _iniciada = True
+
+    def loop():
+        while True:
+            try:
+                coletar_discord()
+                if coletor_cidade:
+                    eventos, online = coletor_cidade()
+                    coletar_cidade(eventos, online)
+                processar()
+            except Exception:
+                pass
+            time.sleep(60)
+
+    threading.Thread(target=loop, daemon=True, name="bless-news").start()
