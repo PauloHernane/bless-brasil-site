@@ -575,7 +575,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
                 "tickets_jogo_discord": True,
                 "rede_orgs_discord": True, "bate_ponto": True,
-                "bless_news_ia": True,
+                "bless_news_ia": True, "musica_spotify": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
@@ -803,6 +803,8 @@ if __name__ == "__main__":
         discord_painel.iniciar_sincronizacao_ponto_jogo()
         import ia_discord
         ia_discord.iniciar_ia()
+        import musica_discord
+        musica_discord.iniciar_player()
         import bless_news
         bless_news.iniciar(lambda: (eventos_ponte(),
                                     (status_ponte() or {}).get("online", 0)))

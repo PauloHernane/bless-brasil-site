@@ -35,6 +35,7 @@ from pathlib import Path
 
 import bate_ponto
 import ia_discord
+import musica_discord
 import painel
 import pix_direto
 import stone_pix
@@ -2320,6 +2321,20 @@ def _rede_comandos_guild(guild_id):
             [opt("organizacao", "Organizacao ou faccao", escolhas=orgs)],
             admin=True),
         cmd("loja", "Catalogo da loja Pix do Discord geral"),
+        cmd("tocar", "🎵 Tocar radio legal na sala SPOTIFY",
+            [opt("estacao", "Estacao de radio", obrig=False,
+                 escolhas=[(e["name"], e["value"])
+                           for e in musica_discord.ESCOLHAS_ESTACAO]),
+             opt("link", "Link direto de radio/audio", obrig=False)]),
+        cmd("fila", "🎵 Fila das salas SPOTIFY"),
+        cmd("agora", "🎵 O que esta tocando"),
+        cmd("pular", "⏭️ Pular para a proxima"),
+        cmd("pausar", "⏸️ Pausar a musica"),
+        cmd("continuar", "▶️ Continuar a musica"),
+        cmd("parar-musica", "⏹️ Parar e limpar a fila"),
+        cmd("volume", "🔊 Volume 0 a 100",
+            [opt("volume", "Volume", tipo=4)]),
+        cmd("sair-spotify", "⏹️ Bot sai da sala SPOTIFY"),
     ]
     return _discord_rest(
         "PUT", f"/applications/{APP_ID}/guilds/{guild_id}/commands",
@@ -2727,6 +2742,32 @@ def tratar_comando(interacao):
     ator = f"discord:{user.get('id')}"
 
 
+    if nome in ("tocar", "fila", "agora", "pular", "pausar", "continuar",
+                "parar-musica", "volume", "sair-spotify"):
+        guild_id = str(interacao.get("guild_id") or GUILD_ID)
+        try:
+            if nome == "tocar":
+                quem = (member.get("nick") or user.get("global_name")
+                        or user.get("username") or "jogador")
+                return resposta(musica_discord.pedir(
+                    guild_id, user.get("id"), quem,
+                    estacao=opts.get("estacao"), link=opts.get("link")))
+            if nome in ("fila", "agora"):
+                return resposta(musica_discord.sala(guild_id).texto())
+            if nome == "pular":
+                return resposta(musica_discord.pular(guild_id))
+            if nome == "pausar":
+                return resposta(musica_discord.pausar(guild_id))
+            if nome == "continuar":
+                return resposta(musica_discord.continuar(guild_id))
+            if nome == "parar-musica":
+                return resposta(musica_discord.parar(guild_id))
+            if nome == "sair-spotify":
+                return resposta(musica_discord.parar(guild_id, sair=True))
+            return resposta(musica_discord.definir_volume(
+                guild_id, opts.get("volume")))
+        except ValueError as exc:
+            return resposta("⚠️ " + str(exc))
     if nome == "ponto":
         return resposta(texto_painel_ponto(), components=botoes_ponto())
     if nome in ("ponto-entrar", "ponto-sair", "ponto-pausa", "ponto-status"):
@@ -3797,7 +3838,9 @@ COMANDOS_RAPIDOS = {"ponto", "ponto-entrar", "ponto-sair", "ponto-pausa", "ponto
                     "recrutamento-fechar", "recrutamento-anuncios",
                     "ticket", "meu-ticket", "tickets", "ticket-fechar",
                     "ticket-reivindicar", "ticket-perguntar",
-                    "rede-status", "rede-convite"}
+                    "rede-status", "rede-convite",
+                    "tocar", "fila", "agora", "pular", "pausar",
+                    "continuar", "parar-musica", "volume", "sair-spotify"}
 
 
 def _comando_rapido(nome):
@@ -3865,7 +3908,10 @@ def tratar_interacao(interacao):
         permitidos = {"ticket", "meu-ticket", "tickets", "ticket-fechar",
                       "ticket-reivindicar", "ticket-perguntar", "apelar",
                       "ia-status", "ia-punicoes", "rede-status",
-                      "rede-sincronizar", "cadastro", "loja", "catalogo"}
+                      "rede-sincronizar", "cadastro", "loja", "catalogo",
+                      "tocar", "fila", "agora", "pular", "pausar",
+                      "continuar", "parar-musica", "volume",
+                      "sair-spotify"}
         nome_interacao = interacao.get("data", {}).get("name", "")
         custom_interacao = interacao.get("data", {}).get("custom_id", "")
         if tipo == 2 and nome_interacao not in permitidos:
