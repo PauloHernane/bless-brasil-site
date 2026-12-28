@@ -332,6 +332,10 @@ def conectar_todos(contexto=None, forcar=False):
         ("bot_manutencao", lambda: _probe_local(
             "bot_manutencao", "BOT MANUTENCAO", "bot_manutencao",
             "texto_status", "manutencao do fundador pelo Discord ativa")),
+        ("apk_manutencao", lambda: _probe_local(
+            "apk_manutencao", "Manutencao do APK (pasta privada)",
+            "apk_manutencao", "texto_status",
+            "atualizar e corrigir bugs de varios sistemas")),
         ("avisos_admin", lambda: _probe_local(
             "avisos_admin", "Central de avisos dos admins", "avisos_admin")),
         ("bless_news", lambda: _probe_local(
@@ -428,7 +432,8 @@ def descoberta():
         "escopos": ["read", "write"],
         "sistemas": ["cidade", "optiklink", "discord", "site", "github",
                      "apk", "render", "loja_pix", "guardia",
-                     "bot_manutencao", "avisos_admin", "bless_news",
+                     "bot_manutencao", "apk_manutencao",
+                     "avisos_admin", "bless_news",
                      "jornal", "redacao", "musica", "ia_discord",
                      "tickets", "recrutamento", "streamers", "bate_ponto",
                      "rede_orgs", "arquivo_privado", "jogo_proprio"],

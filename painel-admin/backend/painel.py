@@ -651,6 +651,8 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
                 "bot_manutencao": True,
+                "apk_manutencao": True,
+                "apk_manutencao_privado_fundador": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
         if rota == "/.well-known/bless-ia.json":

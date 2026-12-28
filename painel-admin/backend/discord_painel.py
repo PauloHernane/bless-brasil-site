@@ -33,6 +33,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import apk_manutencao
 import avisos_admin
 import bot_manutencao
 import bate_ponto
@@ -3130,6 +3131,77 @@ ACOES_ADMIN = {
                                     "cargo, canal ou categoria"),
                              _campo("nome_novo", "Nome"),
                              _CONFIRMAR]),
+    "apk-status": ("apk_manutencao",
+                   "📱 MANUTENÇÃO APK — STATUS", 1, True, None),
+    "apk-varredura": ("apk_manutencao",
+                      "🔎 VARREDURA GERAL DOS SISTEMAS", 1, True,
+                      [_CONFIRMAR]),
+    "apk-bugs": ("apk_manutencao", "🐞 BUGS ABERTOS", 2, True, None),
+    "apk-correcoes": ("apk_manutencao",
+                      "🛠️ CORREÇÕES NA FILA", 2, True, None),
+    "apk-log": ("apk_manutencao",
+                "📋 COLAR LOG DO APK", 1, True,
+                [_campo("log", "Cole o LOG DE ENTRADA",
+                        True, "", True)]),
+    "apk-registrar-bug": ("apk_manutencao",
+                          "➕ REGISTRAR BUG DE UM SISTEMA", 3, True,
+                          [_campo("sistema",
+                                  "Sistema: apk/cidade/discord/site/"
+                                  "painel/loja_pix/jornal/musica"),
+                           _campo("titulo", "Bug em poucas palavras"),
+                           _campo("detalhe", "Detalhe do bug",
+                                  False, "", True),
+                           _campo("severidade",
+                                  "baixa/media/alta/critica",
+                                  False)]),
+    "apk-corrigir": ("apk_manutencao",
+                     "✅ CORRIGIR BUG (APROVAR COR-...)", 3, True,
+                     [_campo("codigo", "Código COR-..."),
+                      _CONFIRMAR]),
+    "apk-atualizacao": ("apk_manutencao",
+                        "🔄 PEDIR ATUALIZAÇÃO", 1, True,
+                        [_campo("sistema",
+                                "Sistema: apk/cidade/discord/site/"
+                                "painel/loja_pix/jornal/musica"),
+                         _campo("descricao",
+                                "O que a atualização muda",
+                                True, "", True), _CONFIRMAR]),
+    "apk-versao-teste": ("apk_manutencao",
+                         "🧪 REGISTRAR VERSÃO DE TESTE", 2, True,
+                         [_campo("version_code",
+                                 "VersionCode (ex.: 150)"),
+                          _campo("version_name",
+                                 "VersionName (ex.: build_1.4.5)"),
+                          _campo("url",
+                                 "Link oficial GitHub (opcional)",
+                                 False),
+                          _campo("sha256", "SHA-256 (opcional)",
+                                 False),
+                          _campo("notas", "Notas da versão",
+                                 False, "", True)]),
+    "apk-confirmar-teste": ("apk_manutencao",
+                            "🏙️ CONFIRMAR TESTE NA CIDADE", 3, True,
+                            [_campo("codigo",
+                                    "Versão (ex.: 149 ou APK-149)"),
+                             _campo("entrou",
+                                    "Entrou e andou? SIM ou NAO"),
+                             _CONFIRMAR]),
+    "apk-promover": ("apk_manutencao",
+                     "🚀 PROMOVER VERSÃO TESTADA", 3, True,
+                     [_campo("codigo", "Versão (ex.: APK-149)"),
+                      _CONFIRMAR]),
+    "apk-rollback": ("apk_manutencao",
+                     "↩️ ROLLBACK DE VERSÃO", 4, True,
+                     [_campo("codigo", "Versão (ex.: APK-149)"),
+                      _campo("motivo", "Motivo do rollback",
+                             False, "", True), _CONFIRMAR]),
+    "apk-tarefas": ("apk_manutencao",
+                    "📥 TAREFAS ABERTAS", 2, True, None),
+    "apk-historico": ("apk_manutencao",
+                      "📜 HISTÓRICO DA MANUTENÇÃO APK", 2, True,
+                      None),
+    "apk-sistemas": ("apk_manutencao",
+                     "⚙️ SISTEMAS NESTA PASTA", 2, True, None),
     "guardia-aprovar-correcao": ("manutencao",
                                  "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
                                  True,
@@ -3152,6 +3224,8 @@ CATEGORIAS_ADMIN = [
      "BUGS, VARREDURA E ATUALIZAÇÃO SEM JOGADORES"),
     ("bot_manutencao", "🛠️ BOT MANUTENÇÃO — FUNDADOR",
      "ACESSO TOTAL: BUGS, ORGS, FACÇÕES, MÁFIAS, SISTEMAS, CARGOS"),
+    ("apk_manutencao", "📱 MANUTENÇÃO DO APK — SÓ PAULO",
+     "ATUALIZAR E CORRIGIR BUGS DE VÁRIOS SISTEMAS NUM LUGAR SÓ"),
 ]
 
 
@@ -3191,6 +3265,14 @@ def _log_admin(texto):
 
 
 bot_manutencao.LOG_ADMIN = _log_admin
+
+# MANUTENCAO DO APK: pasta privada do fundador, varios sistemas.
+apk_manutencao.GUARDIA = manutencao_ia
+apk_manutencao.BOT_MANUTENCAO = bot_manutencao
+apk_manutencao.CONECTE = lambda: ia_hub.texto_conecte(
+    painel.contexto_ia_hub(), forcar=False)
+apk_manutencao.AUDITAR = auditar
+apk_manutencao.LOG_ADMIN = _log_admin
 
 
 def _sistema_bloqueado(sistema):
@@ -3266,6 +3348,51 @@ def _executar_bot_manutencao(acao, campos, ator):
     raise ValueError("Ação do BOT MANUTENÇÃO não reconhecida.")
 
 
+def _executar_apk_manutencao(acao, campos, ator):
+    """MANUTENCAO DO APK: somente fundador (trava em
+    _executar_admin); acoes de escrita pedem CONFIRMAR quando o
+    formulario traz o campo."""
+    if acao == "apk-status":
+        return apk_manutencao.texto_status()
+    if acao == "apk-varredura":
+        return apk_manutencao.varredura_geral(ator)
+    if acao == "apk-bugs":
+        return manutencao_ia.texto_bugs()
+    if acao == "apk-correcoes":
+        return manutencao_ia.texto_relatorio_geral()
+    if acao == "apk-log":
+        return apk_manutencao.relatorio_log(campos.get("log", ""), ator)
+    if acao == "apk-registrar-bug":
+        return apk_manutencao.registrar_bug(
+            campos.get("sistema"), campos.get("titulo"),
+            campos.get("detalhe"), campos.get("severidade"), ator)
+    if acao == "apk-corrigir":
+        return apk_manutencao.corrigir_bug(campos.get("codigo"), ator)
+    if acao == "apk-atualizacao":
+        return apk_manutencao.pedir_atualizacao(
+            campos.get("sistema"), campos.get("descricao"), ator)
+    if acao == "apk-versao-teste":
+        return apk_manutencao.registrar_versao_teste(
+            campos.get("version_code"), campos.get("version_name"),
+            campos.get("url"), campos.get("sha256"),
+            campos.get("notas"), ator)
+    if acao == "apk-confirmar-teste":
+        return apk_manutencao.confirmar_teste(
+            campos.get("codigo"), campos.get("entrou"), ator)
+    if acao == "apk-promover":
+        return apk_manutencao.promover(campos.get("codigo"), ator)
+    if acao == "apk-rollback":
+        return apk_manutencao.rollback(
+            campos.get("codigo"), campos.get("motivo"), ator)
+    if acao == "apk-tarefas":
+        return apk_manutencao.texto_tarefas()
+    if acao == "apk-historico":
+        return apk_manutencao.texto_historico()
+    if acao == "apk-sistemas":
+        return apk_manutencao.texto_sistemas()
+    raise ValueError("Ação da manutenção do APK não reconhecida.")
+
+
 def _executar_admin(acao, campos, interacao):
     member = interacao.get("member") or {}
     user = member.get("user") or interacao.get("user") or {}
@@ -3290,6 +3417,10 @@ def _executar_admin(acao, campos, interacao):
         if acao.startswith("manut-"):
             return resposta(_executar_bot_manutencao(
                 acao, campos, ator))
+        if acao.startswith("apk-"):
+            return resposta(_executar_apk_manutencao(
+                acao, campos, ator),
+                components=apk_manutencao.componentes())
         if acao == "avisos-cidade":
             return resposta(avisos_admin.texto_ultimos())
         if acao == "avisos-status":
@@ -3463,7 +3594,7 @@ def modal_admin(acao):
         "components": [{"type": 1, "components": [{
             "type": 4, "custom_id": cid, "label": rotulo_c[:45],
             "style": estilo, "required": obrigatorio,
-            "max_length": 1000 if estilo == 2 else 100,
+            "max_length": 4000 if estilo == 2 else 100,
             "placeholder": dica[:100]}]}
             for cid, rotulo_c, obrigatorio, dica, estilo in campos]}}
 
@@ -5145,6 +5276,39 @@ def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
     if custom == "adm_cat" or custom.startswith("adm_act:"):
         return tratar_admin_componente(interacao)
+    if custom.startswith("apkmanut:"):
+        if not eh_fundador(interacao):
+            return resposta("🔒 A MANUTENÇÃO DO APK É SOMENTE DO "
+                            "FUNDADOR (PAULO).")
+        acao_a = custom.split(":", 1)[1]
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        modais = {"log": "apk-log",
+                  "registrar-bug": "apk-registrar-bug",
+                  "corrigir": "apk-corrigir",
+                  "atualizacao": "apk-atualizacao",
+                  "versao-teste": "apk-versao-teste",
+                  "confirmar-teste": "apk-confirmar-teste",
+                  "promover": "apk-promover",
+                  "rollback": "apk-rollback",
+                  "varredura": "apk-varredura"}
+        if acao_a in modais:
+            return modal_admin(modais[acao_a])
+        leituras = {"status": "apk-status", "bugs": "apk-bugs",
+                    "correcoes": "apk-correcoes",
+                    "tarefas": "apk-tarefas",
+                    "historico": "apk-historico",
+                    "sistemas": "apk-sistemas"}
+        if acao_a in leituras:
+            try:
+                return resposta(
+                    _executar_apk_manutencao(
+                        leituras[acao_a], {}, ator),
+                    components=apk_manutencao.componentes())
+            except ValueError as exc:
+                return resposta("⚠️ " + str(exc))
+        return resposta("Botao nao reconhecido.")
     if custom.startswith("guardia:"):
         if not eh_admin_alto(interacao):
             return resposta("🔒 A BLESS GUARDIÃ SÓ OBEDECE A "
@@ -5470,7 +5634,10 @@ def _componente_lento(custom):
                           "menu:fund-", "menu:equipe-",
                           "menu:publicar-jornal", "menu:musica-",
                           "guardia:bugs", "guardia:status",
-                          "guardia:varredura", "guardia:correcoes")):
+                          "guardia:varredura", "guardia:correcoes",
+                          "apkmanut:status", "apkmanut:bugs",
+                          "apkmanut:correcoes", "apkmanut:tarefas",
+                          "apkmanut:historico", "apkmanut:sistemas")):
         return True
     if custom == "menu_estacao":
         return True
