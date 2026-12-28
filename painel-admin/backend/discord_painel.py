@@ -15,8 +15,9 @@ botoes e modais), confere a assinatura Ed25519 do Discord e:
   aplica Coins/VIP uma unica vez (online em ate 30s, offline no login).
 
 Segredos somente em variaveis do host: DISCORD_PUBLIC_KEY,
-OPTIKLINK_API_KEY (lida por painel.py). A chave Pix exibida vem de
-LOJA_PIX_CHAVE. Nada de token/senha em arquivo ou log.
+OPTIKLINK_API_KEY (lida por painel.py), LOJA_PIX_CHAVE (manual) e
+STONE_SECRET_KEY (Pix dinamico Stone v5/Pagar.me, desligado ate
+STONE_PIX_ATIVO=1). Nada de token/senha em arquivo ou log.
 """
 import ctypes
 import ctypes.util
@@ -33,6 +34,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import painel
+import pix_direto
+import stone_pix
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
@@ -46,6 +49,9 @@ OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "")
 APP_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
 PIX_KEY = os.environ.get("LOJA_PIX_CHAVE", "")
 PIX_RECEIVER = os.environ.get("LOJA_PIX_RECEBEDOR", "Paulo Hernane")
+PIX_CITY = os.environ.get("LOJA_PIX_CIDADE", "Rio de Janeiro")
+PUBLIC_BASE_URL = os.environ.get(
+    "PUBLIC_BASE_URL", "https://bless-brasil-painel-admin.onrender.com").rstrip("/")
 CATALOG_PATH = Path(os.environ.get(
     "LOJA_CATALOGO_PATH",
     BASE.parent / "loja-pix" / "backend" / "catalogo.json"))
@@ -178,6 +184,12 @@ def db():
         produto_nome TEXT NOT NULL, valor_centavos INTEGER NOT NULL,
         status TEXT NOT NULL, discord_user_id TEXT, criado_em INTEGER,
         confirmado_por TEXT, confirmado_em INTEGER, entregue_em INTEGER)""")
+    colunas = {r[1] for r in con.execute("PRAGMA table_info(pedidos_manuais)")}
+    for nome, tipo in (("provedor", "TEXT"), ("stone_order_id", "TEXT"),
+                       ("stone_charge_id", "TEXT"), ("qr_code", "TEXT"),
+                       ("qr_code_url", "TEXT"), ("expira_em", "TEXT")):
+        if nome not in colunas:
+            con.execute(f"ALTER TABLE pedidos_manuais ADD COLUMN {nome} {tipo}")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -197,7 +209,10 @@ def criar_pedido(produto_id, nick, discord_user_id):
         raise ValueError("produto nao existe")
     if not NICK_OK.match(nick or ""):
         raise ValueError("nick invalido; use o nick exato da cidade")
-    if not PIX_KEY:
+    usar_stone = stone_pix.ativo()
+    if usar_stone and not stone_pix.configurado():
+        raise ValueError("Pix Stone ligado, mas STONE_SECRET_KEY falta no backend")
+    if not usar_stone and not PIX_KEY:
         raise ValueError("chave Pix ainda nao configurada no backend")
     pedido_id = "BB-" + "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
                                  for _ in range(12))
@@ -207,11 +222,39 @@ def criar_pedido(produto_id, nick, discord_user_id):
             "AND status IN ('aguardando_confirmacao','confirmado')", (nick,)).fetchone()
         if pendente:
             raise ValueError(f"ja existe pedido pendente para este nick: {pendente['id']}")
+        payload_direto = ""
+        if not usar_stone:
+            payload_direto = pix_direto.gerar_payload(
+                PIX_KEY, PIX_RECEIVER, PIX_CITY, prod["preco_centavos"],
+                pedido_id, f"Bless Brasil {pedido_id} {nick}")
         con.execute(
             "INSERT INTO pedidos_manuais(id,nick,produto_id,produto_nome,"
-            "valor_centavos,status,discord_user_id,criado_em) VALUES(?,?,?,?,?,?,?,?)",
+            "valor_centavos,status,discord_user_id,criado_em,provedor,qr_code) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
             (pedido_id, nick, prod["id"], prod["nome"], prod["preco_centavos"],
-             "aguardando_confirmacao", str(discord_user_id), int(time.time())))
+             "aguardando_confirmacao", str(discord_user_id), int(time.time()),
+             "stone" if usar_stone else "pix_direto", payload_direto))
+    if usar_stone:
+        try:
+            expira = int(os.environ.get("STONE_PIX_EXPIRES_IN", "3600"))
+            resumo = stone_pix.StonePix().criar_cobranca_pix(
+                pedido_id, nick, prod, prod["preco_centavos"], expira)
+            if not resumo["order_id"] or not resumo["qr_code"]:
+                raise stone_pix.StoneErro("Stone nao devolveu QR Code")
+        except Exception as exc:
+            with db() as con:
+                con.execute("UPDATE pedidos_manuais SET status='erro_stone',"
+                            "provedor='stone' WHERE id=?", (pedido_id,))
+            auditar(discord_user_id, "pedido_stone_erro",
+                    f"{pedido_id} {type(exc).__name__}")
+            raise ValueError("Nao consegui gerar o Pix Stone agora. "
+                             "Nenhum valor foi cobrado; tente de novo.") from None
+        with db() as con:
+            con.execute(
+                "UPDATE pedidos_manuais SET provedor='stone',stone_order_id=?,"
+                "stone_charge_id=?,qr_code=?,qr_code_url=?,expira_em=? WHERE id=?",
+                (resumo["order_id"], resumo["charge_id"], resumo["qr_code"],
+                 resumo["qr_code_url"], resumo["expires_at"], pedido_id))
     auditar(discord_user_id, "pedido_criado", f"{pedido_id} {nick} {prod['id']}")
     return pedido_id, prod
 
@@ -276,6 +319,68 @@ def recusar_pedido(pedido_id, ator, motivo=""):
     return row
 
 
+def reconciliar_pedido_stone(pedido_id):
+    """Consulta a Stone e libera somente com status/valor conferidos."""
+    with db() as con:
+        row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                          (pedido_id,)).fetchone()
+    if not row or row["provedor"] != "stone" or not row["stone_order_id"]:
+        return row, "sem cobranca Stone"
+    if row["status"] == "entregue":
+        return row, "ja estava liberado; nada duplicado"
+    resumo = stone_pix.StonePix().consultar_pedido(row["stone_order_id"])
+    if stone_pix.pagamento_confirmado(resumo, row["id"], row["valor_centavos"]):
+        return confirmar_pedido(row["id"], "stone:consulta")
+    if resumo["status"] in ("canceled", "failed"):
+        with db() as con:
+            con.execute("UPDATE pedidos_manuais SET status='cancelado_stone' "
+                        "WHERE id=? AND status='aguardando_confirmacao'",
+                        (pedido_id,))
+    auditar("stone", "consulta_status",
+            f"{pedido_id} order={resumo['status']} charge={resumo['charge_status']}")
+    with db() as con:
+        row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                          (pedido_id,)).fetchone()
+    return row, f"Stone ainda nao confirmou (status {resumo['status'] or '?'})"
+
+
+def tratar_webhook_stone(payload):
+    """Webhook e so aviso: sempre reconsulta o pedido na Stone."""
+    tipo = str(payload.get("type") or payload.get("event") or "")
+    data = payload.get("data") or {}
+    if not isinstance(data, dict):
+        return {"ok": True, "ignorado": "payload sem data"}
+    order = data.get("order") if isinstance(data.get("order"), dict) else {}
+    code = data.get("code") or order.get("code") or ""
+    order_id = order.get("id") or ""
+    if tipo.startswith("order."):
+        order_id = order_id or data.get("id", "")
+    with db() as con:
+        row = None
+        if code:
+            row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                              (str(code),)).fetchone()
+        if not row and order_id:
+            row = con.execute("SELECT * FROM pedidos_manuais "
+                              "WHERE stone_order_id=?", (str(order_id),)).fetchone()
+        if not row and data.get("id"):
+            row = con.execute("SELECT * FROM pedidos_manuais "
+                              "WHERE stone_charge_id=?", (str(data["id"]),)).fetchone()
+    if not row:
+        auditar("stone", "webhook_sem_pedido", tipo)
+        return {"ok": True, "ignorado": "pedido desconhecido"}
+    if tipo in ("order.paid", "charge.paid"):
+        row, msg = reconciliar_pedido_stone(row["id"])
+        return {"ok": True, "pedido": row["id"], "status": row["status"],
+                "detalhe": msg}
+    if tipo in ("charge.refunded", "order.canceled", "charge.payment_failed",
+                "order.payment_failed"):
+        # Nao revoga beneficio ja entregue automaticamente; fundador decide.
+        auditar("stone", "webhook_estorno_ou_falha", f"{row['id']} {tipo}")
+        return {"ok": True, "pedido": row["id"], "registrado": tipo}
+    return {"ok": True, "ignorado": tipo or "sem tipo"}
+
+
 # ---------------- Respostas do Discord ----------------
 
 def resposta(texto, ephemeral=True, components=None, embeds=None):
@@ -294,23 +399,64 @@ def dinheiro(centavos):
 
 
 def texto_loja():
-    linhas = ["**🛒 LOJA BLESS BRASIL — Pix direto**", ""]
+    linhas = ["**🛒 LOJA BLESS BRASIL — Pix Stone automatico**" if stone_pix.ativo() else "**🛒 LOJA BLESS BRASIL — Pix direto**", ""]
     for p in catalogo():
         linhas.append(f"• **{p['nome']}** — {dinheiro(p['preco_centavos'])}")
     linhas += ["", "Use `/comprar` ou os botoes do canal de compras.",
-               "Apos pagar, aguarde o fundador conferir no banco e confirmar. "
-               "Comprovante sozinho nao libera."]
+               ("Cada pedido gera um QR Pix proprio; a liberacao e automatica "
+                "apos a Stone confirmar o pagamento."
+                if stone_pix.ativo() else
+                "Apos pagar, aguarde o fundador conferir no banco e confirmar. "
+                "Comprovante sozinho nao libera.")]
     return "\n".join(linhas)
 
 
 def texto_pedido(pedido_id, prod, nick):
-    return (f"**Pedido {pedido_id} criado**\n"
+    if stone_pix.ativo():
+        with db() as con:
+            row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                              (pedido_id,)).fetchone()
+        if row and row["provedor"] == "stone" and row["qr_code"]:
+            linhas = [f"**Pedido {pedido_id} criado — Pix Stone**",
+                      f"Produto: **{prod['nome']}**",
+                      f"Nick: **{nick}**",
+                      f"Valor exato: **{dinheiro(prod['preco_centavos'])}**", "",
+                      "**Pix copia e cola:**", f"`{row['qr_code']}`"]
+            if row["qr_code_url"]:
+                linhas.append(f"QR Code: {row['qr_code_url']}")
+            if row["expira_em"]:
+                linhas.append(f"Validade: {row['expira_em']}")
+            linhas += ["", "Depois de pagar, a liberacao e automatica apos a "
+                       "Stone confirmar. Use `/pedido` com o codigo para conferir. "
+                       "Comprovante sozinho nao libera."]
+            return "\n".join(linhas)
+    with db() as con:
+        row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                          (pedido_id,)).fetchone()
+    payload = row["qr_code"] if row else ""
+    return (f"**Pedido {pedido_id} criado — Pix direto**\n"
             f"Produto: **{prod['nome']}**\nNick: **{nick}**\n"
             f"Valor exato: **{dinheiro(prod['preco_centavos'])}**\n"
-            f"Chave Pix (e-mail): `{PIX_KEY}`\nRecebedor: {PIX_RECEIVER}\n\n"
-            f"Pague o valor exato e avise no suporte com o codigo **{pedido_id}**. "
-            "O fundador confere no banco e confirma; so entao o beneficio e liberado. "
+            f"Recebedor: {PIX_RECEIVER}\n\n"
+            "**Pix copia e cola:**\n"
+            f"`{payload}`\n\n"
+            "Escaneie o QR Code da imagem ou cole o codigo no seu banco. "
+            f"Depois avise no suporte com o codigo **{pedido_id}**. "
+            "O fundador confere o valor e o codigo no banco e confirma; "
+            "so entao o beneficio e liberado. Comprovante sozinho nao libera. "
             "Nao envie senha de nada.")
+
+
+def resposta_pedido(pedido_id, prod, nick):
+    """Resposta privada do pedido com o QR Code embutido (imagem do
+    proprio backend; o payload nao vai para servico externo)."""
+    embeds = None
+    if not stone_pix.ativo():
+        embeds = [{"title": f"QR Code Pix — {pedido_id}",
+                   "description": "Valor exato ja preenchido. A liberacao e "
+                                  "manual, apos o fundador conferir no banco.",
+                   "image": {"url": f"{PUBLIC_BASE_URL}/pix/qr/{pedido_id}.png"}}]
+    return resposta(texto_pedido(pedido_id, prod, nick), embeds=embeds)
 
 
 def opcoes(interacao):
@@ -406,7 +552,7 @@ def tratar_comando(interacao):
         try:
             pedido_id, prod = criar_pedido(opts.get("produto"), opts.get("nick"),
                                            user.get("id"))
-            return resposta(texto_pedido(pedido_id, prod, opts.get("nick")))
+            return resposta_pedido(pedido_id, prod, opts.get("nick"))
         except ValueError as exc:
             return resposta(str(exc))
     if nome == "pedido":
@@ -416,6 +562,17 @@ def tratar_comando(interacao):
                               (codigo,)).fetchone()
         if not row:
             return resposta("Pedido nao encontrado.")
+        if row["provedor"] == "stone" and row["status"] == "aguardando_confirmacao":
+            try:
+                row, _ = reconciliar_pedido_stone(row["id"])
+            except Exception:
+                pass
+        if (row["status"] == "aguardando_confirmacao"
+                and row["provedor"] == "pix_direto" and row["qr_code"]):
+            prod = produto(row["produto_id"]) or {
+                "nome": row["produto_nome"],
+                "preco_centavos": row["valor_centavos"]}
+            return resposta_pedido(row["id"], prod, row["nick"])
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
@@ -554,7 +711,7 @@ def tratar_modal(interacao):
     user = member.get("user") or interacao.get("user") or {}
     try:
         pedido_id, prod = criar_pedido(produto_id, nick, user.get("id"))
-        return resposta(texto_pedido(pedido_id, prod, nick))
+        return resposta_pedido(pedido_id, prod, nick)
     except ValueError as exc:
         return resposta(str(exc))
 
@@ -563,7 +720,13 @@ COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
                     "pedidos", "recusar-pagamento"}
 
 
-def _responder_depois(interacao):
+def _comando_rapido(nome):
+    if stone_pix.ativo() and nome in ("comprar", "pedido"):
+        return False  # chamada Stone pode passar dos 3s do Discord
+    return nome in COMANDOS_RAPIDOS
+
+
+def _responder_depois(interacao, funcao=None):
     """Comandos que leem/escrevem via OptikLink podem passar dos 3s
     do Discord. Responde 'pensando' (type 5) na hora e edita a
     resposta original pelo webhook da interacao (sem token do bot)."""
@@ -572,7 +735,7 @@ def _responder_depois(interacao):
 
     def trabalhar():
         try:
-            resultado = tratar_comando(interacao)
+            resultado = (funcao or tratar_comando)(interacao)
             dados = resultado.get("data", {}) if isinstance(resultado, dict) else {}
             corpo = {"content": dados.get("content", "Pronto.")}
             if dados.get("components"):
@@ -597,6 +760,19 @@ def _responder_depois(interacao):
     return {"type": 5, "data": {"flags": 64}}
 
 
+def qr_png_do_pedido(codigo):
+    """PNG do QR do pedido (codigo aleatorio de 12 caracteres e a
+    unica credencial; quem tem o codigo ja recebeu o copia-e-cola)."""
+    if not ORDER_OK.match(codigo or ""):
+        return None
+    with db() as con:
+        row = con.execute("SELECT * FROM pedidos_manuais WHERE id=?",
+                          (codigo,)).fetchone()
+    if not row or row["provedor"] != "pix_direto" or not row["qr_code"]:
+        return None
+    return pix_direto.qr_png(row["qr_code"])
+
+
 def tratar_interacao(interacao):
     tipo = interacao.get("type")
     if tipo == 1:
@@ -605,12 +781,14 @@ def tratar_interacao(interacao):
         return resposta("Este bot atende somente o servidor Bless Brasil.")
     if tipo == 2:
         nome = interacao.get("data", {}).get("name", "")
-        if nome not in COMANDOS_RAPIDOS and interacao.get("token"):
+        if not _comando_rapido(nome) and interacao.get("token"):
             return _responder_depois(interacao)
         return tratar_comando(interacao)
     if tipo == 3:
         return tratar_componente(interacao)
     if tipo == 5:
+        if stone_pix.ativo() and interacao.get("token"):
+            return _responder_depois(interacao, tratar_modal)
         return tratar_modal(interacao)
     return resposta("Interacao nao suportada.")
 
@@ -628,6 +806,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def do_GET(self):
+        if self.path.startswith("/pix/qr/") and self.path.endswith(".png"):
+            codigo = self.path[len("/pix/qr/"):-4].upper()
+            png = qr_png_do_pedido(codigo)
+            if not png:
+                return self.responder(404, {"erro": "pedido nao encontrado"})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Robots-Tag", "noindex")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
+            return
         if self.path == "/health":
             return self.responder(200, {"ok": True, "servico": "discord-painel-loja",
                                         "pix_configurado": bool(PIX_KEY),

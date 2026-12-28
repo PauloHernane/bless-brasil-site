@@ -39,5 +39,11 @@ services:
         sync: false
       - key: LOJA_PIX_RECEBEDOR
         value: Paulo Hernane
+      - key: LOJA_PIX_CIDADE
+        value: Rio de Janeiro
+      - key: PUBLIC_BASE_URL
+        value: https://bless-brasil-painel-admin.onrender.com
+      - key: STONE_PIX_ATIVO
+        value: "0"
       - key: LOJA_CATALOGO_PATH
         value: backend/catalogo-loja.json

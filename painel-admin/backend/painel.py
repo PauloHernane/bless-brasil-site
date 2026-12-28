@@ -22,7 +22,7 @@ Seguranca:
   So executa sozinha acoes seguras da lista (respawn de veiculos) e
   apenas se IA_AUTO_SEGURO=1; o resto exige aprovacao no painel.
 """
-import hashlib, hmac, json, os, re, secrets, socket, sqlite3, struct
+import base64, hashlib, hmac, json, os, re, secrets, socket, sqlite3, struct
 import threading, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
@@ -556,7 +556,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         rota = urlparse(self.path).path
         if rota == "/health":
-            return self.responder(200, {"ok": True, "servico": "bless-painel"})
+            return self.responder(200, {
+                "ok": True, "servico": "bless-painel",
+                "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
+                "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1"})
+        if rota.startswith("/pix/qr/") and rota.endswith(".png"):
+            try:
+                import discord_painel
+                png = discord_painel.qr_png_do_pedido(
+                    rota[len("/pix/qr/"):-4].upper())
+            except Exception:
+                png = None
+            if not png:
+                return self.responder(404, {"erro": "pedido nao encontrado"})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Robots-Tag", "noindex")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
+            return
         if rota in ("/", "/index.html"):
             arq = STATIC / "index.html"
             return self.responder(200, arq.read_bytes(), "text/html")
@@ -581,6 +601,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
+        if rota == "/stone/webhook":
+            # Autenticacao opcional configurada no dashboard Stone/Pagar.me.
+            usuario = os.environ.get("STONE_WEBHOOK_USER", "")
+            senha = os.environ.get("STONE_WEBHOOK_PASSWORD", "")
+            if usuario or senha:
+                esperado = "Basic " + base64.b64encode(
+                    f"{usuario}:{senha}".encode()).decode()
+                if not hmac.compare_digest(
+                        self.headers.get("Authorization", ""), esperado):
+                    return self.responder(401, {"erro": "webhook nao autorizado"})
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 262144:
+                return self.responder(400, {"erro": "corpo invalido"})
+            try:
+                payload = json.loads(self.rfile.read(n))
+                import discord_painel
+                resultado = discord_painel.tratar_webhook_stone(payload)
+            except Exception as exc:
+                print(f"[stone] webhook erro {type(exc).__name__}", flush=True)
+                return self.responder(502, {"erro": "falha ao processar webhook"})
+            print(f"[stone] webhook {payload.get('type', '?')} "
+                  f"{resultado.get('status', resultado.get('ignorado', ''))}",
+                  flush=True)
+            return self.responder(200, resultado)
         if rota == "/discord/interactions":
             n = int(self.headers.get("Content-Length", 0))
             if n <= 0 or n > 65536:
