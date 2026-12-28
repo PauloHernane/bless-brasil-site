@@ -444,6 +444,8 @@ CATEGORIAS = [
      "descricao": "Contas do SQLite, dinheiro, Bless Coins, diamantes, level e admin."},
     {"id": "orgs", "nome": "Organizacoes", "icone": "🏛️",
      "descricao": "13 organizacoes, lideres, convidar e remover membros."},
+    {"id": "recrutamento", "nome": "Recrutamento", "icone": "📝",
+     "descricao": "Soltar/fechar recrutamento de lider por org/faccao e anuncio no Discord a cada 30 minutos."},
     {"id": "cidade", "nome": "Cidade & Governo", "icone": "👑",
      "descricao": "Anuncio para todos, teleportar jogador, respawn de veiculos."},
     {"id": "justica", "nome": "Justica & Relatorios", "icone": "⚖️",
@@ -559,7 +561,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {
                 "ok": True, "servico": "bless-painel",
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
-                "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1"})
+                "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
+                "recrutamento_bot_token": bool(os.environ.get("DISCORD_BOT_TOKEN")),
+                "recrutamento_intervalo_min": 30})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -591,6 +595,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(401, {"erro": "faca login"})
         if rota == "/api/resumo":
             return self.responder(200, resumo())
+        if rota == "/api/recrutamento":
+            import discord_painel
+            return self.responder(200, {
+                "organizacoes": discord_painel.recrutamento_status(),
+                "bot_token_configurado": bool(discord_painel.BOT_TOKEN),
+                "intervalo_min": discord_painel.RECRUTAMENTO_INTERVALO_SEG // 60})
         if rota == "/api/auditoria":
             linhas = []
             arq = STATE / "auditoria.jsonl"
@@ -689,6 +699,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(401, {"erro": "faca login"})
         if not hmac.compare_digest(self.headers.get("X-CSRF", ""), s["csrf"]):
             return self.responder(403, {"erro": "token CSRF invalido; recarregue a pagina"})
+        if rota == "/api/recrutamento":
+            import discord_painel
+            try:
+                item = discord_painel.definir_recrutamento(
+                    str(dados.get("organizacao", "")),
+                    aberto=dados.get("aberto"), anunciar=dados.get("anunciar"),
+                    ator="Painel:" + s["usuario"])
+            except ValueError as exc:
+                return self.responder(400, {"erro": str(exc)})
+            resultado = {"enviados": [], "erros": []}
+            if item["anunciar"]:
+                resultado = discord_painel.processar_anuncios_recrutamento()
+            auditoria("recrutamento_config",
+                      f"{item['id']} aberto={item['aberto']} anunciar={item['anunciar']}")
+            return self.responder(200, {"ok": True, "organizacao": item,
+                                        "anuncio_agora": resultado})
         if rota == "/api/logout":
             sessoes.pop(token, None)
             auditoria("logout", s["usuario"])
@@ -727,4 +753,11 @@ if __name__ == "__main__":
         print("AVISO: defina PAINEL_SENHA_HASH (senha escolhida em texto ou hash) ou PAINEL_DEMO=1")
     print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
           f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
+    try:
+        import discord_painel
+        discord_painel.iniciar_agendador_recrutamento()
+        print("Agendador de recrutamento ligado (anuncio a cada 30 min "
+              "para org/faccao solta).")
+    except Exception as exc:
+        print(f"AVISO: agendador de recrutamento nao iniciou: {type(exc).__name__}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

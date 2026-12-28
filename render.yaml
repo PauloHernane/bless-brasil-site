@@ -1,13 +1,11 @@
-# Backend do painel admin + Discord + Loja Pix (Render Blueprint).
-# O site (index.html/update.json) continua no GitHub Pages; este arquivo
-# so descreve o servico web do backend, na pasta painel-admin/.
-# Segredos (sync: false) sao preenchidos no painel do Render, nunca no git.
+# Hospedagem do backend do painel (Render, plano free serve para comecar).
+# GitHub Pages sozinho NAO serve: ele nao guarda segredo nem roda backend.
+# Variaveis secretas sao preenchidas no painel do Render, nunca no git.
 services:
   - type: web
     name: bless-brasil-painel-admin
     runtime: python
     plan: free
-    rootDir: painel-admin
     buildCommand: "true"
     startCommand: "python3 backend/painel.py"
     healthCheckPath: /health
@@ -29,6 +27,14 @@ services:
         value: "0"
       - key: DISCORD_PUBLIC_KEY
         sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_ANUNCIOS_CHANNEL_ID
+        value: "1586159375544881273"
+      - key: DISCORD_FORMULARIOS_CHANNEL_ID
+        value: "1586943964714377336"
+      - key: RECRUTAMENTO_INTERVALO_SEG
+        value: "1800"
       - key: DISCORD_GUILD_ID
         value: "1585410202503741553"
       - key: DISCORD_PAINEL_CHANNEL_ID
@@ -43,7 +49,17 @@ services:
         value: Rio de Janeiro
       - key: PUBLIC_BASE_URL
         value: https://bless-brasil-painel-admin.onrender.com
-      - key: STONE_PIX_ATIVO
-        value: "0"
       - key: LOJA_CATALOGO_PATH
         value: backend/catalogo-loja.json
+      - key: STONE_PIX_ATIVO
+        value: "0"
+      - key: STONE_SECRET_KEY
+        sync: false
+      - key: STONE_API_BASE
+        value: https://api.stone.com.br/core/v5
+      - key: STONE_PIX_EXPIRES_IN
+        value: "3600"
+      - key: STONE_WEBHOOK_USER
+        sync: false
+      - key: STONE_WEBHOOK_PASSWORD
+        sync: false

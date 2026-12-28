@@ -46,6 +46,17 @@ GUILD_ID = os.environ.get("DISCORD_GUILD_ID", "1585410202503741553")
 PANEL_CHANNEL_ID = os.environ.get("DISCORD_PAINEL_CHANNEL_ID", "1586919208317620224")
 RECRUIT_ANALYSIS_CHANNEL_ID = os.environ.get(
     "DISCORD_RECRUTAMENTO_ANALISE_CHANNEL_ID", "1586943209152581854")
+BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
+ANUNCIOS_CHANNEL_ID = os.environ.get(
+    "DISCORD_ANUNCIOS_CHANNEL_ID", "1586159375544881273")
+FORMULARIOS_CHANNEL_ID = os.environ.get(
+    "DISCORD_FORMULARIOS_CHANNEL_ID", "1586943964714377336")
+RECRUTAMENTO_INTERVALO_SEG = int(os.environ.get(
+    "RECRUTAMENTO_INTERVALO_SEG", "1800"))
+SALA_ESPERA_ENTREVISTA_ID = os.environ.get(
+    "DISCORD_SALA_ESPERA_ENTREVISTA_ID", "1586021696123437197")
+ENTREVISTA_LIDERES_ID = os.environ.get(
+    "DISCORD_ENTREVISTA_LIDERES_ID", "1586021697302040747")
 STAFF_ROLE_IDS = {
     "1586169380738441406",  # FUNDADOR
     "1586918077742714980",  # ADMINISTRADOR
@@ -210,6 +221,10 @@ def db():
                        ("prova_em", "INTEGER")):
         if nome not in colunas_cand:
             con.execute(f"ALTER TABLE candidaturas_lider ADD COLUMN {nome} {tipo}")
+    con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
+        organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
+        anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
+        atualizado_por TEXT, atualizado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -616,7 +631,9 @@ def tratar_comando(interacao):
                             "Economia: `/economia` • Orgs: `/orgs` `/org-convidar`\n"
                             "Cidade: `/cidade` `/anuncio` • Relatorios: `/relatorios`\n"
                             "Servidor: `/servidor` `/reiniciar-servidor`\n"
-                            "Loja: `/pedidos` `/confirmar-pagamento`")
+                            "Loja: `/pedidos` `/confirmar-pagamento`\n"
+                            "Recrutamento: `/recrutamento` `/recrutamento-abrir` "
+                            "`/recrutamento-fechar` `/recrutamento-anuncios`")
         if nome in ("jogadores", "orgs", "relatorios", "servidor", "cidade",
                     "status-cidade"):
             return resposta(resumo_texto(nome))
@@ -698,6 +715,35 @@ def tratar_comando(interacao):
             row = recusar_pedido(str(opts.get("codigo", "")).strip().upper(), ator,
                                  opts.get("motivo", ""))
             return resposta(f"Pedido **{row['id']}** recusado. Nada foi liberado.")
+        if nome == "recrutamento":
+            return resposta(texto_recrutamento_status())
+        if nome in ("recrutamento-abrir", "recrutamento-fechar",
+                    "recrutamento-anuncios"):
+            org_id = str(opts.get("organizacao", ""))
+            if nome == "recrutamento-abrir":
+                item = definir_recrutamento(
+                    org_id, aberto=True,
+                    anunciar=opts.get("anunciar") is not False, ator=ator)
+                # primeiro anuncio na hora, se o token ja estiver no Render
+                resultado = processar_anuncios_recrutamento()
+                extra = ("\n📢 PRIMEIRO ANÚNCIO POSTADO AGORA; OS PRÓXIMOS "
+                         "A CADA 30 MINUTOS." if org_id in resultado["enviados"]
+                         else "\n📢 ANÚNCIO LIGADO: SAI ASSIM QUE O BOT "
+                              "TIVER O TOKEN NO RENDER, DEPOIS A CADA 30 MINUTOS."
+                         if item["anunciar"] else "")
+                return resposta(f"🟢 **RECRUTAMENTO SOLTO — {item['nome']}**{extra}")
+            if nome == "recrutamento-fechar":
+                item = definir_recrutamento(org_id, aberto=False,
+                                            anunciar=False, ator=ator)
+                return resposta(f"🔴 **RECRUTAMENTO FECHADO — {item['nome']}**\n"
+                                "FORMULÁRIO BLOQUEADO E ANÚNCIOS PARADOS.")
+            item = definir_recrutamento(
+                org_id, anunciar=opts.get("ligar") is True, ator=ator)
+            if item["anunciar"]:
+                processar_anuncios_recrutamento()
+            return resposta(
+                f"{'📢 ANÚNCIO LIGADO' if item['anunciar'] else '🔇 ANÚNCIO DESLIGADO'}"
+                f" — **{item['nome']}** (A CADA 30 MINUTOS).")
         if nome in ("cargos", "suporte"):
             return resposta(resumo_texto("orgs" if nome == "cargos" else "relatorios"))
     except ValueError as exc:
@@ -724,6 +770,213 @@ ORGANIZACOES_LIDER = {
     "mafia-da-colina": ("⚫ MÁFIA DA COLINA", "FACÇÃO"),
     "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "FACÇÃO"),
 }
+
+# Tema de anuncio por organizacao/faccao: cor, slogan e foco do cargo.
+TEMAS_RECRUTAMENTO = {
+    "prefeitura": (0xFFD700, "A CIDADE PRECISA DE UM PREFEITO DE VERDADE",
+                   "GOVERNAR A CIDADE, CUIDAR DO CAIXA, DAS OBRAS E DAS ORGANIZAÇÕES."),
+    "policia-federal": (0x1B3A6B, "A LEI FEDERAL ESTÁ RECRUTANDO LÍDER",
+                        "COMANDAR A DELEGACIA, AS OPERAÇÕES E A ORDEM NA CIDADE."),
+    "exercito-brasileiro": (0x2E7D32, "O EXÉRCITO BRASILEIRO PROCURA UM COMANDANTE",
+                            "COMANDAR A BASE, A TROPA E A DEFESA DA CIDADE."),
+    "hospital": (0xE53935, "O HOSPITAL CENTRAL PRECISA DE UM LÍDER",
+                 "ORGANIZAR A EQUIPE MÉDICA E SALVAR VIDAS TODOS OS DIAS."),
+    "rio-news": (0xFB8C00, "A RIO NEWS ESTÁ ATRÁS DE UM DIRETOR",
+                 "COMANDAR AS NOTÍCIAS, AS REPORTAGENS E OS ANÚNCIOS DA CIDADE."),
+    "policia-penal": (0x424242, "A POLÍCIA PENAL PROCURA UM LÍDER FIRME",
+                      "CUIDAR DO PRESÍDIO, DAS ESCOLTAS E DA DISCIPLINA DOS PRESOS."),
+    "smt": (0xF9A825, "A SMT ESTÁ RECRUTANDO LÍDER DE TRÂNSITO",
+            "ORGANIZAR O TRÂNSITO, AS MULTAS E OS SEMÁFOROS — SEM ARMA, COM AUTORIDADE."),
+    "policia-militar-municipal": (0x283593, "A POLÍCIA MILITAR MUNICIPAL PROCURA COMANDANTE",
+                                  "PATRULHAR AS RUAS, CUIDAR DAS CÂMERAS E PROTEGER A PRAÇA."),
+    "bless-linhas-aereas": (0x29B6F6, "A BLESS LINHAS AÉREAS PROCURA UM LÍDER",
+                            "COMANDAR OS VOOS, A TRIPULAÇÃO E AS PASSAGENS DA CIDADE."),
+    "roxos": (0x8E24AA, "OS ROXOS ESTÃO ATRÁS DE UM LÍDER DE RESPEITO",
+              "COMANDAR A FAVELA, MANTER A TROPA UNIDA E O TERRITÓRIO ROXO FORTE."),
+    "verdes": (0x43A047, "OS VERDES PROCURAM UM LÍDER DE RESPEITO",
+               "COMANDAR A FAVELA, MANTER A TROPA UNIDA E O TERRITÓRIO VERDE FORTE."),
+    "mafia-da-colina": (0x212121, "A MÁFIA DA COLINA PROCURA UM CHEFE",
+                        "COMANDAR A FAMÍLIA COM RESPEITO, ORGANIZAÇÃO E DISCRIÇÃO."),
+    "mafia-do-litoral": (0x1565C0, "A MÁFIA DO LITORAL PROCURA UM CHEFE",
+                         "COMANDAR A FAMÍLIA DO PORTO COM RESPEITO E ORGANIZAÇÃO."),
+}
+
+
+def recrutamento_status():
+    """Estado de cada org/faccao. Padrao: formulario ABERTO (como ja
+    estava) e anuncio automatico DESLIGADO ate o fundador soltar."""
+    with db() as con:
+        rows = {r["organizacao_id"]: r for r in con.execute(
+            "SELECT * FROM recrutamento_config")}
+    status = []
+    for org_id, (nome, tipo) in ORGANIZACOES_LIDER.items():
+        row = rows.get(org_id)
+        status.append({
+            "id": org_id, "nome": nome, "tipo": tipo,
+            "aberto": bool(row["aberto"]) if row else True,
+            "anunciar": bool(row["anunciar"]) if row else False,
+            "ultimo_anuncio": row["ultimo_anuncio"] if row else None,
+            "intervalo_seg": RECRUTAMENTO_INTERVALO_SEG,
+        })
+    return status
+
+
+def recrutamento_aberto(org_id):
+    item = next((i for i in recrutamento_status() if i["id"] == org_id), None)
+    return bool(item and item["aberto"])
+
+
+def definir_recrutamento(org_id, aberto=None, anunciar=None, ator="painel"):
+    if org_id not in ORGANIZACOES_LIDER:
+        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    atual = next(i for i in recrutamento_status() if i["id"] == org_id)
+    novo_aberto = atual["aberto"] if aberto is None else bool(aberto)
+    novo_anunciar = atual["anunciar"] if anunciar is None else bool(anunciar)
+    if novo_anunciar and not novo_aberto:
+        raise ValueError("ABRA O RECRUTAMENTO ANTES DE LIGAR O ANÚNCIO.")
+    # Ao soltar (ligar anuncio), o primeiro anuncio sai ja: zera o relogio.
+    ultimo = atual["ultimo_anuncio"]
+    if novo_anunciar and not atual["anunciar"]:
+        ultimo = None
+    with db() as con:
+        con.execute(
+            "INSERT INTO recrutamento_config(organizacao_id,aberto,anunciar,"
+            "ultimo_anuncio,atualizado_por,atualizado_em) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(organizacao_id) DO UPDATE SET aberto=excluded.aberto,"
+            "anunciar=excluded.anunciar,ultimo_anuncio=excluded.ultimo_anuncio,"
+            "atualizado_por=excluded.atualizado_por,"
+            "atualizado_em=excluded.atualizado_em",
+            (org_id, int(novo_aberto), int(novo_anunciar), ultimo,
+             str(ator)[:80], int(time.time())))
+    auditar(ator, "recrutamento_config",
+            f"{org_id} aberto={novo_aberto} anunciar={novo_anunciar}")
+    return next(i for i in recrutamento_status() if i["id"] == org_id)
+
+
+def anuncio_recrutamento_payload(org_id):
+    nome, tipo = ORGANIZACOES_LIDER[org_id]
+    cor, slogan, foco = TEMAS_RECRUTAMENTO[org_id]
+    link = f"https://discord.com/channels/{GUILD_ID}/{FORMULARIOS_CHANNEL_ID}"
+    return {
+        "content": "@here",
+        "allowed_mentions": {"parse": ["everyone"]},
+        "embeds": [{
+            "title": f"📝 RECRUTAMENTO DE LÍDER ABERTO — {nome}",
+            "description": (
+                f"**{slogan}**\n\n"
+                f"**CARGO:** LÍDER — {nome} ({tipo})\n"
+                f"**MISSÃO:** {foco}\n\n"
+                "**COMO PARTICIPAR**\n"
+                f"1. TOQUE NO BOTÃO ABAIXO E ABRA <#{FORMULARIOS_CHANNEL_ID}>.\n"
+                f"2. TOQUE NO BOTÃO **{nome}** E PREENCHA O FORMULÁRIO COMPLETO.\n"
+                "3. FAÇA A PROVA DO LÍDER: **90% OU MAIS PARA PASSAR**.\n"
+                "4. QUEM PASSAR ENTRA NA CALL DE ENTREVISTA DO RECRUTAMENTO.\n\n"
+                "⚠️ NUNCA PAGUE E NUNCA ENVIE SENHA PARA SER LÍDER. "
+                "A DECISÃO FINAL É DO FUNDADOR."),
+            "color": cor,
+            "footer": {"text": "BLESS BRASIL ROLEPLAY • RECRUTAMENTO DE LÍDERES"},
+        }],
+        "components": [{"type": 1, "components": [{
+            "type": 2, "style": 5, "label": "📝 FAZER MINHA CANDIDATURA",
+            "url": link}]}],
+    }
+
+
+def _postar_anuncio_discord(payload):
+    if not BOT_TOKEN:
+        raise ValueError("DISCORD_BOT_TOKEN nao configurado no backend")
+    token = BOT_TOKEN if BOT_TOKEN.startswith("Bot ") else "Bot " + BOT_TOKEN
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/channels/{ANUNCIOS_CHANNEL_ID}/messages",
+        data=json.dumps(payload, ensure_ascii=False).encode(), method="POST")
+    req.add_header("Authorization", token)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read() or b"{}")
+
+
+def processar_anuncios_recrutamento(agora=None, poster=None):
+    """Anuncia cada org/faccao solta a cada 30 min. So marca o
+    horario depois que o Discord aceita; sem token, nao marca e
+    tenta de novo quando o token entrar."""
+    agora = int(agora or time.time())
+    poster = poster or _postar_anuncio_discord
+    enviados, erros = [], []
+    for item in recrutamento_status():
+        if not (item["aberto"] and item["anunciar"]):
+            continue
+        ultimo = item["ultimo_anuncio"] or 0
+        if agora - ultimo < RECRUTAMENTO_INTERVALO_SEG:
+            continue
+        try:
+            poster(anuncio_recrutamento_payload(item["id"]))
+        except Exception as exc:
+            erros.append({"id": item["id"], "erro": type(exc).__name__})
+            continue
+        with db() as con:
+            con.execute(
+                "UPDATE recrutamento_config SET ultimo_anuncio=? "
+                "WHERE organizacao_id=?", (agora, item["id"]))
+        auditar("sistema", "recrutamento_anuncio", item["id"])
+        enviados.append(item["id"])
+    return {"enviados": enviados, "erros": erros,
+            "bot_token_configurado": bool(BOT_TOKEN)}
+
+
+_AGENDADOR_INICIADO = False
+
+
+def iniciar_agendador_recrutamento():
+    global _AGENDADOR_INICIADO
+    if _AGENDADOR_INICIADO:
+        return False
+    _AGENDADOR_INICIADO = True
+
+    def loop():
+        while True:
+            try:
+                resultado = processar_anuncios_recrutamento()
+                if resultado["enviados"]:
+                    print("[recrutamento] anuncios enviados: "
+                          + ",".join(resultado["enviados"]), flush=True)
+            except Exception as exc:
+                print(f"[recrutamento] erro {type(exc).__name__}", flush=True)
+            time.sleep(60)
+
+    threading.Thread(target=loop, daemon=True).start()
+    return True
+
+
+def texto_chamada_entrevista(codigo, nome):
+    return (
+        f"🎙️ **PRÓXIMO PASSO: ENTREVISTA POR VOZ — {nome}**\n"
+        f"ENTRE AGORA NA CALL <#{SALA_ESPERA_ENTREVISTA_ID}> "
+        "(SALA DE ESPERA — ENTREVISTA) COM O MICROFONE LIGADO.\n"
+        f"A EQUIPE VAI TE PUXAR PARA A CALL <#{ENTREVISTA_LIDERES_ID}> "
+        "(ENTREVISTA — LÍDERES).\n"
+        f"FALE SEU CÓDIGO **{codigo}** QUANDO ENTRAR.\n"
+        "SE NINGUÉM DA EQUIPE ESTIVER ONLINE, AGUARDE NA SALA DE ESPERA "
+        "OU VOLTE NO HORÁRIO COMBINADO NO SUPORTE. "
+        "A DECISÃO FINAL É DO FUNDADOR.")
+
+
+def texto_recrutamento_status():
+    linhas = ["**📝 RECRUTAMENTO DE LÍDERES — PAINEL**",
+              "ANÚNCIO AUTOMÁTICO A CADA 30 MINUTOS NO CANAL DE ANÚNCIOS "
+              "PARA QUEM ESTIVER SOLTO.", ""]
+    for item in recrutamento_status():
+        estado = "🟢 ABERTO" if item["aberto"] else "🔴 FECHADO"
+        anuncio = "📢 ANUNCIANDO" if item["anunciar"] else "🔇 SEM ANÚNCIO"
+        linhas.append(f"{estado} · {anuncio} — **{item['nome']}** ({item['tipo']})")
+    if not BOT_TOKEN:
+        linhas += ["", "⚠️ FALTA `DISCORD_BOT_TOKEN` NAS VARIÁVEIS DO RENDER "
+                   "PARA O BOT POSTAR OS ANÚNCIOS."]
+    linhas += ["", "SOLTAR: `/recrutamento-abrir` · FECHAR: "
+               "`/recrutamento-fechar` · ANÚNCIO: `/recrutamento-anuncios`"]
+    return "\n".join(linhas)
+
+
 
 PERGUNTAS_LIDER = [
     ("dados", "NICK / IDADE / LEVEL NA CIDADE", 2, 20, 300,
@@ -752,6 +1005,8 @@ def modal_lider(org_id):
 def salvar_candidatura_lider(org_id, respostas, user):
     if org_id not in ORGANIZACOES_LIDER:
         raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    if not recrutamento_aberto(org_id):
+        raise ValueError("RECRUTAMENTO FECHADO PARA ESTA ORGANIZAÇÃO/FACÇÃO.")
     limpas = {}
     for cid, label, _style, minimo, maximo, _ph in PERGUNTAS_LIDER:
         valor = str(respostas.get(cid, "")).strip()
@@ -872,6 +1127,10 @@ def tratar_componente(interacao):
         org_id = custom.split(":", 1)[1]
         if org_id not in ORGANIZACOES_LIDER:
             return resposta("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+        if not recrutamento_aberto(org_id):
+            nome, _tipo = ORGANIZACOES_LIDER[org_id]
+            return resposta(f"🔴 **RECRUTAMENTO FECHADO — {nome}**\n"
+                            "AGUARDE O ANÚNCIO DE ABERTURA NO DISCORD.")
         return modal_lider(org_id)
     if custom.startswith("lider_prova:"):
         codigo = custom.split(":", 1)[1]
@@ -922,8 +1181,12 @@ def tratar_modal(interacao):
                 f"✅ **APROVADO NA PROVA — {row['organizacao_nome']}**\n"
                 f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
                 f"CÓDIGO: **{codigo}**\n\n"
-                "VOCÊ PASSOU PARA A ANÁLISE E ENTREVISTA POR VOZ. "
-                "A DECISÃO FINAL É DO FUNDADOR.")
+                + texto_chamada_entrevista(codigo, row["organizacao_nome"]),
+                components=[{"type": 1, "components": [{
+                    "type": 2, "style": 5,
+                    "label": "🎙️ ENTRAR NA CALL DE ENTREVISTA",
+                    "url": f"https://discord.com/channels/{GUILD_ID}/"
+                           f"{SALA_ESPERA_ENTREVISTA_ID}"}]}])
         return resposta(
             f"❌ **REPROVADO NA PROVA — {row['organizacao_nome']}**\n"
             f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
@@ -968,7 +1231,9 @@ def tratar_modal(interacao):
 
 
 COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
-                    "pedidos", "recusar-pagamento", "candidaturas-lider"}
+                    "pedidos", "recusar-pagamento", "candidaturas-lider",
+                    "recrutamento", "recrutamento-abrir",
+                    "recrutamento-fechar", "recrutamento-anuncios"}
 
 
 def _comando_rapido(nome):

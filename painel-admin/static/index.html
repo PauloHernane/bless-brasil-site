@@ -49,7 +49,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0d0518;padding:12px;b
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='visao';
+let CSRF=null, D=null, ABA='visao', RECRUT=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function aviso(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',6000)}
@@ -71,7 +71,7 @@ async function entrar(){
 }
 async function sair(){await api('/api/logout','POST',{});location.reload()}
 async function carregar(){
-  try{D=await api('/api/resumo');montarAbas();render()}
+  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
 function montarAbas(){
@@ -176,6 +176,24 @@ function render(){
     <div class="card"><table><tr><th>Org</th><th>Líder</th><th>Sub-líder</th><th>Arquivo</th></tr>
     ${(q.orgs||[]).map(o=>`<tr><td><b>${esc(o.OrgNome)}</b></td><td>${esc(o.Lider||'—')}</td><td>${esc(o.SubLider||'—')}</td><td class="mut">${esc(o.arquivo)}</td></tr>`).join('')}</table></div>`;
   }
+  if(ABA==='recrutamento'){
+    const orgs=(RECRUT&&RECRUT.organizacoes)||[];
+    h=`<h2>📝 Recrutamento de Líderes</h2>
+    <div class="card"><p>🟢 <b>SOLTAR</b> abre o formulário da organização/facção e liga o anúncio
+    no Discord <b>a cada 30 minutos</b>, com o tema certo de cada uma.
+    🔴 <b>FECHAR</b> bloqueia o formulário e para os anúncios.</p>
+    ${RECRUT&&!RECRUT.bot_token_configurado?'<p style="color:var(--org)"><b>⚠️ Falta o token do bot nas variáveis do Render (DISCORD_BOT_TOKEN) para os anúncios saírem.</b></p>':''}
+    </div>
+    ${orgs.map(o=>`<div class="card"><h3>${esc(o.nome)} <span class="mut">(${esc(o.tipo)})</span></h3>
+      <p>${o.aberto?'🟢 <b>ABERTO</b>':'🔴 <b>FECHADO</b>'} · ${o.anunciar?'📢 <b>ANUNCIANDO a cada 30 min</b>':'🔇 sem anúncio'}
+      ${o.ultimo_anuncio?`<br><span class="mut">último anúncio: ${new Date(o.ultimo_anuncio*1000).toLocaleString('pt-BR')}</span>`:''}</p>
+      ${o.aberto&&o.anunciar
+        ?`<button class="acao perigo" onclick="recrutar('${o.id}',false,false)">🔴 FECHAR RECRUTAMENTO</button>
+          <button class="acao sec" onclick="recrutar('${o.id}',true,false)">🔇 Só parar anúncio</button>`
+        :`<button class="acao" onclick="recrutar('${o.id}',true,true)">🟢 SOLTAR RECRUTAMENTO</button>
+          ${o.aberto?`<button class="acao sec" onclick="recrutar('${o.id}',false,false)">🔴 Fechar formulário</button>`:''}`}
+    </div>`).join('')||'<div class="card">Carregando organizações…</div>'}`;
+  }
   if(ABA==='cidade'){
     h=`<h2>👑 Cidade & Governo</h2>
     <div class="card"><h3>📣 Anúncio para a cidade inteira</h3>
@@ -231,6 +249,11 @@ function render(){
     <pre id="auditoria"></pre></div>`;
   }
   $('conteudo').innerHTML=h;
+}
+async function recrutar(org,aberto,anunciar){
+  try{const r=await api('/api/recrutamento','POST',{organizacao:org,aberto,anunciar});
+    aviso('✅ '+r.organizacao.nome+(aberto?' solto':' fechado'));setTimeout(carregar,800)}
+  catch(e){aviso('⚠️ '+e.message)}
 }
 async function aprovarIA(acaoSegura){
   let confirmar=false;
