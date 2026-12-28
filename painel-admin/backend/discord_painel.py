@@ -866,11 +866,13 @@ def anuncio_recrutamento_payload(org_id):
                 f"**{slogan}**\n\n"
                 f"**CARGO:** LÍDER — {nome} ({tipo})\n"
                 f"**MISSÃO:** {foco}\n\n"
-                "**COMO PARTICIPAR**\n"
-                f"1. TOQUE NO BOTÃO ABAIXO E ABRA <#{FORMULARIOS_CHANNEL_ID}>.\n"
-                f"2. TOQUE NO BOTÃO **{nome}** E PREENCHA O FORMULÁRIO COMPLETO.\n"
-                "3. FAÇA A PROVA DO LÍDER: **90% OU MAIS PARA PASSAR**.\n"
-                "4. QUEM PASSAR ENTRA NA CALL DE ENTREVISTA DO RECRUTAMENTO.\n\n"
+                "**RECRUTAMENTO EM 3 FASES**\n"
+                f"**FASE 1 — FORMULÁRIO:** TOQUE NO BOTÃO ABAIXO, ABRA "
+                f"<#{FORMULARIOS_CHANNEL_ID}> E TOQUE NO BOTÃO **{nome}**.\n"
+                "**FASE 2 — PROVA DO LÍDER:** 10 PERGUNTAS, "
+                "**90% OU MAIS PARA PASSAR**.\n"
+                "**FASE 3 — ENTREVISTA:** QUEM PASSAR ENTRA NA CALL DE "
+                "ENTREVISTA DO RECRUTAMENTO COM A EQUIPE.\n\n"
                 "⚠️ NUNCA PAGUE E NUNCA ENVIE SENHA PARA SER LÍDER. "
                 "A DECISÃO FINAL É DO FUNDADOR."),
             "color": cor,
@@ -950,7 +952,7 @@ def iniciar_agendador_recrutamento():
 
 def texto_chamada_entrevista(codigo, nome):
     return (
-        f"🎙️ **PRÓXIMO PASSO: ENTREVISTA POR VOZ — {nome}**\n"
+        f"🎙️ **FASE 3 — ENTREVISTA POR VOZ: {nome}**\n"
         f"ENTRE AGORA NA CALL <#{SALA_ESPERA_ENTREVISTA_ID}> "
         "(SALA DE ESPERA — ENTREVISTA) COM O MICROFONE LIGADO.\n"
         f"A EQUIPE VAI TE PUXAR PARA A CALL <#{ENTREVISTA_LIDERES_ID}> "
@@ -1178,7 +1180,7 @@ def tratar_modal(interacao):
             return resposta(str(exc))
         if aprovado:
             return resposta(
-                f"✅ **APROVADO NA PROVA — {row['organizacao_nome']}**\n"
+                f"✅ **FASE 2 — APROVADO NA PROVA: {row['organizacao_nome']}**\n"
                 f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
                 f"CÓDIGO: **{codigo}**\n\n"
                 + texto_chamada_entrevista(codigo, row["organizacao_nome"]),
@@ -1208,6 +1210,7 @@ def tratar_modal(interacao):
         return resposta(
             f"✅ **CANDIDATURA ENVIADA — {nome}**\n"
             f"CÓDIGO: **{codigo}**\nTIPO: **{tipo}**\n\n"
+            + "**FASE 1 CONCLUÍDA ✅ — AGORA A FASE 2:**\n\n"
             + texto_prova_lider() + "\n\n"
             "NÃO ENVIE SENHA, CÓDIGO OU PAGAMENTO PARA SER LÍDER.",
             components=[{"type": 1, "components": [{
