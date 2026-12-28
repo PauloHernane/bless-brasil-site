@@ -204,6 +204,12 @@ def db():
         organizacao_nome TEXT NOT NULL, tipo TEXT NOT NULL,
         discord_user_id TEXT, discord_username TEXT, respostas TEXT NOT NULL,
         status TEXT NOT NULL, criado_em INTEGER)""")
+    colunas_cand = {r[1] for r in con.execute("PRAGMA table_info(candidaturas_lider)")}
+    for nome, tipo in (("prova_respostas", "TEXT"), ("prova_acertos", "INTEGER"),
+                       ("prova_total", "INTEGER"), ("prova_nota", "REAL"),
+                       ("prova_em", "INTEGER")):
+        if nome not in colunas_cand:
+            con.execute(f"ALTER TABLE candidaturas_lider ADD COLUMN {nome} {tipo}")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -757,25 +763,104 @@ def salvar_candidatura_lider(org_id, respostas, user):
     nome, tipo = ORGANIZACOES_LIDER[org_id]
     with db() as con:
         con.execute(
-            "INSERT INTO candidaturas_lider VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO candidaturas_lider(id,organizacao_id,organizacao_nome,tipo,discord_user_id,discord_username,respostas,status,criado_em) VALUES(?,?,?,?,?,?,?,?,?)",
             (codigo, org_id, nome, tipo, str(user.get("id", "")),
              str(user.get("username", ""))[:80],
-             json.dumps(limpas, ensure_ascii=False), "PENDENTE", int(time.time())))
+             json.dumps(limpas, ensure_ascii=False), "AGUARDANDO_PROVA", int(time.time())))
     auditar(f"discord:{user.get('id')}", "candidatura_lider", f"{codigo} {org_id}")
     return codigo, nome, tipo
+
+PROVA_LIDER = [
+    ("EM ÁREA SAFE, QUEM PODE USAR ARMA?",
+     ["QUALQUER JOGADOR", "POLICIAL AUTORIZADO EM SERVIÇO", "MEMBRO NOVO"], "B"),
+    ("A SMT EM SERVIÇO PODE USAR ARMA?",
+     ["SIM, QUALQUER ARMA", "SÓ PISTOLA", "NÃO"], "C"),
+    ("JOGADOR COMUM PODE FALAR NA VOZ A PARTIR DE QUAL LEVEL?",
+     ["LEVEL 1", "LEVEL 3", "SÓ VIP"], "B"),
+    ("SE ALGUÉM OFERECER PAGAR PELA LIDERANÇA, VOCÊ DEVE:",
+     ["ACEITAR", "NEGOCIAR O VALOR", "RECUSAR E AVISAR A EQUIPE"], "C"),
+    ("PRESO POR ADMIN OU JUIZ AUTOMÁTICO PODE SER SOLTO PELO LÍDER?",
+     ["SIM", "NÃO, NEM TER PENA REDUZIDA", "SIM, PAGANDO MULTA"], "B"),
+    ("DEPOIS DE USAR VIATURA DA ORGANIZAÇÃO, VOCÊ DEVE:",
+     ["GUARDAR NA VAGA DA BASE", "DEIXAR NA RUA", "EMPRESTAR PARA CIVIL"], "A"),
+    ("MATAR OUTRO JOGADOR SEM MOTIVO DE RP É:",
+     ["PERMITIDO", "PERMITIDO SÓ PARA FACÇÃO", "PROIBIDO"], "C"),
+    ("QUEM DÁ A DECISÃO FINAL SOBRE NOVO LÍDER?",
+     ["LÍDER ATUAL", "FUNDADOR", "QUEM PAGAR MAIS"], "B"),
+    ("MEMBRO QUEBROU REGRA. O LÍDER DEVE:",
+     ["IGNORAR", "REGISTRAR, ORIENTAR E AVISAR A EQUIPE", "PEDIR SENHA DELE"], "B"),
+    ("NA ENTREVISTA, O CANDIDATO DEVE TRAZER:",
+     ["SENHA DA CONTA", "PAGAMENTO", "MICROFONE E RESPOSTAS SINCERAS"], "C"),
+]
+NOTA_MINIMA_PROVA = 90.0
+
+def texto_prova_lider():
+    linhas = ["**📝 PROVA DO LÍDER — 10 PERGUNTAS**",
+              "**NOTA MÍNIMA PARA PASSAR: 90% (9 DE 10).**", ""]
+    for i, (pergunta, opcoes, _correta) in enumerate(PROVA_LIDER, 1):
+        linhas.append(f"**{i}. {pergunta}**")
+        linhas.append("  ".join(f"{letra}) {opcao}" for letra, opcao in zip("ABC", opcoes)))
+    linhas += ["", "TOQUE NO BOTÃO ABAIXO E RESPONDA NO FORMATO: **1B 2C 3B...**",
+               "VOCÊ TEM **UMA TENTATIVA** NESTA CANDIDATURA."]
+    return "\n".join(linhas)
+
+def modal_prova_lider(codigo):
+    campos = []
+    for inicio in range(0, 10, 2):
+        campos.append({"type": 1, "components": [{
+            "type": 4, "custom_id": f"q{inicio+1}_{inicio+2}",
+            "label": f"RESPOSTAS {inicio+1} E {inicio+2}", "style": 1,
+            "required": True, "min_length": 2, "max_length": 20,
+            "placeholder": f"EXEMPLO: {inicio+1}B {inicio+2}C"}]})
+    return {"type": 9, "data": {
+        "title": "PROVA DO LÍDER — 90% PARA PASSAR"[:45],
+        "custom_id": f"lider_prova_modal:{codigo}", "components": campos}}
+
+def corrigir_prova_lider(codigo, respostas, user):
+    texto = " ".join(str(v) for v in respostas.values()).upper()
+    encontradas = {int(n): letra for n, letra in
+                   re.findall(r"\b(10|[1-9])\s*[-.:)]?\s*([ABC])\b", texto)}
+    if len(encontradas) != len(PROVA_LIDER):
+        raise ValueError("RESPONDA TODAS AS 10 PERGUNTAS NO FORMATO 1B 2C 3B...")
+    with db() as con:
+        row = con.execute("SELECT * FROM candidaturas_lider WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("CANDIDATURA NÃO ENCONTRADA.")
+        if str(row["discord_user_id"]) != str(user.get("id", "")):
+            raise ValueError("ESTA PROVA PERTENCE A OUTRO CANDIDATO.")
+        if row["prova_em"]:
+            raise ValueError("VOCÊ JÁ FEZ A PROVA DESTA CANDIDATURA.")
+        acertos = sum(1 for i, (_p, _o, correta) in enumerate(PROVA_LIDER, 1)
+                      if encontradas.get(i) == correta)
+        total = len(PROVA_LIDER)
+        nota = acertos * 100.0 / total
+        aprovado = nota >= NOTA_MINIMA_PROVA
+        status = "APROVADO_PROVA" if aprovado else "REPROVADO_PROVA"
+        con.execute(
+            "UPDATE candidaturas_lider SET status=?, prova_respostas=?, "
+            "prova_acertos=?, prova_total=?, prova_nota=?, prova_em=? WHERE id=?",
+            (status, json.dumps(encontradas), acertos, total, nota,
+             int(time.time()), codigo))
+    auditar(f"discord:{user.get('id')}", "prova_lider",
+            f"{codigo} {acertos}/{total} {nota:.0f}% {status}")
+    return row, acertos, total, nota, aprovado
+
 
 def texto_candidaturas_lider(limite=10):
     with db() as con:
         rows = con.execute(
-            "SELECT * FROM candidaturas_lider WHERE status='PENDENTE' "
-            "ORDER BY criado_em DESC LIMIT ?", (limite,)).fetchall()
+            "SELECT * FROM candidaturas_lider ORDER BY criado_em DESC LIMIT ?",
+            (limite,)).fetchall()
     if not rows:
-        return "NENHUMA CANDIDATURA DE LÍDER PENDENTE."
-    linhas = ["**👑 CANDIDATURAS DE LÍDER PENDENTES**"]
+        return "NENHUMA CANDIDATURA DE LÍDER."
+    linhas = ["**👑 CANDIDATURAS DE LÍDER**"]
     for row in rows:
         respostas = json.loads(row["respostas"])
+        nota = (f"{row['prova_acertos']}/{row['prova_total']} = {row['prova_nota']:.0f}%"
+                if row["prova_em"] else "PROVA NÃO FEITA")
         linhas += ["", f"**{row['id']} — {row['organizacao_nome']} ({row['tipo']})**",
-                   f"DISCORD: <@{row['discord_user_id']}>"]
+                   f"DISCORD: <@{row['discord_user_id']}> | STATUS: **{row['status']}** | NOTA: **{nota}**"]
         for cid, label, *_ in PERGUNTAS_LIDER:
             linhas.append(f"**{label}:** {respostas.get(cid, '')[:500]}")
     return "\n".join(linhas)[:1900]
@@ -788,6 +873,20 @@ def tratar_componente(interacao):
         if org_id not in ORGANIZACOES_LIDER:
             return resposta("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
         return modal_lider(org_id)
+    if custom.startswith("lider_prova:"):
+        codigo = custom.split(":", 1)[1]
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        with db() as con:
+            row = con.execute("SELECT * FROM candidaturas_lider WHERE id=?",
+                              (codigo,)).fetchone()
+        if not row:
+            return resposta("CANDIDATURA NÃO ENCONTRADA.")
+        if str(row["discord_user_id"]) != str(user.get("id", "")):
+            return resposta("ESTA PROVA PERTENCE A OUTRO CANDIDATO.")
+        if row["prova_em"]:
+            return resposta(f"VOCÊ JÁ FEZ A PROVA: **{row['prova_acertos']}/{row['prova_total']} = {row['prova_nota']:.0f}%** — **{row['status']}**.")
+        return modal_prova_lider(codigo)
     if custom.startswith("comprar:"):
         produto_id = custom.split(":", 1)[1]
         prod = produto(produto_id)
@@ -805,6 +904,32 @@ def tratar_componente(interacao):
 
 def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("lider_prova_modal:"):
+        codigo = custom.split(":", 1)[1]
+        respostas = {}
+        for row in interacao.get("data", {}).get("components", []):
+            for comp in row.get("components", []):
+                respostas[comp.get("custom_id", "")] = comp.get("value", "")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        try:
+            row, acertos, total, nota, aprovado = corrigir_prova_lider(
+                codigo, respostas, user)
+        except ValueError as exc:
+            return resposta(str(exc))
+        if aprovado:
+            return resposta(
+                f"✅ **APROVADO NA PROVA — {row['organizacao_nome']}**\n"
+                f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
+                f"CÓDIGO: **{codigo}**\n\n"
+                "VOCÊ PASSOU PARA A ANÁLISE E ENTREVISTA POR VOZ. "
+                "A DECISÃO FINAL É DO FUNDADOR.")
+        return resposta(
+            f"❌ **REPROVADO NA PROVA — {row['organizacao_nome']}**\n"
+            f"NOTA: **{acertos}/{total} = {nota:.0f}%** (MÍNIMO: 90%)\n"
+            f"CÓDIGO: **{codigo}**\n\n"
+            "VOCÊ NÃO PASSOU DESTA VEZ. ESTUDE AS REGRAS DA CIDADE "
+            "E FAÇA NOVA CANDIDATURA QUANDO ESTIVER PREPARADO.")
     if custom.startswith("lider_modal:"):
         org_id = custom.split(":", 1)[1]
         respostas = {}
@@ -820,9 +945,11 @@ def tratar_modal(interacao):
         return resposta(
             f"✅ **CANDIDATURA ENVIADA — {nome}**\n"
             f"CÓDIGO: **{codigo}**\nTIPO: **{tipo}**\n\n"
-            "A EQUIPE VAI ANALISAR. SE PASSAR NA PRIMEIRA ETAPA, "
-            "VOCÊ SERÁ CHAMADO PARA ENTREVISTA POR VOZ. "
-            "NÃO ENVIE SENHA, CÓDIGO OU PAGAMENTO PARA SER LÍDER.")
+            + texto_prova_lider() + "\n\n"
+            "NÃO ENVIE SENHA, CÓDIGO OU PAGAMENTO PARA SER LÍDER.",
+            components=[{"type": 1, "components": [{
+                "type": 2, "style": 3, "label": "RESPONDER PROVA",
+                "custom_id": f"lider_prova:{codigo}"}]}])
     if not custom.startswith("comprar_modal:"):
         return resposta("Formulario nao reconhecido.")
     produto_id = custom.split(":", 1)[1]
