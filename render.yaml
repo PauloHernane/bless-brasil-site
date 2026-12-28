@@ -1,0 +1,43 @@
+# Backend do painel admin + Discord + Loja Pix (Render Blueprint).
+# O site (index.html/update.json) continua no GitHub Pages; este arquivo
+# so descreve o servico web do backend, na pasta painel-admin/.
+# Segredos (sync: false) sao preenchidos no painel do Render, nunca no git.
+services:
+  - type: web
+    name: bless-brasil-painel-admin
+    runtime: python
+    plan: free
+    rootDir: painel-admin
+    buildCommand: "true"
+    startCommand: "python3 backend/painel.py"
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PAINEL_USUARIO
+        value: paulo
+      - key: PAINEL_SENHA_HASH
+        sync: false
+      - key: OPTIKLINK_API_KEY
+        sync: false
+      - key: OPTIKLINK_SERVER_ID
+        value: dc741216
+      - key: SAMP_HOST
+        value: 144.217.64.5
+      - key: SAMP_PORT
+        value: "6797"
+      - key: IA_AUTO_SEGURO
+        value: "0"
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: DISCORD_GUILD_ID
+        value: "1585410202503741553"
+      - key: DISCORD_PAINEL_CHANNEL_ID
+        value: "1586919208317620224"
+      - key: DISCORD_FUNDADOR_ROLE_ID
+        value: "1586169380738441406"
+      - key: LOJA_PIX_CHAVE
+        sync: false
+      - key: LOJA_PIX_RECEBEDOR
+        value: Paulo Hernane
+      - key: LOJA_CATALOGO_PATH
+        value: backend/catalogo-loja.json

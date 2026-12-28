@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""Painel Admin Web - Bless Brasil Roleplay.
+
+Backend somente com biblioteca padrao do Python (sem pip install).
+Seguranca:
+- Login com senha guardada como hash PBKDF2 em variavel de ambiente
+  (PAINEL_SENHA_HASH). A senha em si nunca fica em arquivo.
+- Sessao no servidor, cookie HttpOnly + SameSite=Strict, expira em 8h.
+- CSRF: toda acao exige o token da sessao no cabecalho X-CSRF.
+- Limite de tentativas de login por IP.
+- A chave da API do servidor de jogo (OPTIKLINK_API_KEY) so existe como
+  variavel de ambiente do backend; nunca vai para o navegador.
+- Dados do SQLite espelho sao filtrados: senha, IP, token e RCON nunca
+  sao devolvidos pela API.
+- Acoes no jogo passam por lista fechada e pela ponte painel_admin.inc,
+  que tem travas proprias (fundador protegido etc.).
+- IA observadora: analisa log/relatorios/status e sugere correcoes.
+  So executa sozinha acoes seguras da lista (respawn de veiculos) e
+  apenas se IA_AUTO_SEGURO=1; o resto exige aprovacao no painel.
+"""
+import hashlib, hmac, json, os, re, secrets, socket, sqlite3, struct
+import threading, time, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs, quote
+
+BASE = Path(__file__).resolve().parent.parent
+STATIC = BASE / "static"
+STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
+STATE.mkdir(parents=True, exist_ok=True)
+
+USUARIO = os.environ.get("PAINEL_USUARIO", "paulo")
+SENHA_HASH = os.environ.get("PAINEL_SENHA_HASH", "")
+DEMO = os.environ.get("PAINEL_DEMO", "") == "1"
+SAMP_HOST = os.environ.get("SAMP_HOST", "144.217.64.5")
+SAMP_PORT = int(os.environ.get("SAMP_PORT", "6797"))
+OPT_KEY = os.environ.get("OPTIKLINK_API_KEY", "")
+OPT_SERVER = os.environ.get("OPTIKLINK_SERVER_ID", "dc741216")
+OPT_BASE = "https://control.optiklink.net"
+DB_LOCAL = os.environ.get("PAINEL_DB_PATH", "")
+IA_AUTO = os.environ.get("IA_AUTO_SEGURO", "") == "1"
+PORT = int(os.environ.get("PORT", "8765"))
+
+ACOES = {
+    "anuncio", "mensagem", "kick", "ban", "desban", "congelar", "descongelar",
+    "curar", "mutar", "desmutar", "cadeia", "soltar", "dar_dinheiro",
+    "dar_coins", "dar_diamantes", "set_level", "set_admin", "teleportar",
+    "org_remover", "org_convidar", "respawn_veiculos", "reiniciar_servidor",
+    "corrigir_nick", "resetar_senha",
+}
+ACOES_PERIGOSAS = {"ban", "set_admin", "reiniciar_servidor", "dar_dinheiro",
+                   "dar_coins", "dar_diamantes", "cadeia", "corrigir_nick",
+                   "resetar_senha"}
+NOME_OK = re.compile(r"^[A-Za-z0-9_.\[\]]{3,24}$")
+SENSIVEL = re.compile(r"senha|password|passwd|token|rcon|secret|chave|api_?key|ip$|endereco", re.I)
+IP_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+
+sessoes = {}          # token -> {usuario, csrf, expira}
+tentativas = {}       # ip -> [timestamps]
+lock = threading.Lock()
+cache = {}            # chave -> (quando, valor)
+
+
+def auditoria(evento, detalhe=""):
+    linha = {"hora": int(time.time()), "evento": evento,
+             "detalhe": IP_RE.sub("[ip]", str(detalhe))[:300]}
+    with lock:
+        with open(STATE / "auditoria.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    return linha
+
+
+def conferir_senha(senha):
+    if DEMO:
+        return hmac.compare_digest(senha, os.environ.get("PAINEL_DEMO_SENHA", "demo"))
+    try:
+        algo, iters, salt_hex, hash_hex = SENHA_HASH.split("$")
+        assert algo == "pbkdf2_sha256"
+        calc = hashlib.pbkdf2_hmac("sha256", senha.encode(),
+                                    bytes.fromhex(salt_hex), int(iters))
+        return hmac.compare_digest(calc.hex(), hash_hex)
+    except Exception:
+        return False
+
+
+def gerar_hash(senha, iters=310000):
+    salt = secrets.token_bytes(16)
+    h = hashlib.pbkdf2_hmac("sha256", senha.encode(), salt, iters)
+    return f"pbkdf2_sha256${iters}${salt.hex()}${h.hex()}"
+
+
+# ---------- SA-MP query (UDP) ----------
+def samp_query(opcode, timeout=2.5):
+    pkt = b"SAMP" + bytes(int(x) for x in SAMP_HOST.split(".")) + \
+        struct.pack("<H", SAMP_PORT) + opcode
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(timeout)
+    try:
+        s.sendto(pkt, (SAMP_HOST, SAMP_PORT))
+        data, _ = s.recvfrom(8192)
+        return data[11:]
+    finally:
+        s.close()
+
+
+def samp_info():
+    try:
+        d = samp_query(b"i")
+        senha, players, maxp = d[0], struct.unpack_from("<H", d, 1)[0], \
+            struct.unpack_from("<H", d, 3)[0]
+        pos = 5
+        campos = []
+        for _ in range(3):
+            n = struct.unpack_from("<I", d, pos)[0]; pos += 4
+            campos.append(d[pos:pos + n].decode("utf-8", "replace")); pos += n
+        lista = []
+        try:
+            c = samp_query(b"c")
+            qtd = struct.unpack_from("<H", c, 0)[0]; pos = 2
+            for _ in range(qtd):
+                n = c[pos]; pos += 1
+                nome = c[pos:pos + n].decode("utf-8", "replace"); pos += n
+                score = struct.unpack_from("<i", c, pos)[0]; pos += 4
+                lista.append({"nome": nome, "score": score})
+        except Exception:
+            pass
+        return {"online": True, "players": players, "max": maxp,
+                "hostname": campos[0], "gamemode": campos[1],
+                "linguagem": campos[2], "com_senha": bool(senha),
+                "lista_query": lista, "fonte": "query UDP"}
+    except Exception as e:
+        # Reserva: lista publica open.mp (alguns hosts bloqueiam UDP de saida)
+        try:
+            agora = time.time()
+            if "openmp" not in cache or agora - cache["openmp"][0] > 60:
+                req = urllib.request.Request("https://api.open.mp/servers",
+                                             headers={"User-Agent": "Mozilla/5.0 BlessPainel"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    cache["openmp"] = (agora, json.loads(r.read()))
+            alvo = f"{SAMP_HOST}:{SAMP_PORT}"
+            for s in cache["openmp"][1]:
+                if s.get("ip") == alvo:
+                    return {"online": True, "players": s.get("pc", 0),
+                            "max": s.get("pm", 999), "hostname": s.get("hn", ""),
+                            "gamemode": s.get("gm", ""), "linguagem": s.get("la", ""),
+                            "com_senha": bool(s.get("pa")), "lista_query": [],
+                            "fonte": "lista publica open.mp"}
+        except Exception:
+            pass
+        return {"online": False, "erro": type(e).__name__}
+
+
+# ---------- OptikLink (ponte com o servidor de jogo) ----------
+def optik(method, path, body=None, raw=False):
+    if not OPT_KEY:
+        raise RuntimeError("sem OPTIKLINK_API_KEY")
+    data = body if raw else (json.dumps(body).encode() if body is not None else None)
+    req = urllib.request.Request(OPT_BASE + path, data=data, method=method)
+    req.add_header("Authorization", "Bearer " + OPT_KEY)
+    req.add_header("Accept", "application/json")
+    req.add_header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36")
+    if data:
+        req.add_header("Content-Type", "text/plain" if raw else "application/json")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            raise RuntimeError("redirect recusado")
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=30) as r:
+            conteudo = r.read()
+    except urllib.error.HTTPError as e:
+        # files/contents as vezes redireciona para URL assinada de download.
+        # Segue somente HTTPS e SEM o cabecalho de autorizacao.
+        if e.code not in (301, 302, 303, 307, 308):
+            raise
+        destino = e.headers.get("Location", "")
+        if not destino.startswith("https://"):
+            raise RuntimeError("redirect nao-https recusado")
+        req2 = urllib.request.Request(destino, method="GET")
+        req2.add_header("User-Agent", "Mozilla/5.0 BlessPainel")
+        with urllib.request.urlopen(req2, timeout=30) as r:
+            conteudo = r.read()
+    if raw:
+        return conteudo
+    return json.loads(conteudo) if conteudo else {"ok": True}
+
+
+def optik_download(arquivo):
+    return optik("GET", f"/api/client/servers/{OPT_SERVER}/files/contents?file={quote(arquivo)}", raw=True)
+
+
+def optik_write(arquivo, conteudo_bytes):
+    return optik("POST", f"/api/client/servers/{OPT_SERVER}/files/write?file={quote(arquivo)}",
+                 body=conteudo_bytes, raw=True)
+
+
+def parse_ini(texto):
+    out = {}
+    for linha in texto.splitlines():
+        if "=" in linha:
+            k, v = linha.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def status_ponte():
+    """status.ini gravado pela gamemode a cada 5s."""
+    if not OPT_KEY:
+        return None
+    try:
+        ini = parse_ini(optik_download("/scriptfiles/PainelAdmin/status.ini").decode("utf-8", "replace"))
+    except Exception:
+        return None
+    players = []
+    for k, v in ini.items():
+        if k.startswith("player_"):
+            p = v.split("|")
+            if len(p) >= 10:
+                players.append({"nome": p[0], "id": int(p[1]), "level": int(p[2]),
+                                "admin": int(p[3]), "org_id": int(p[4]), "org": p[5],
+                                "ping": int(p[6]), "vida": float(p[7]),
+                                "preso": p[8] == "1", "logado": p[9] == "1"})
+    return {"hora": int(ini.get("hora", 0)), "online": int(ini.get("online", 0)),
+            "logados": int(ini.get("logados", 0)), "players": players}
+
+
+def eventos_ponte():
+    if not OPT_KEY:
+        return []
+    try:
+        txt = optik_download("/scriptfiles/PainelAdmin/eventos.log").decode("utf-8", "replace")
+        return [l for l in txt.splitlines() if l.strip()][-60:]
+    except Exception:
+        return []
+
+
+def log_servidor():
+    if not OPT_KEY:
+        return ""
+    agora = time.time()
+    if "log" in cache and agora - cache["log"][0] < 60:
+        return cache["log"][1]
+    try:
+        txt = optik_download("/log.txt").decode("utf-8", "replace")
+        txt = txt[-400_000:]
+    except Exception:
+        txt = ""
+    cache["log"] = (agora, txt)
+    return txt
+
+
+# ---------- SQLite espelho (somente leitura, filtrado) ----------
+def caminho_db():
+    if DB_LOCAL and Path(DB_LOCAL).exists():
+        return DB_LOCAL
+    if OPT_KEY:
+        destino = STATE / "bless_brasil-espelho.db"
+        agora = time.time()
+        if not destino.exists() or agora - destino.stat().st_mtime > 300:
+            try:
+                destino.write_bytes(optik_download("/scriptfiles/bless_brasil.db"))
+                os.chmod(destino, 0o600)
+            except Exception:
+                return str(destino) if destino.exists() else ""
+        return str(destino)
+    return ""
+
+
+def dados_sqlite():
+    caminho = caminho_db()
+    if not caminho:
+        return None
+    try:
+        con = sqlite3.connect(f"file:{caminho}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        def conta(pat):
+            return con.execute("select count(distinct arquivo) from dados where arquivo like ?",
+                               (pat,)).fetchone()[0]
+        meta = {r[0]: r[1] for r in con.execute("select chave,valor from meta")}
+        # contas: so campos seguros
+        contas = []
+        arquivos = [r[0] for r in con.execute(
+            "select distinct arquivo from dados where arquivo like 'Contas/%' order by arquivo")]
+        for arq in arquivos:
+            campos = {}
+            for r in con.execute("select chave,valor from dados where arquivo=?", (arq,)):
+                if r[0] in ("Level", "Admin", "Vip", "Dinheiro", "SaldoBancario",
+                            "Coins", "Diamantes", "OrgLider", "OrgMembro", "IDF"):
+                    campos[r[0]] = r[1]
+            contas.append({"nome": Path(arq).stem, **campos})
+        orgs = []
+        for r in con.execute(
+                "select arquivo,chave,valor from dados where arquivo like 'Orgs/Org%.ini' "
+                "and chave in ('OrgNome','Lider','SubLider') order by arquivo"):
+            nome_arq = Path(r[0]).stem
+            org = next((o for o in orgs if o["arquivo"] == nome_arq), None)
+            if org is None:
+                org = {"arquivo": nome_arq}; orgs.append(org)
+            org[r[1]] = r[2]
+        def org_id(o):
+            m = re.fullmatch(r"Org(\d+)", o["arquivo"])
+            return int(m.group(1)) if m else 999
+        # 13 organizacoes ativas da cidade; resto e arquivo antigo/cofre
+        orgs = sorted([o for o in orgs if o.get("OrgNome") and 1 <= org_id(o) <= 13],
+                      key=org_id)
+        for o in orgs:
+            o["id"] = org_id(o)
+        banidos = []
+        for arq in [r[0] for r in con.execute(
+                "select distinct arquivo from dados where arquivo like 'Banidos/%'")]:
+            campos = {r[0]: r[1] for r in con.execute(
+                "select chave,valor from dados where arquivo=? and chave in ('Admin','Motivo')", (arq,))}
+            banidos.append({"nome": Path(arq).stem, **campos})
+        relatorios = []
+        for arq in [r[0] for r in con.execute(
+                "select distinct arquivo from dados where arquivo like 'RelatoriosMuse/relatorio%' order by arquivo")]:
+            campos = {r[0]: r[1] for r in con.execute(
+                "select chave,valor from dados where arquivo=? and chave in "
+                "('Numero','Nome','Tipo','Texto','Status','DataHora','Protocolo','Zona')", (arq,))}
+            if campos:
+                relatorios.append(campos)
+        resultado = {
+            "meta": meta, "contas_total": len(contas), "contas": contas,
+            "orgs": orgs, "banidos": banidos,
+            "casas": conta("Casas/%"), "empresas": conta("Empresas/%"),
+            "veiculos": conta("Veiculos/%"), "relatorios": relatorios[-30:],
+            "relatorios_pendentes": sum(1 for r in relatorios
+                                        if str(r.get("Status", "")).lower().startswith("pend")),
+            "registros": con.execute("select count(*) from dados").fetchone()[0],
+        }
+        con.close()
+        return resultado
+    except Exception as e:
+        return {"erro": type(e).__name__}
+
+
+# ---------- IA observadora ----------
+PADROES_ERRO = [
+    (r"Array index out of bounds", "alta", "Erro de indice fora do limite no gamemode",
+     "Investigar o trecho citado no log; correcao de codigo com teste antes de subir."),
+    (r"\[SQLITE\] erro", "alta", "Erro ao espelhar escrita no SQLite",
+     "Jogo segue no INI; verificar disco/permissao do bless_brasil.db."),
+    (r"\[LOGIN\].*(falha|erro)", "media", "Falha no fluxo de login",
+     "Pedir foto do jogador e reproduzir; nao mexer sem teste."),
+    (r"Segmentation|crash|Crash", "critica", "Sinal de crash no servidor",
+     "Reiniciar somente com aprovacao e guardar o log para analise."),
+    (r"\[MUSE\]", "baixa", "Novo relatorio de jogador pelo /muse",
+     "Ler em Justica & Relatorios e responder/corrigir."),
+    (r"warning.*(overflow|stack)", "media", "Aviso de pilha/overflow",
+     "Revisar buffers grandes na proxima manutencao programada."),
+]
+
+
+def ia_observar(info, ponte, sqlite_dados, log_txt):
+    achados = []
+    def add(tipo, sev, titulo, evidencia, solucao, acao_segura=None):
+        chave = hashlib.sha256(f"{tipo}|{titulo}|{evidencia[:120]}".encode()).hexdigest()[:12]
+        achados.append({"id": chave, "tipo": tipo, "severidade": sev, "titulo": titulo,
+                        "evidencia": IP_RE.sub("[ip]", evidencia)[:240],
+                        "solucao_sugerida": solucao, "acao_segura": acao_segura,
+                        "requer_aprovacao": acao_segura is None or not IA_AUTO})
+    if not info.get("online"):
+        add("servidor", "critica", "Servidor nao respondeu a consulta",
+            f"query UDP sem resposta ({info.get('erro','')})",
+            "Conferir no painel do host; reiniciar somente com aprovacao.",
+            "reiniciar_servidor")
+    if ponte and time.time() - ponte.get("hora", 0) > 120 and info.get("online"):
+        add("ponte", "media", "Ponte do painel sem atualizar",
+            f"status.ini parado ha {int(time.time()-ponte['hora'])}s",
+            "Gamemode pode estar travada ou ponte nao instalada; verificar log.")
+    if ponte:
+        for p in ponte["players"]:
+            if p["ping"] > 600:
+                add("jogador", "baixa", f"Ping alto: {p['nome']}",
+                    f"ping {p['ping']}ms", "So observar; pode ser a internet do jogador.")
+            if p["logado"] and p["vida"] <= 0:
+                add("jogador", "media", f"Jogador logado com vida zerada: {p['nome']}",
+                    "vida 0 no status", "Curar pelo painel se ele estiver travado.", "curar")
+    if sqlite_dados and not sqlite_dados.get("erro"):
+        if sqlite_dados.get("relatorios_pendentes", 0) > 0:
+            add("relatorios", "media",
+                f"{sqlite_dados['relatorios_pendentes']} relatorio(s) de bug pendente(s)",
+                "RelatoriosMuse com Status=Pendente",
+                "Ler, reproduzir e corrigir um por um com teste.")
+    if log_txt:
+        linhas = log_txt.splitlines()[-3000:]
+        for padrao, sev, titulo, solucao in PADROES_ERRO:
+            hits = [l for l in linhas if re.search(padrao, l)]
+            if hits:
+                add("log", sev, f"{titulo} ({len(hits)}x no log recente)",
+                    hits[-1][-200:], solucao,
+                    "reiniciar_servidor" if sev == "critica" else None)
+    if info.get("online") and info.get("players", 0) >= 45:
+        add("capacidade", "media", "Cidade perto do limite do plano (~50 slots)",
+            f"{info['players']} online", "Considerar aumentar o plano no host.")
+    ordem = {"critica": 0, "alta": 1, "media": 2, "baixa": 3}
+    achados.sort(key=lambda a: ordem.get(a["severidade"], 9))
+    return achados
+
+
+# ---------- Catalogo de categorias/opcoes do RP ----------
+CATEGORIAS = [
+    {"id": "visao", "nome": "Visao Geral", "icone": "🏙️",
+     "descricao": "Players online, servidor, cidade e acontecimentos ao vivo."},
+    {"id": "jogadores", "nome": "Jogadores Online", "icone": "👥",
+     "descricao": "Quem esta na cidade: level, org, ping, vida e acoes rapidas."},
+    {"id": "punicoes", "nome": "Punicoes", "icone": "🚔",
+     "descricao": "Expulsar, banir, desbanir, cadeia, soltar, mutar e congelar."},
+    {"id": "contas", "nome": "Contas & Economia", "icone": "💰",
+     "descricao": "Contas do SQLite, dinheiro, Bless Coins, diamantes, level e admin."},
+    {"id": "orgs", "nome": "Organizacoes", "icone": "🏛️",
+     "descricao": "13 organizacoes, lideres, convidar e remover membros."},
+    {"id": "cidade", "nome": "Cidade & Governo", "icone": "👑",
+     "descricao": "Anuncio para todos, teleportar jogador, respawn de veiculos."},
+    {"id": "justica", "nome": "Justica & Relatorios", "icone": "⚖️",
+     "descricao": "Relatorios /muse, banidos e protocolos da cidade."},
+    {"id": "servidor", "nome": "Servidor", "icone": "🖥️",
+     "descricao": "Recursos, eventos, log e reiniciar com confirmacao."},
+    {"id": "ia", "nome": "IA Observadora", "icone": "🤖",
+     "descricao": "Bugs e erros detectados, severidade e solucao segura com aprovacao."},
+    {"id": "seguranca", "nome": "Seguranca & Auditoria", "icone": "🔐",
+     "descricao": "Quem fez o que no painel, sessoes e travas de protecao."},
+]
+
+
+def executar_acao(acao, alvo, valor, motivo, autor):
+    if acao not in ACOES:
+        return {"ok": False, "msg": "acao nao permitida"}
+    if alvo and not NOME_OK.match(alvo):
+        return {"ok": False, "msg": "nome de jogador invalido"}
+    valor = str(valor or "")[:160].replace("\r", " ").replace("\n", " ")
+    if acao == "corrigir_nick" and not NOME_OK.match(valor):
+        return {"ok": False, "msg": "nick novo invalido"}
+    motivo = str(motivo or "")[:120].replace("\r", " ").replace("\n", " ")
+    if acao == "reiniciar_servidor":
+        if not OPT_KEY:
+            return {"ok": False, "msg": "backend sem chave do host: reinicie pelo painel do host"}
+        optik("POST", f"/api/client/servers/{OPT_SERVER}/power", {"signal": "restart"})
+        auditoria("acao", f"{autor} reiniciar_servidor")
+        return {"ok": True, "msg": "reinicio enviado ao servidor"}
+    seq = int(time.time() * 1000) % 2000000000
+    ini = (f"seq={seq}\r\nacao={acao}\r\nalvo={alvo or ''}\r\nvalor={valor}\r\n"
+           f"motivo={motivo}\r\nautor={autor}\r\n")
+    auditoria("acao", f"{autor} {acao} alvo={alvo} valor={valor} motivo={motivo}")
+    if not OPT_KEY:
+        with open(STATE / "fila-ponte.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"seq": seq, "ini": ini}) + "\n")
+        return {"ok": True, "pendente_ponte": True,
+                "msg": "acao registrada na fila; falta ligar a chave do host no backend"}
+    optik_write("/scriptfiles/PainelAdmin/comandos.ini", ini.encode())
+    # espera a gamemode processar (timer de 5s) e le o resultado
+    for _ in range(14):
+        time.sleep(1)
+        try:
+            res = parse_ini(optik_download("/scriptfiles/PainelAdmin/resultado.ini")
+                            .decode("utf-8", "replace"))
+            if int(res.get("seq", 0)) == seq:
+                return {"ok": res.get("ok") == "1", "msg": res.get("msg", ""), "seq": seq}
+        except Exception:
+            continue
+    return {"ok": True, "pendente_ponte": True, "seq": seq,
+            "msg": "acao enviada; resultado ainda nao voltou (confira Eventos)"}
+
+
+def resumo():
+    info = samp_info()
+    ponte = status_ponte()
+    dados = dados_sqlite()
+    log_txt = log_servidor()
+    recursos = None
+    if OPT_KEY:
+        try:
+            r = optik("GET", f"/api/client/servers/{OPT_SERVER}/resources")["attributes"]
+            recursos = {"estado": r["current_state"],
+                        "memoria_mb": round(r["resources"]["memory_bytes"] / 1048576),
+                        "cpu": r["resources"]["cpu_absolute"],
+                        "disco_mb": round(r["resources"]["disk_bytes"] / 1048576),
+                        "uptime_min": round(r["resources"]["uptime"] / 60000)}
+        except Exception:
+            recursos = None
+    return {"hora": int(time.time()), "servidor": info, "ponte": ponte,
+            "recursos": recursos, "sqlite": dados,
+            "eventos": eventos_ponte(),
+            "log_recente": [IP_RE.sub("[ip]", l) for l in log_txt.splitlines()[-40:]],
+            "ia": ia_observar(info, ponte, dados, log_txt),
+            "ia_auto_seguro": IA_AUTO, "ponte_ligada": bool(OPT_KEY),
+            "categorias": CATEGORIAS}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def responder(self, codigo, obj, tipo="application/json"):
+        corpo = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def sessao(self):
+        cookie = SimpleCookie(self.headers.get("Cookie", ""))
+        token = cookie["sessao"].value if "sessao" in cookie else ""
+        s = sessoes.get(token)
+        if s and s["expira"] > time.time():
+            return token, s
+        return None, None
+
+    def corpo_json(self):
+        n = int(self.headers.get("Content-Length", 0))
+        if n > 65536:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return {}
+
+    def do_GET(self):
+        rota = urlparse(self.path).path
+        if rota == "/health":
+            return self.responder(200, {"ok": True, "servico": "bless-painel"})
+        if rota in ("/", "/index.html"):
+            arq = STATIC / "index.html"
+            return self.responder(200, arq.read_bytes(), "text/html")
+        if rota == "/api/sessao":
+            _, s = self.sessao()
+            return self.responder(200, {"logado": bool(s),
+                                        "usuario": s["usuario"] if s else None,
+                                        "csrf": s["csrf"] if s else None,
+                                        "demo": DEMO})
+        token, s = self.sessao()
+        if not s:
+            return self.responder(401, {"erro": "faca login"})
+        if rota == "/api/resumo":
+            return self.responder(200, resumo())
+        if rota == "/api/auditoria":
+            linhas = []
+            arq = STATE / "auditoria.jsonl"
+            if arq.exists():
+                linhas = [json.loads(l) for l in arq.read_text(encoding="utf-8").splitlines()[-80:]]
+            return self.responder(200, {"auditoria": list(reversed(linhas))})
+        return self.responder(404, {"erro": "nao encontrado"})
+
+    def do_POST(self):
+        rota = urlparse(self.path).path
+        if rota == "/discord/interactions":
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 65536:
+                return self.responder(400, {"erro": "corpo invalido"})
+            body = self.rfile.read(n)
+            try:
+                import discord_painel
+            except Exception:
+                return self.responder(503, {"erro": "backend Discord indisponivel"})
+            if not discord_painel.PUBLIC_KEY_HEX or not discord_painel.verify_signature(
+                    discord_painel.PUBLIC_KEY_HEX,
+                    self.headers.get("X-Signature-Ed25519", ""),
+                    self.headers.get("X-Signature-Timestamp", ""), body):
+                return self.responder(401, {"erro": "assinatura invalida"})
+            try:
+                interacao = json.loads(body)
+            except Exception:
+                return self.responder(400, {"erro": "json invalido"})
+            return self.responder(200, discord_painel.tratar_interacao(interacao))
+        dados = self.corpo_json()
+        if rota == "/api/login":
+            ip = self.client_address[0]
+            agora = time.time()
+            recentes = [t for t in tentativas.get(ip, []) if agora - t < 900]
+            if len(recentes) >= 5:
+                auditoria("login_bloqueado", ip)
+                return self.responder(429, {"erro": "muitas tentativas; espere 15 minutos"})
+            usuario = str(dados.get("usuario", ""))
+            senha = str(dados.get("senha", ""))
+            if hmac.compare_digest(usuario, USUARIO) and conferir_senha(senha) and (SENHA_HASH or DEMO):
+                token = secrets.token_urlsafe(32)
+                sessoes[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(24),
+                                  "expira": agora + 8 * 3600}
+                auditoria("login_ok", usuario)
+                corpo = json.dumps({"ok": True, "csrf": sessoes[token]["csrf"]}).encode()
+                self.send_response(200)
+                seguro = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+                self.send_header("Set-Cookie",
+                                 f"sessao={token}; HttpOnly; SameSite=Strict; Path=/{seguro}; Max-Age=28800")
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers(); self.wfile.write(corpo)
+                return
+            tentativas[ip] = recentes + [agora]
+            auditoria("login_falha", usuario)
+            return self.responder(401, {"erro": "usuario ou senha incorretos"})
+        token, s = self.sessao()
+        if not s:
+            return self.responder(401, {"erro": "faca login"})
+        if not hmac.compare_digest(self.headers.get("X-CSRF", ""), s["csrf"]):
+            return self.responder(403, {"erro": "token CSRF invalido; recarregue a pagina"})
+        if rota == "/api/logout":
+            sessoes.pop(token, None)
+            auditoria("logout", s["usuario"])
+            return self.responder(200, {"ok": True})
+        if rota == "/api/acao":
+            acao = str(dados.get("acao", ""))
+            if acao in ACOES_PERIGOSAS and dados.get("confirmar") is not True:
+                return self.responder(400, {"erro": "acao perigosa exige confirmacao"})
+            try:
+                r = executar_acao(acao, str(dados.get("alvo", "")),
+                                  dados.get("valor", ""), dados.get("motivo", ""),
+                                  "Painel:" + s["usuario"])
+                return self.responder(200, r)
+            except Exception as e:
+                auditoria("acao_erro", f"{acao} {type(e).__name__}")
+                return self.responder(502, {"erro": "falha na ponte com o servidor; tente de novo"})
+        if rota == "/api/ia/aprovar":
+            # aprovacao de solucao sugerida pela IA observadora
+            acao = str(dados.get("acao_segura", ""))
+            alvo = str(dados.get("alvo", ""))
+            if acao not in ("respawn_veiculos", "curar", "reiniciar_servidor"):
+                return self.responder(400, {"erro": "solucao nao esta na lista segura"})
+            if acao == "reiniciar_servidor" and dados.get("confirmar") is not True:
+                return self.responder(400, {"erro": "reiniciar exige confirmacao"})
+            auditoria("ia_aprovada", f"{s['usuario']} aprovou {acao} alvo={alvo}")
+            try:
+                return self.responder(200, executar_acao(acao, alvo, "", "IA observadora aprovada",
+                                                         "PainelIA:" + s["usuario"]))
+            except Exception:
+                return self.responder(502, {"erro": "falha na ponte com o servidor"})
+        return self.responder(404, {"erro": "nao encontrado"})
+
+
+if __name__ == "__main__":
+    if not SENHA_HASH and not DEMO:
+        print("AVISO: defina PAINEL_SENHA_HASH (rode gerar_senha.py) ou PAINEL_DEMO=1")
+    print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
+          f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

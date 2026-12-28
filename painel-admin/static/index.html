@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Admin — Bless Brasil Roleplay</title>
+<style>
+:root{--bg:#12081f;--card:#1e1033;--card2:#2a1747;--txt:#f5efff;--mut:#b9a8d9;--acc:#00c2a8;--gold:#ffd700;--red:#ff4757;--org:#ffa502}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+header{position:sticky;top:0;background:#1a0b2e;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:5;border-bottom:2px solid var(--acc)}
+h1{font-size:19px;margin:0}h2{font-size:20px;margin:4px 0 12px}h3{margin:14px 0 8px}
+.mut{color:var(--mut);font-size:14px}.wrap{max-width:1100px;margin:auto;padding:14px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:#170a2a;position:sticky;top:53px;z-index:4}
+nav button{flex:0 0 auto;background:var(--card2);color:var(--txt);border:2px solid transparent;border-radius:999px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
+nav button.ativo{border-color:var(--acc);background:#123f38}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.num{font-size:34px;font-weight:900;color:var(--gold)}
+button.acao{background:var(--acc);color:#04231e;border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:800;cursor:pointer;margin:4px 4px 4px 0}
+button.perigo{background:var(--red);color:#fff}button.sec{background:var(--card2);color:var(--txt)}
+input,select,textarea{width:100%;padding:14px;border-radius:12px;border:2px solid #4a2d7a;background:#140826;color:var(--txt);font-size:17px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 6px;border-bottom:1px solid #37205c;text-align:left;vertical-align:top}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:13px}
+.critica{background:var(--red);color:#fff}.alta{background:#ff6b35;color:#fff}.media{background:var(--org);color:#231300}.baixa{background:#3d2a63;color:var(--txt)}
+pre{white-space:pre-wrap;word-break:break-word;background:#0d0518;padding:12px;border-radius:12px;font-size:13px;max-height:320px;overflow:auto}
+#login{max-width:420px;margin:8vh auto;padding:16px}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#123f38;border:2px solid var(--acc);padding:14px;border-radius:14px;display:none;z-index:9;font-weight:700}
+.oculto{display:none}.linha{display:flex;gap:8px;flex-wrap:wrap}.linha>*{flex:1 1 180px}
+</style>
+</head>
+<body>
+<div id="login" class="oculto">
+  <div class="card">
+    <h1>👑 Painel Admin</h1><p class="mut">Bless Brasil Roleplay — só administração.</p>
+    <input id="usuario" placeholder="Usuário" autocomplete="username">
+    <input id="senha" type="password" placeholder="Senha" autocomplete="current-password">
+    <button class="acao" style="width:100%" onclick="entrar()">ENTRAR</button>
+    <p id="loginErro" style="color:var(--red);font-weight:700"></p>
+  </div>
+</div>
+
+<div id="app" class="oculto">
+<header><h1>👑 Bless Brasil — Painel Admin</h1>
+<div><button class="acao sec" onclick="carregar()">↻ Atualizar</button>
+<button class="acao sec" onclick="sair()">Sair</button></div></header>
+<nav id="abas"></nav>
+<main class="wrap" id="conteudo"><p class="mut">Carregando a cidade…</p></main>
+</div>
+<div id="msg"></div>
+
+<script>
+let CSRF=null, D=null, ABA='visao';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function aviso(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',6000)}
+async function api(rota,metodo='GET',corpo){
+  const r=await fetch(rota,{method:metodo,headers:{'Content-Type':'application/json','X-CSRF':CSRF||''},
+    body:corpo?JSON.stringify(corpo):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.erro||('erro '+r.status));
+  return j;
+}
+async function sessao(){
+  const s=await api('/api/sessao');
+  if(s.logado){CSRF=s.csrf;$('login').classList.add('oculto');$('app').classList.remove('oculto');carregar()}
+  else{$('login').classList.remove('oculto');$('app').classList.add('oculto')}
+}
+async function entrar(){
+  try{const r=await api('/api/login','POST',{usuario:$('usuario').value,senha:$('senha').value});
+    CSRF=r.csrf;sessao()}catch(e){$('loginErro').textContent=e.message}
+}
+async function sair(){await api('/api/logout','POST',{});location.reload()}
+async function carregar(){
+  try{D=await api('/api/resumo');montarAbas();render()}
+  catch(e){aviso(e.message);sessao()}
+}
+function montarAbas(){
+  $('abas').innerHTML=D.categorias.map(c=>
+    `<button class="${ABA===c.id?'ativo':''}" onclick="ABA='${c.id}';montarAbas();render()">${c.icone} ${esc(c.nome)}</button>`).join('');
+}
+async function acao(acao,alvo='',valor='',motivo=''){
+  const perigosas=['ban','set_admin','reiniciar_servidor','dar_dinheiro','dar_coins','dar_diamantes','cadeia'];
+  let confirmar=false;
+  if(perigosas.includes(acao)){
+    if(!confirm(`Confirmar ${acao} ${alvo?('em '+alvo):''}?`))return;
+    confirmar=true;
+  }
+  try{const r=await api('/api/acao','POST',{acao,alvo,valor,motivo,confirmar});
+    aviso((r.ok?'✅ ':'⚠️ ')+(r.msg||'feito'));setTimeout(carregar,1500)}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+function pedir(acao,alvo,rotuloValor,rotuloMotivo){
+  let valor='',motivo='';
+  if(rotuloValor!==null){valor=prompt(rotuloValor,'');if(valor===null)return}
+  if(rotuloMotivo){motivo=prompt(rotuloMotivo,'');if(motivo===null)return}
+  acao(acao,alvo,valor,motivo);
+}
+function jogadores(){
+  if(D.ponte&&D.ponte.players.length)return D.ponte.players;
+  return (D.servidor.lista_query||[]).map(p=>({nome:p.nome,id:'-',level:p.score,admin:0,org:'—',ping:'-',vida:'-',preso:false,logado:true}));
+}
+function tabelaJogadores(comAcoes){
+  const js=jogadores();
+  if(!js.length)return '<p class="mut">Nenhum jogador online agora.</p>';
+  return '<table><tr><th>Jogador</th><th>Level</th><th>Org</th><th>Ping</th><th>Vida</th>'+(comAcoes?'<th>Ações</th>':'')+'</tr>'+
+   js.map(p=>`<tr><td><b>${esc(p.nome)}</b> [${esc(p.id)}]${p.admin?` <span class="tag media">ADMIN ${p.admin}</span>`:''}${p.preso?' <span class="tag alta">PRESO</span>':''}</td>
+   <td>${esc(p.level)}</td><td>${esc(p.org)}</td><td>${esc(p.ping)}</td><td>${esc(p.vida)}</td>
+   ${comAcoes?`<td>
+     <button class="acao sec" onclick="pedir('mensagem','${esc(p.nome)}','Mensagem para ${esc(p.nome)}:')">Mensagem</button>
+     <button class="acao sec" onclick="acao('curar','${esc(p.nome)}')">Curar</button>
+     <button class="acao sec" onclick="acao('congelar','${esc(p.nome)}')">Congelar</button>
+     <button class="acao sec" onclick="acao('descongelar','${esc(p.nome)}')">Descongelar</button>
+     <button class="acao sec" onclick="pedir('teleportar','${esc(p.nome)}','Destino: praca, prefeitura, delegacia, hospital, forum ou smt')">Teleportar</button>
+     <button class="acao sec" onclick="pedir('mutar','${esc(p.nome)}','Mutar por quantos minutos?')">Mutar</button>
+     <button class="acao sec" onclick="acao('desmutar','${esc(p.nome)}')">Desmutar</button>
+     <button class="acao" onclick="pedir('kick','${esc(p.nome)}',null,'Motivo da expulsão:')">Expulsar</button>
+     <button class="acao perigo" onclick="pedir('cadeia','${esc(p.nome)}','Cadeia por quantos minutos?','Motivo:')">Cadeia</button>
+     <button class="acao sec" onclick="acao('soltar','${esc(p.nome)}')">Soltar</button>
+     <button class="acao perigo" onclick="pedir('ban','${esc(p.nome)}',null,'Motivo do banimento:')">BANIR</button>
+   </td>`:''}</tr>`).join('')+'</table>';
+}
+function render(){
+  const s=D.servidor,r=D.recursos||{},q=D.sqlite||{};
+  const online=D.ponte?D.ponte.online:(s.players??0);
+  let h='';
+  if(ABA==='visao'){
+    h=`<h2>🏙️ Visão Geral da Cidade</h2>
+    <div class="grid">
+      <div class="card"><div class="num">${online}</div>players online (máx ${esc(s.max??999)})</div>
+      <div class="card"><div class="num">${s.online?'🟢':'🔴'}</div>${s.online?'servidor no ar':'servidor sem resposta'}<br><span class="mut">${esc(s.hostname||'')} · ${esc(s.gamemode||'')}</span></div>
+      <div class="card"><div class="num">${q.contas_total??'—'}</div>contas no SQLite</div>
+      <div class="card"><div class="num">${q.relatorios_pendentes??'—'}</div>relatórios de bug pendentes</div>
+      <div class="card"><div class="num">${(D.ia||[]).length}</div>achados da IA observadora</div>
+      <div class="card"><div class="num">${r.memoria_mb??'—'} MB</div>memória · CPU ${esc(r.cpu??'—')}% · no ar há ${esc(r.uptime_min??'—')} min</div>
+    </div>
+    <div class="card"><h3>👥 Quem está na cidade</h3>${tabelaJogadores(false)}</div>
+    <div class="card"><h3>📰 Acontecimentos recentes</h3><pre>${esc((D.eventos||[]).slice(-25).join('\n')||'Sem eventos da ponte ainda.')}</pre></div>`;
+  }
+  if(ABA==='jogadores'){
+    h=`<h2>👥 Jogadores Online (${online})</h2><div class="card">${tabelaJogadores(true)}</div>`;
+  }
+  if(ABA==='punicoes'){
+    h=`<h2>🚔 Punições</h2>
+    <div class="card"><h3>Banir / desbanir por nome (online ou offline)</h3>
+      <div class="linha"><input id="banNome" placeholder="Nome_Sobrenome">
+      <input id="banMotivo" placeholder="Motivo"></div>
+      <button class="acao perigo" onclick="acao('ban',$('banNome').value,'',$('banMotivo').value)">BANIR</button>
+      <button class="acao" onclick="acao('desban',$('banNome').value)">DESBANIR</button>
+      <p class="mut">Fundador e admin 6+ são protegidos pela ponte do jogo.</p></div>
+    <div class="card"><h3>Banidos (${(q.banidos||[]).length})</h3>
+      ${(q.banidos||[]).map(b=>`<p><b>${esc(b.nome)}</b> — ${esc(b.Motivo||'')} <span class="mut">(por ${esc(b.Admin||'')})</span>
+      <button class="acao sec" onclick="acao('desban','${esc(b.nome)}')">Desbanir</button></p>`).join('')||'<p class="mut">Ninguém banido.</p>'}</div>
+    <div class="card"><h3>Online agora</h3>${tabelaJogadores(true)}</div>`;
+  }
+  if(ABA==='contas'){
+    h=`<h2>💰 Contas & Economia</h2>
+    <div class="card"><h3>Ajustar jogador online</h3>
+      <div class="linha"><input id="ecoNome" placeholder="Nome_Sobrenome">
+      <input id="ecoQtd" type="number" placeholder="Quantidade"></div>
+      <button class="acao" onclick="acao('dar_dinheiro',$('ecoNome').value,$('ecoQtd').value)">Dar dinheiro</button>
+      <button class="acao" onclick="acao('dar_coins',$('ecoNome').value,$('ecoQtd').value)">Dar Bless Coins</button>
+      <button class="acao" onclick="acao('dar_diamantes',$('ecoNome').value,$('ecoQtd').value)">Dar diamantes</button>
+      <button class="acao sec" onclick="acao('set_level',$('ecoNome').value,$('ecoQtd').value)">Definir level</button>
+      <button class="acao perigo" onclick="acao('set_admin',$('ecoNome').value,$('ecoQtd').value)">Definir admin (0-6)</button></div>
+    <div class="card"><h3>Contas (${q.contas_total??0}) — SQLite espelho, sem senhas</h3>
+    <table><tr><th>Nome</th><th>Level</th><th>Admin</th><th>VIP</th><th>Dinheiro</th><th>Banco</th><th>Coins</th><th>Diamantes</th></tr>
+    ${(q.contas||[]).map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.Level??'')}</td><td>${esc(c.Admin??'')}</td><td>${esc(c.Vip??'')}</td><td>${esc(c.Dinheiro??'')}</td><td>${esc(c.SaldoBancario??'')}</td><td>${esc(c.Coins??'')}</td><td>${esc(c.Diamantes??'')}</td></tr>`).join('')}</table></div>`;
+  }
+  if(ABA==='orgs'){
+    h=`<h2>🏛️ Organizações</h2>
+    <div class="card"><h3>Convidar / remover (jogador online)</h3>
+      <div class="linha"><input id="orgNome" placeholder="Nome_Sobrenome">
+      <input id="orgId" type="number" placeholder="ID da org"></div>
+      <button class="acao" onclick="acao('org_convidar',$('orgNome').value,$('orgId').value)">Colocar na org</button>
+      <button class="acao sec" onclick="acao('org_remover',$('orgNome').value)">Remover da org</button></div>
+    <div class="card"><table><tr><th>Org</th><th>Líder</th><th>Sub-líder</th><th>Arquivo</th></tr>
+    ${(q.orgs||[]).map(o=>`<tr><td><b>${esc(o.OrgNome)}</b></td><td>${esc(o.Lider||'—')}</td><td>${esc(o.SubLider||'—')}</td><td class="mut">${esc(o.arquivo)}</td></tr>`).join('')}</table></div>`;
+  }
+  if(ABA==='cidade'){
+    h=`<h2>👑 Cidade & Governo</h2>
+    <div class="card"><h3>📣 Anúncio para a cidade inteira</h3>
+      <textarea id="anuncio" rows="3" placeholder="Texto do anúncio (faixa na tela de todos)"></textarea>
+      <button class="acao" onclick="acao('anuncio','',$('anuncio').value)">ENVIAR ANÚNCIO</button></div>
+    <div class="card"><h3>🚗 Veículos</h3>
+      <button class="acao" onclick="acao('respawn_veiculos')">Respawnar veículos sem ocupante</button>
+      <p class="mut">Veículos com jogador dentro não são mexidos.</p></div>
+    <div class="card"><h3>🏠 Cidade em números (SQLite)</h3>
+      <div class="grid"><div class="card"><div class="num">${q.casas??'—'}</div>casas</div>
+      <div class="card"><div class="num">${q.empresas??'—'}</div>empresas</div>
+      <div class="card"><div class="num">${q.veiculos??'—'}</div>veículos salvos</div>
+      <div class="card"><div class="num">${q.registros??'—'}</div>registros no banco</div></div>
+      <p class="mut">Valores da cidade e impostos continuam no /prefeito dentro do jogo nesta fase; entram no painel na fase 2, com o mesmo cuidado.</p></div>`;
+  }
+  if(ABA==='justica'){
+    h=`<h2>⚖️ Justiça & Relatórios</h2>
+    <div class="card"><h3>🐛 Relatórios dos jogadores (/muse)</h3>
+    ${(q.relatorios||[]).slice().reverse().map(r=>`<p><b>#${esc(r.Numero||'')} ${esc(r.Tipo||'')}</b> — ${esc(r.Nome||'')}
+      <span class="tag ${String(r.Status||'').toLowerCase().startsWith('pend')?'media':'baixa'}">${esc(r.Status||'')}</span><br>
+      ${esc(r.Texto||'')}<br><span class="mut">${esc(r.DataHora||'')} · ${esc(r.Zona||'')}</span></p>`).join('')||'<p class="mut">Sem relatórios.</p>'}</div>`;
+  }
+  if(ABA==='servidor'){
+    h=`<h2>🖥️ Servidor</h2>
+    <div class="card"><div class="grid">
+      <div class="card"><div class="num">${esc(r.estado||'—')}</div>estado</div>
+      <div class="card"><div class="num">${esc(r.memoria_mb??'—')} MB</div>memória</div>
+      <div class="card"><div class="num">${esc(r.cpu??'—')}%</div>CPU</div>
+      <div class="card"><div class="num">${esc(r.disco_mb??'—')} MB</div>disco</div></div>
+      <button class="acao perigo" onclick="acao('reiniciar_servidor')">REINICIAR SERVIDOR</button>
+      <p class="mut">Ponte com o jogo: ${D.ponte_ligada?'🟢 ligada':'🟡 aguardando chave do host no backend'} ·
+      status da gamemode: ${D.ponte?'atualizando a cada 5s':'ainda sem status.ini'}</p></div>
+    <div class="card"><h3>📰 Eventos da ponte</h3><pre>${esc((D.eventos||[]).join('\n')||'Sem eventos ainda.')}</pre></div>
+    <div class="card"><h3>📜 Log recente do servidor</h3><pre>${esc((D.log_recente||[]).join('\n')||'Log indisponível sem a chave do host.')}</pre></div>`;
+  }
+  if(ABA==='ia'){
+    h=`<h2>🤖 IA Observadora — bugs & erros da cidade</h2>
+    <p class="mut">Ela lê log, relatórios, status e banco. Correção automática segura: ${D.ia_auto_seguro?'🟢 ligada (só lista segura)':'🔒 desligada — tudo pede sua aprovação'}.</p>
+    ${(D.ia||[]).map(a=>`<div class="card">
+      <span class="tag ${esc(a.severidade)}">${esc(a.severidade.toUpperCase())}</span>
+      <h3>${esc(a.titulo)}</h3>
+      <p class="mut">Evidência: ${esc(a.evidencia)}</p>
+      <p>💡 Solução segura: ${esc(a.solucao_sugerida)}</p>
+      ${a.acao_segura?`<button class="acao" onclick="aprovarIA('${esc(a.acao_segura)}')">APROVAR CORREÇÃO (${esc(a.acao_segura)})</button>`:''}
+    </div>`).join('')||'<div class="card">✅ Nenhum bug ou erro detectado agora. Cidade limpa.</div>'}`;
+  }
+  if(ABA==='seguranca'){
+    h=`<h2>🔐 Segurança & Auditoria</h2>
+    <div class="card"><p>🔒 Login com senha forte (hash PBKDF2), sessão de 8h, bloqueio após 5 tentativas,
+    token anti-CSRF e lista fechada de ações. Fundador e admin 6+ protegidos na ponte do jogo.
+    Senhas, IPs e chaves nunca aparecem aqui.</p>
+    <button class="acao sec" onclick="verAuditoria()">Ver auditoria do painel</button>
+    <pre id="auditoria"></pre></div>`;
+  }
+  $('conteudo').innerHTML=h;
+}
+async function aprovarIA(acaoSegura){
+  let confirmar=false;
+  if(acaoSegura==='reiniciar_servidor'){if(!confirm('Reiniciar o servidor agora?'))return;confirmar=true}
+  let alvo='';
+  if(acaoSegura==='curar'){alvo=prompt('Nome do jogador para curar:','');if(!alvo)return}
+  try{const r=await api('/api/ia/aprovar','POST',{acao_segura:acaoSegura,alvo,confirmar});
+    aviso((r.ok?'✅ ':'⚠️ ')+(r.msg||'feito'));setTimeout(carregar,1500)}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function verAuditoria(){
+  const r=await api('/api/auditoria');
+  $('auditoria').textContent=r.auditoria.map(a=>
+    new Date(a.hora*1000).toLocaleString('pt-BR')+' · '+a.evento+' · '+a.detalhe).join('\n')||'Sem registros.';
+}
+sessao();
+setInterval(()=>{if(D&&!$('app').classList.contains('oculto'))carregar()},30000);
+</script>
+</body>
+</html>
