@@ -223,6 +223,11 @@ def db():
                        ("fase3_em", "INTEGER")):
         if nome not in colunas_cand:
             con.execute(f"ALTER TABLE candidaturas_lider ADD COLUMN {nome} {tipo}")
+    con.execute("""CREATE TABLE IF NOT EXISTS cadastros_players(
+        id TEXT PRIMARY KEY, nick TEXT NOT NULL, organizacao_id TEXT,
+        organizacao_nome TEXT, discord_user_id TEXT, discord_username TEXT,
+        nome_confere INTEGER, status TEXT, criado_em INTEGER,
+        aprovado_por TEXT, aprovado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS recrutamento_config(
         organizacao_id TEXT PRIMARY KEY, aberto INTEGER NOT NULL DEFAULT 1,
         anunciar INTEGER NOT NULL DEFAULT 0, ultimo_anuncio INTEGER,
@@ -566,6 +571,109 @@ def resumo_texto(tipo):
             f"relatorios pendentes: {sqlite_dados.get('relatorios_pendentes', '?')}")
 
 
+CARGOS_ORG = {
+    "prefeitura": "1586918082063106131",
+    "policia-federal": "1586918084864647260",
+    "exercito-brasileiro": "1586948807403511838",
+    "hospital": "1586918089512067155",
+    "rio-news": "1586918092007538861",
+    "policia-penal": "1586948809118978129",
+    "smt": "1586918088060829847",
+    "policia-militar-municipal": "1586948811178254407",
+    "bless-linhas-aereas": "1586948813212622908",
+    "roxos": "1586948815217238096",
+    "verdes": "1586948816974782474",
+    "mafia-da-colina": "1586948819168403476",
+    "mafia-do-litoral": "1586948821718667406",
+}
+
+
+def criar_cadastro(nick, org_id, member):
+    nick = str(nick or "").strip()
+    if not NICK_OK.match(nick) or "_" not in nick:
+        raise ValueError(
+            "NICK INVÁLIDO. USE O NICK EXATO DO PERSONAGEM, NO FORMATO "
+            "Nome_Sobrenome.")
+    if org_id not in ORGANIZACOES_LIDER:
+        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    user = member.get("user") or {}
+    confere, nome_discord = ia_discord.verificar_nome_cadastro(nick, member)
+    codigo = "CAD-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+    nome_org, _tipo = ORGANIZACOES_LIDER[org_id]
+    with db() as con:
+        con.execute(
+            "INSERT INTO cadastros_players(id,nick,organizacao_id,"
+            "organizacao_nome,discord_user_id,discord_username,nome_confere,"
+            "status,criado_em) VALUES(?,?,?,?,?,?,?,?,?)",
+            (codigo, nick, org_id, nome_org, str(user.get("id")),
+             str(user.get("username"))[:60], 1 if confere else 0,
+             "AGUARDANDO_APROVACAO" if confere else "NOME_DIFERENTE",
+             int(time.time())))
+    auditar(f"discord:{user.get('id')}", "cadastro",
+            f"{codigo} {nick} {org_id} confere={confere}")
+    return codigo, confere, nome_discord, nome_org
+
+
+def aprovar_cadastro(codigo, ator):
+    codigo = str(codigo or "").strip().upper()
+    with db() as con:
+        row = con.execute("SELECT * FROM cadastros_players WHERE id=?",
+                          (codigo,)).fetchone()
+    if not row:
+        raise ValueError("CADASTRO NÃO ENCONTRADO.")
+    if row["status"] == "APROVADO":
+        return row, "JÁ ESTAVA APROVADO (CARGO JÁ LIBERADO)."
+    if not row["nome_confere"]:
+        raise ValueError(
+            "NOME DO DISCORD DIFERENTE DO PERSONAGEM. O JOGADOR PRECISA "
+            "TROCAR O APELIDO NO DISCORD PARA O NICK EXATO E FAZER NOVO "
+            "/cadastro. ACESSO NÃO LIBERADO.")
+    cargo = CARGOS_ORG[row["organizacao_id"]]
+    if not BOT_TOKEN:
+        raise ValueError("FALTA DISCORD_BOT_TOKEN NO RENDER PARA DAR O CARGO.")
+    token = BOT_TOKEN if BOT_TOKEN.lower().startswith("bot ") else "Bot " + BOT_TOKEN
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/guilds/{GUILD_ID}/members/"
+        f"{row['discord_user_id']}/roles/{cargo}", method="PUT")
+    req.add_header("Authorization", token)
+    req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+    req.add_header("X-Audit-Log-Reason",
+                   urllib.request.quote(f"Cadastro aprovado {codigo}"))
+    try:
+        with urllib.request.urlopen(req, timeout=15):
+            pass
+    except Exception as exc:
+        raise ValueError(
+            "O DISCORD RECUSOU DAR O CARGO (hierarquia/permissão do bot). "
+            "Arraste o cargo do bot para perto do topo e tente de novo. "
+            f"[{type(exc).__name__}]")
+    with db() as con:
+        con.execute(
+            "UPDATE cadastros_players SET status='APROVADO', aprovado_por=?, "
+            "aprovado_em=? WHERE id=?", (ator, int(time.time()), codigo))
+    auditar(ator, "cadastro_aprovado", f"{codigo} {row['nick']}")
+    return row, f"CARGO {row['organizacao_nome']} LIBERADO PARA {row['nick']}."
+
+
+def texto_cadastros(limite=10):
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM cadastros_players ORDER BY criado_em DESC "
+            "LIMIT ?", (limite,)).fetchall()
+    if not rows:
+        return "NENHUM CADASTRO DE PLAYER AINDA."
+    linhas = ["**📋 CADASTROS DE PLAYERS**"]
+    for r in rows:
+        linhas.append(
+            f"• `{r['id']}` **{r['nick']}** — {r['organizacao_nome']} | "
+            f"{r['status']} | nome confere: "
+            f"{'✅' if r['nome_confere'] else '❌'}")
+    linhas.append("APROVAR: `/cadastro-aprovar` (SÓ EQUIPE, NOME PRECISA "
+                  "CONFERIR).")
+    return "\n".join(linhas)[:1900]
+
+
 ADMIN_ACOES = {
     "expulsar": "kick", "banir": "ban", "desbanir": "desban",
     "congelar": "congelar", "descongelar": "descongelar", "curar": "curar",
@@ -613,6 +721,42 @@ def tratar_comando(interacao):
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
+    if nome == "cadastro":
+        try:
+            codigo, confere, nome_discord, nome_org = criar_cadastro(
+                opts.get("nick"), str(opts.get("organizacao", "")), member)
+        except ValueError as exc:
+            return resposta(str(exc))
+        if not confere:
+            return resposta(
+                f"⚠️ **CADASTRO SEGURADO — `{codigo}`**\n"
+                f"SEU PERSONAGEM: **{opts.get('nick')}** · SEU NOME NO "
+                f"DISCORD: **{nome_discord}**\n"
+                "A IA SÓ LIBERA O ACESSO SE O NOME DO DISCORD FOR **IGUAL "
+                "AO PERSONAGEM DO JOGO**. TROQUE SEU APELIDO NESTE SERVIDOR "
+                f"PARA **{opts.get('nick')}** E FAÇA `/cadastro` DE NOVO.")
+        ia_discord._postar_log(
+            f"📋 **CADASTRO** `{codigo}` <@{user.get('id')}> — "
+            f"{opts.get('nick')} → {nome_org} (nome confere ✅). "
+            "EQUIPE: `/cadastro-aprovar`.")
+        return resposta(
+            f"✅ **CADASTRO ENVIADO — `{codigo}`**\n"
+            f"PERSONAGEM **{opts.get('nick')}** = NOME NO DISCORD ✅\n"
+            f"ORGANIZAÇÃO/FACÇÃO: **{nome_org}**\n"
+            "AGUARDE A EQUIPE APROVAR: VOCÊ RECEBE O CARGO E O ACESSO AO "
+            "CANAL PRIVADO DOS MEMBROS. LEMBRETE: MANTENHA O NOME DO "
+            "DISCORD IGUAL AO DO PERSONAGEM.")
+    if nome in ("cadastros", "cadastro-aprovar"):
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE APROVA CADASTROS.")
+        if nome == "cadastros":
+            return resposta(texto_cadastros())
+        try:
+            row, msg = aprovar_cadastro(opts.get("codigo"), ator)
+        except ValueError as exc:
+            return resposta("⚠️ " + str(exc))
+        return resposta(f"✅ `{row['id']}` — {msg}")
     if nome == "apelar":
         try:
             row = ia_discord.registrar_apelo(
@@ -1403,7 +1547,8 @@ def tratar_modal(interacao):
 
 
 COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
-                    "apelar", "ia-status", "ia-punicoes",
+                    "apelar", "ia-status", "ia-punicoes", "cadastro",
+                    "cadastros", "cadastro-aprovar",
                     "pedidos", "recusar-pagamento", "candidaturas-lider",
                     "recrutamento", "recrutamento-abrir",
                     "recrutamento-fechar", "recrutamento-anuncios"}

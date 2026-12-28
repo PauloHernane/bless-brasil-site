@@ -758,3 +758,25 @@ def iniciar_ia():
         return False
     threading.Thread(target=_gateway_loop, daemon=True).start()
     return True
+
+
+# ---------------- Cadastro de players: nome Discord = personagem ----
+
+def _nome_norm(nome):
+    nome = unicodedata.normalize("NFKD", str(nome or ""))
+    nome = nome.encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", nome)
+
+
+def verificar_nome_cadastro(nick_jogo, member):
+    """IA confere se o nome no Discord e IGUAL ao personagem do jogo.
+    Aceita apelido do servidor, nome global ou username iguais ao nick
+    (ignorando maiusculas, acentos, _ . e espacos)."""
+    alvo = _nome_norm(nick_jogo)
+    user = (member or {}).get("user") or {}
+    candidatos = [member.get("nick"), user.get("global_name"),
+                  user.get("username")]
+    for cand in candidatos:
+        if cand and _nome_norm(cand) == alvo:
+            return True, cand
+    return False, candidatos[0] or user.get("username") or "?"
