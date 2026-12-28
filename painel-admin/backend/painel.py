@@ -648,6 +648,7 @@ class Handler(BaseHTTPRequestHandler):
                 "guardia_aviso_seg": 30,
                 "guardia_relatorio_automatico": True,
                 "central_avisos_admin": True,
+                "cartorio_justica": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
                 "bot_manutencao": True,
@@ -961,6 +962,7 @@ if __name__ == "__main__":
             discord_painel.iniciar_sincronizacao_tickets_jogo()
             discord_painel.iniciar_sincronizacao_ponto_jogo()
             discord_painel.iniciar_sincronizacao_avisos_admin()
+            discord_painel.iniciar_sincronizacao_cartorio()
             import ia_discord
             ia_discord.iniciar_ia()
             import musica_discord

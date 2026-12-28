@@ -34,6 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import apk_manutencao
+import cartorio_justica
 import avisos_admin
 import bot_manutencao
 import bate_ponto
@@ -903,6 +904,14 @@ def aprovar_cadastro(codigo, ator):
             "O DISCORD RECUSOU DAR O CARGO (hierarquia/permissão do bot). "
             "Arraste o cargo do bot para perto do topo e tente de novo. "
             f"[{type(exc).__name__}]")
+    # Cartorio: CPF/RG/diploma + cargo CIDADAO (ou PRESO se ja estiver).
+    try:
+        cartorio_justica.registrar_cidadao(row["nick"], row["discord_user_id"])
+        cartorio_justica.trocar_cargo_status(row["nick"])
+        cartorio_justica.publicar(
+            "documentos", cartorio_justica.texto_diploma(row["nick"]))
+    except Exception:
+        pass
     agora = int(time.time())
     with db() as con:
         con.execute(
@@ -912,7 +921,8 @@ def aprovar_cadastro(codigo, ator):
     auditar(ator, "cadastro_aprovado",
             f"{codigo} {row['nick']} org+verificado")
     prefixo = "JÁ ESTAVA APROVADO; CARGOS CONFERIDOS: " if ja_aprovado else ""
-    return row, (f"{prefixo}✅ VERIFICADO + CARGO "
+    return row, (f"{prefixo}🪪 CPF/RG E DIPLOMA EMITIDOS NO CARTÓRIO + "
+                 f"✅ VERIFICADO + CARGO "
                  f"{row['organizacao_nome']} LIBERADOS PARA {row['nick']} "
                  "(LÊ O GERAL E O PRIVADO DA ORGANIZAÇÃO).")
 
@@ -2826,6 +2836,10 @@ def processar_avisos_admin_jogo(baixar=None, poster=None):
 
 
 _SINC_AVISOS_INICIADO = False
+
+
+def iniciar_sincronizacao_cartorio():
+    cartorio_justica.iniciar_sincronizacao()
 
 
 def iniciar_sincronizacao_avisos_admin():
@@ -5264,6 +5278,9 @@ def tratar_menu_modal(interacao):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("cartjust:"):
+        return cartorio_justica.tratar_componente(
+            interacao, resposta, eh_fundador(interacao))
     if custom == "adm_cat" or custom.startswith("adm_act:"):
         return tratar_admin_componente(interacao)
     if custom.startswith("apkmanut:"):
@@ -5412,6 +5429,9 @@ def tratar_componente(interacao):
 
 def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("cartjust_modal:"):
+        return cartorio_justica.tratar_modal(
+            interacao, resposta, eh_fundador(interacao))
     if custom.startswith("adm_modal:"):
         return tratar_admin_modal(interacao)
     if custom.startswith("menu_modal:"):
