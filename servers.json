@@ -1,1 +1,24 @@
-{"servers":[{"cacheVersion":1,"description":"Cidade principal, Season 2","host":"144.217.64.5","id":"rio","maintenance":false,"minVersionCode":149,"name":"Bless Brasil Roleplay — Rio de Janeiro","port":6797}]}
+{
+  "servers": [
+    {
+      "id": "rio",
+      "name": "Bless Brasil Roleplay — Servidor 1 Rio de Janeiro",
+      "description": "Cidade principal, Season 2",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": false,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "brasilia",
+      "name": "Bless Brasil Roleplay — Servidor 2 Brasília",
+      "description": "Nova cidade, em configuração",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    }
+  ]
+}
