@@ -4,6 +4,7 @@
 services:
   - type: web
     name: bless-brasil-painel-admin
+    rootDir: painel-admin
     runtime: python
     plan: free
     buildCommand: "true"
