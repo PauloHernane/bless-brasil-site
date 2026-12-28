@@ -44,6 +44,15 @@ DB_PATH = Path(os.environ.get("DISCORD_PAINEL_DB", STATE / "discord-painel.db"))
 PUBLIC_KEY_HEX = os.environ.get("DISCORD_PUBLIC_KEY", "")
 GUILD_ID = os.environ.get("DISCORD_GUILD_ID", "1585410202503741553")
 PANEL_CHANNEL_ID = os.environ.get("DISCORD_PAINEL_CHANNEL_ID", "1586919208317620224")
+RECRUIT_ANALYSIS_CHANNEL_ID = os.environ.get(
+    "DISCORD_RECRUTAMENTO_ANALISE_CHANNEL_ID", "1586943209152581854")
+STAFF_ROLE_IDS = {
+    "1586169380738441406",  # FUNDADOR
+    "1586918077742714980",  # ADMINISTRADOR
+    "1586021557568929875",  # MODERADOR
+    "1586021561431892039",  # STAFF
+    "1586918079760306341",  # HELPER
+}
 FOUNDER_ROLE_ID = os.environ.get("DISCORD_FUNDADOR_ROLE_ID", "1586169380738441406")
 OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "")
 APP_ID = os.environ.get("DISCORD_APP_ID", "1586886677857837300")
@@ -190,6 +199,11 @@ def db():
                        ("qr_code_url", "TEXT"), ("expira_em", "TEXT")):
         if nome not in colunas:
             con.execute(f"ALTER TABLE pedidos_manuais ADD COLUMN {nome} {tipo}")
+    con.execute("""CREATE TABLE IF NOT EXISTS candidaturas_lider(
+        id TEXT PRIMARY KEY, organizacao_id TEXT NOT NULL,
+        organizacao_nome TEXT NOT NULL, tipo TEXT NOT NULL,
+        discord_user_id TEXT, discord_username TEXT, respostas TEXT NOT NULL,
+        status TEXT NOT NULL, criado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS auditoria_discord(
         id INTEGER PRIMARY KEY AUTOINCREMENT, hora INTEGER, ator TEXT,
         acao TEXT, detalhe TEXT)""")
@@ -576,6 +590,14 @@ def tratar_comando(interacao):
         return resposta(f"Pedido **{row['id']}**: {row['produto_nome']} para "
                         f"**{row['nick']}** — status **{row['status']}**.")
 
+    if nome == "candidaturas-lider":
+        roles = {str(r) for r in member.get("roles", [])}
+        if not (eh_fundador(interacao) or roles & STAFF_ROLE_IDS):
+            return resposta("SOMENTE A EQUIPE PODE VER AS CANDIDATURAS.")
+        if str(interacao.get("channel_id")) != RECRUIT_ANALYSIS_CHANNEL_ID:
+            return resposta("USE ESTE COMANDO NO CANAL PRIVADO DE ANÁLISE DE LÍDERES.")
+        return resposta(texto_candidaturas_lider())
+
     # Daqui em diante: somente fundador, no canal privado.
     bloqueio = exigir_fundador(interacao)
     if bloqueio:
@@ -680,8 +702,92 @@ def tratar_comando(interacao):
     return resposta("Comando nao reconhecido pelo backend do painel.")
 
 
+# ---------------- Recrutamento de lideres ----------------
+ORGANIZACOES_LIDER = {
+    "prefeitura": ("🏛️ PREFEITURA", "ORGANIZAÇÃO OFICIAL"),
+    "policia-federal": ("🚔 POLÍCIA FEDERAL", "ORGANIZAÇÃO OFICIAL"),
+    "exercito-brasileiro": ("🪖 EXÉRCITO BRASILEIRO", "ORGANIZAÇÃO OFICIAL"),
+    "hospital": ("🏥 HOSPITAL", "ORGANIZAÇÃO OFICIAL"),
+    "rio-news": ("📰 RIO NEWS", "ORGANIZAÇÃO OFICIAL"),
+    "policia-penal": ("⛓️ POLÍCIA PENAL", "ORGANIZAÇÃO OFICIAL"),
+    "smt": ("🚦 SMT", "ORGANIZAÇÃO OFICIAL"),
+    "policia-militar-municipal": ("🚓 POLÍCIA MILITAR MUNICIPAL", "ORGANIZAÇÃO OFICIAL"),
+    "bless-linhas-aereas": ("✈️ BLESS LINHAS AÉREAS", "ORGANIZAÇÃO OFICIAL"),
+    "roxos": ("🟣 ROXOS", "FACÇÃO"),
+    "verdes": ("🟢 VERDES", "FACÇÃO"),
+    "mafia-da-colina": ("⚫ MÁFIA DA COLINA", "FACÇÃO"),
+    "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "FACÇÃO"),
+}
+
+PERGUNTAS_LIDER = [
+    ("dados", "NICK / IDADE / LEVEL NA CIDADE", 2, 20, 300,
+     "NICK EXATO:\nIDADE:\nLEVEL NA CIDADE:\nTEMPO JOGANDO NO BLESS BRASIL:"),
+    ("experiencia", "EXPERIÊNCIA / HORÁRIOS / MICROFONE", 2, 30, 1000,
+     "EXPERIÊNCIA EM RP E LIDERANÇA:\nORGANIZAÇÕES/FACÇÕES ANTERIORES:\nHORÁRIOS ONLINE:\nTEM MICROFONE? SIM/NÃO:"),
+    ("historico", "PUNIÇÕES / REGRAS / COMPROMISSO", 2, 20, 1000,
+     "JÁ FOI PUNIDO? EXPLIQUE:\nCONHECE AS REGRAS DA CIDADE E DA ORGANIZAÇÃO?\nCONSEGUE MANTER MEMBROS ATIVOS E ORGANIZADOS?"),
+    ("proposta", "SUA PROPOSTA PARA LIDERAR", 2, 50, 1500,
+     "COMO VAI ORGANIZAR A EQUIPE, RECRUTAR, TREINAR E MANTER A ATIVIDADE? QUAIS SÃO SUAS IDEIAS PARA A ORGANIZAÇÃO/FACÇÃO?"),
+    ("motivo", "POR QUE ESCOLHER VOCÊ?", 2, 30, 1000,
+     "POR QUE DEVEMOS ESCOLHER VOCÊ?\nALGO MAIS QUE A EQUIPE DEVE SABER?"),
+]
+
+def modal_lider(org_id):
+    nome, tipo = ORGANIZACOES_LIDER[org_id]
+    return {"type": 9, "data": {
+        "title": f"LÍDER — {nome}"[:45],
+        "custom_id": f"lider_modal:{org_id}",
+        "components": [{"type": 1, "components": [{
+            "type": 4, "custom_id": cid, "label": label, "style": style,
+            "required": True, "min_length": minimo, "max_length": maximo,
+            "placeholder": placeholder[:100]}]}
+            for cid, label, style, minimo, maximo, placeholder in PERGUNTAS_LIDER]}}
+
+def salvar_candidatura_lider(org_id, respostas, user):
+    if org_id not in ORGANIZACOES_LIDER:
+        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    limpas = {}
+    for cid, label, _style, minimo, maximo, _ph in PERGUNTAS_LIDER:
+        valor = str(respostas.get(cid, "")).strip()
+        if len(valor) < minimo or len(valor) > maximo:
+            raise ValueError(f"PREENCHA COMPLETO: {label}.")
+        limpas[cid] = valor
+    codigo = "LID-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+    nome, tipo = ORGANIZACOES_LIDER[org_id]
+    with db() as con:
+        con.execute(
+            "INSERT INTO candidaturas_lider VALUES(?,?,?,?,?,?,?,?,?)",
+            (codigo, org_id, nome, tipo, str(user.get("id", "")),
+             str(user.get("username", ""))[:80],
+             json.dumps(limpas, ensure_ascii=False), "PENDENTE", int(time.time())))
+    auditar(f"discord:{user.get('id')}", "candidatura_lider", f"{codigo} {org_id}")
+    return codigo, nome, tipo
+
+def texto_candidaturas_lider(limite=10):
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM candidaturas_lider WHERE status='PENDENTE' "
+            "ORDER BY criado_em DESC LIMIT ?", (limite,)).fetchall()
+    if not rows:
+        return "NENHUMA CANDIDATURA DE LÍDER PENDENTE."
+    linhas = ["**👑 CANDIDATURAS DE LÍDER PENDENTES**"]
+    for row in rows:
+        respostas = json.loads(row["respostas"])
+        linhas += ["", f"**{row['id']} — {row['organizacao_nome']} ({row['tipo']})**",
+                   f"DISCORD: <@{row['discord_user_id']}>"]
+        for cid, label, *_ in PERGUNTAS_LIDER:
+            linhas.append(f"**{label}:** {respostas.get(cid, '')[:500]}")
+    return "\n".join(linhas)[:1900]
+
+
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("lider:"):
+        org_id = custom.split(":", 1)[1]
+        if org_id not in ORGANIZACOES_LIDER:
+            return resposta("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+        return modal_lider(org_id)
     if custom.startswith("comprar:"):
         produto_id = custom.split(":", 1)[1]
         prod = produto(produto_id)
@@ -699,6 +805,24 @@ def tratar_componente(interacao):
 
 def tratar_modal(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("lider_modal:"):
+        org_id = custom.split(":", 1)[1]
+        respostas = {}
+        for row in interacao.get("data", {}).get("components", []):
+            for comp in row.get("components", []):
+                respostas[comp.get("custom_id", "")] = comp.get("value", "")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        try:
+            codigo, nome, tipo = salvar_candidatura_lider(org_id, respostas, user)
+        except ValueError as exc:
+            return resposta(str(exc))
+        return resposta(
+            f"✅ **CANDIDATURA ENVIADA — {nome}**\n"
+            f"CÓDIGO: **{codigo}**\nTIPO: **{tipo}**\n\n"
+            "A EQUIPE VAI ANALISAR. SE PASSAR NA PRIMEIRA ETAPA, "
+            "VOCÊ SERÁ CHAMADO PARA ENTREVISTA POR VOZ. "
+            "NÃO ENVIE SENHA, CÓDIGO OU PAGAMENTO PARA SER LÍDER.")
     if not custom.startswith("comprar_modal:"):
         return resposta("Formulario nao reconhecido.")
     produto_id = custom.split(":", 1)[1]
@@ -717,7 +841,7 @@ def tratar_modal(interacao):
 
 
 COMANDOS_RAPIDOS = {"painel", "loja", "catalogo", "comprar", "pedido",
-                    "pedidos", "recusar-pagamento"}
+                    "pedidos", "recusar-pagamento", "candidaturas-lider"}
 
 
 def _comando_rapido(nome):
