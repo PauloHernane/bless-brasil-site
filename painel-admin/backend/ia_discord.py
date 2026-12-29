@@ -1355,6 +1355,63 @@ def processar_divulgacao_recrutamento(dados):
         "flags": 64}}
 
 
+
+# ---- IA Manutencao: procura bugs, registra, conserta so com Paulo ----
+def varrer_bugs_manutencao(quem="IA Manutenção"):
+    import datetime
+    agora = datetime.datetime.now(
+        datetime.timezone(datetime.timedelta(hours=-3)))
+    horario = agora.strftime("%d/%m/%Y %H:%M")
+    bugs = []
+    for guild_id in DCS_BLESS:
+        nome_dc = {"1585410202503741553": "DC Principal", "1587470507249508506": "DC Organizações", "1587477700770136139": "DC Tickets"}.get(guild_id, guild_id)
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            cargos = _rest("GET", f"/guilds/{guild_id}/roles") or []
+        except Exception:
+            bugs.append((nome_dc, "bot sem acesso ao DC"))
+            continue
+        nomes = {}
+        for canal in canais:
+            if canal.get("type") in (0, 5):
+                nomes.setdefault(str(canal.get("name") or "").lower(),
+                                 []).append(canal)
+        for nome_canal, lista in nomes.items():
+            if len(lista) > 1:
+                bugs.append((f"{nome_dc} / {nome_canal}",
+                             f"{len(lista)} canais duplicados"))
+        sem_cargo = [c for c in canais if c.get("type") == 0
+                     and not c.get("parent_id")]
+        for canal in sem_cargo:
+            bugs.append((f"{nome_dc} / {canal.get('name')}",
+                         "canal sem categoria"))
+    linhas = [f"🛠️ **REGISTRO DE BUGS — IA MANUTENÇÃO**",
+              f"Horário: {horario} (Brasília) · Quem encontrou: {quem}"]
+    if not bugs:
+        linhas.append("✅ Nenhum bug encontrado nesta varredura.")
+    for local, descricao in bugs[:20]:
+        protocolo = "BBR-BUG-" + "".join(secrets.choice(
+            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+        linhas.append(f"🐞 **{protocolo}** · Local: {local} · "
+                      f"Bug: {descricao} · Horário: {horario} · "
+                      f"Quem encontrou: {quem}")
+    linhas.append("⚖️ Conserto só com autorização do Paulo: "
+                  "responda **aprovar** ou **recusar**.")
+    linhas.append("Criador: Dggames")
+    texto = "\n".join(linhas)
+    try:
+        canais = _rest("GET", "/guilds/1585410202503741553/channels") or []
+        canal = next((c for c in canais if "bugs-e-aprovacoes" in str(
+            c.get("name") or "").lower()), None)
+        if canal:
+            _rest("POST", f"/channels/{canal['id']}/messages",
+                  {"content": "@here " + texto,
+                   "allowed_mentions": {"parse": ["everyone"]}})
+    except Exception:
+        pass
+    return texto
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
