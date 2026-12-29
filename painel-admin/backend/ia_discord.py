@@ -1059,6 +1059,9 @@ def processar_botao(dados):
 
 def processar_botao_http(dados):
     """Botao clicado via endpoint HTTP de interacoes do painel."""
+    botao_staff = processar_botao_staff(dados)
+    if botao_staff is not None:
+        return botao_staff
     botao_bug = processar_botao_bug(dados)
     if botao_bug is not None:
         return botao_bug
@@ -1672,6 +1675,70 @@ def ia_avaliar_recrutamento(msg, autor):
     except Exception:
         return None
     return {"ok": True, "nota_recrutamento": pontos}
+
+
+
+PERGUNTAS_STAFF = [
+    "Nome comum no Discord e nick no jogo?",
+    "Nome do personagem, idade do personagem e sua idade real?",
+    "Nível na cidade, tempo de RP e horários que joga?",
+    "Por que quer ser staff e qual cargo pretende?",
+    "O que é Amor à Vida? Exemplo.",
+    "O que é RDM e VDM? Exemplo de cada.",
+    "O que é Meta Gaming, Power Gaming e Fail RP?",
+    "Cite 5 códigos Q com significado.",
+    "Cite 5 leis RP da cidade com consequência.",
+    "Cite 5 regras do Discord Bless Brasil.",
+    "Player xingando no chat-geral: o que você faz, passo a passo?",
+    "Líder falando fora da aba da organização: o que acontece?",
+    "Player pede cargo e Pix no privado: o que você responde?",
+    "Como funciona punição gradual com recurso? Quem decide ban?",
+    "Você aceita avaliação pública, hierarquia e ordem do Fundador Dggames?",
+]
+
+def processar_botao_staff(dados):
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    if custom != "bbr_staff_form":
+        return None
+    guild_id = str(dados.get("guild_id") or "")
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    nome = str(autor.get("username") or "player").lower()
+    protocolo = "BBR-STAFF-" + "".join(
+        __import__("random").choices("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", k=6))
+    try:
+        canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+        categoria = next((c for c in canais if c.get("type") == 4 and
+                          "SEJA EQUIPE" in str(c.get("name") or "").upper()),
+                         None)
+        canal = _rest("POST", f"/guilds/{guild_id}/channels", {
+            "name": f"staff-{nome}"[:90], "type": 0,
+            "parent_id": categoria["id"] if categoria else None,
+            "permission_overwrites": [
+                {"id": guild_id, "type": 0, "deny": "1024"},
+                {"id": str(autor.get("id")), "type": 1,
+                 "allow": "3072"}]})
+        perguntas = "\n".join(
+            f"{i}. {p}" for i, p in enumerate(PERGUNTAS_STAFF, 1))
+        _rest("POST", f"/channels/{canal['id']}/messages", {
+            "content": ("@here 💜 **FORMULÁRIO STAFF — BLESS BRASIL**\n"
+                        f"Candidato: <@{autor.get('id')}> · Protocolo: "
+                        f"{protocolo}\n⏱️ Tempo de resposta: **20 segundos "
+                        "por pergunta** no teste ao vivo com a IA.\n"
+                        "📚 Estude todas as leis antes: leis RP, código Q, "
+                        "leis da cidade e regras do Discord.\n\n"
+                        + perguntas +
+                        "\n\nResponda numerado. A IA avalia e informa o "
+                        "Fundador Dggames se foi aprovado ou não.\n"
+                        "Criador: Dggames"),
+            "allowed_mentions": {"parse": ["everyone"],
+                                 "users": [str(autor.get("id"))]}})
+        return {"type": 4, "data": {"content": (
+            f"✅ Formulário staff aberto: <#{canal['id']}> · {protocolo}"),
+            "flags": 64}}
+    except Exception:
+        return {"type": 4, "data": {"content": (
+            "Não consegui abrir agora. Chame um admin."), "flags": 64}}
 
 
 def processar_mensagem(msg):
