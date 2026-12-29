@@ -4159,6 +4159,20 @@ def tratar_comando(interacao):
         return resposta(lari.executar_ordem(
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
+    if nome in ("moderadora", "manutencao", "atendimento",
+                "organizacoes", "bless-news", "ia-loja"):
+        nomes_ia = {"moderadora": "IA Moderadora",
+                    "manutencao": "IA Manutenção",
+                    "atendimento": "IA Atendimento",
+                    "organizacoes": "IA Organizações",
+                    "bless-news": "IA Bless News", "ia-loja": "IA Loja"}
+        pergunta = str(opts.get("pergunta") or "").strip()
+        return resposta(
+            f"🤖 **{nomes_ia[nome]} — BLESS BRASIL**\n"
+            + (f"Recebi: {pergunta}\n" if pergunta else "")
+            + "Estou ativa neste Discord. Escreva sua pergunta no canal "
+              "da minha área ou toque nos botões de ticket/recrutamento.\n"
+              "Criador: Dggames")
     if nome in ("menu", "inicio", "ajuda"):
         return resposta(texto_menu_principal(), components=componentes_menu())
     if nome in ("guardia", "guardia-bugs", "guardia-varredura",
