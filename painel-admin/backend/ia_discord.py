@@ -928,12 +928,79 @@ def _barrar_lider_canal_errado(msg, autor, roles, eh_equipe):
     return resultado
 
 
+
+# ---- Ticket automatico (DC Tickets) e auto-ajuda ----
+GUILD_TICKETS = "1587477700770136139"
+GUILD_ORGANIZACOES = "1587470507249508506"
+_CANAIS_TICKET = ("abrir-ticket", "abrir-denuncia", "suporte", "duvidas",
+                  "reportar-bug", "denuncia")
+_nomes_canais = {}
+
+
+def _nome_canal(guild_id, canal_id):
+    chave = (str(guild_id), str(canal_id))
+    if chave not in _nomes_canais:
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            for c in canais:
+                _nomes_canais[(str(guild_id), str(c.get("id")))] = \
+                    str(c.get("name") or "")
+        except Exception:
+            return ""
+    return _nomes_canais.get(chave, "")
+
+
+def _abrir_ticket_automatico(msg, autor):
+    """Player escreve no canal de atendimento -> ticket privado nasce."""
+    if str(msg.get("guild_id")) != GUILD_TICKETS:
+        return None
+    nome_canal = _nome_canal(GUILD_TICKETS, msg.get("channel_id")).lower()
+    texto = str(msg.get("content") or "").strip()
+    if not any(k in nome_canal for k in _CANAIS_TICKET):
+        return None
+    if len(texto) < 3:
+        return None
+    protocolo = "BBR-TKT-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+    nome_player = re.sub(r"[^a-z0-9-]", "-",
+                         str(autor.get("username") or "player").lower())[:20]
+    try:
+        canais = _rest("GET", f"/guilds/{GUILD_TICKETS}/channels") or []
+        categoria = next((c for c in canais
+                          if "TICKETS ABERTOS" in str(c.get("name"))), None)
+        canal = _rest("POST", f"/guilds/{GUILD_TICKETS}/channels", {
+            "name": f"ticket-{nome_player}",
+            "type": 0,
+            "parent_id": categoria.get("id") if categoria else None,
+            "topic": f"Protocolo {protocolo} - {autor.get('username')}",
+            "permission_overwrites": [
+                {"id": GUILD_TICKETS, "type": 0, "deny": str(1 << 10)},
+                {"id": str(autor.get("id")), "type": 1,
+                 "allow": str((1 << 10) | (1 << 11))},
+            ]})
+        _rest("POST", f"/channels/{canal['id']}/messages", {"content": (
+            f"@here 🎫 **TICKET ABERTO** <@{autor.get('id')}>\n"
+            f"Protocolo: **{protocolo}**\nPedido: {texto[:500]}\n"
+            "A equipe responde aqui. Escreva seu nome de personagem.\n"
+            "Criador: Dggames"),
+            "allowed_mentions": {"parse": ["everyone"],
+                                 "users": [str(autor.get("id"))]}})
+        _rest("POST", f"/channels/{msg['channel_id']}/messages", {
+            "content": (f"🎫 <@{autor.get('id')}> seu ticket foi aberto: "
+                        f"<#{canal['id']}> Protocolo **{protocolo}**."),
+            "allowed_mentions": {"users": [str(autor.get("id"))]}})
+        return {"ok": True, "ticket_aberto": protocolo,
+                "canal": canal.get("id")}
+    except Exception as exc:
+        return {"ok": False, "erro_ticket": type(exc).__name__}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
     guild_id = str(msg.get("guild_id") or "")
     rede = None
-    if guild_id != str(GUILD_ID):
+    if guild_id != str(GUILD_ID) and guild_id not in DCS_BLESS:
         if REDE_GUILD_INFO:
             try:
                 rede = REDE_GUILD_INFO(guild_id)
@@ -953,6 +1020,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    ticket = _abrir_ticket_automatico(msg, autor)
+    if ticket is not None:
+        return ticket
     comando = responder_comando_ia(msg, autor)
     if comando is not None:
         return comando
