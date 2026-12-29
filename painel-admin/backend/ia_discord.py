@@ -1513,6 +1513,62 @@ def processar_botao_bug(dados):
            else "Nenhum bug pendente.")), "flags": 64}}
 
 
+
+# ---- IA Atendimento: pergunta com ? responde e encaminha ----
+def ia_atendimento_pergunta(msg, autor):
+    texto = str(msg.get("content") or "").strip()
+    if "?" not in texto or len(texto) < 4:
+        return None
+    guild_id = str(msg.get("guild_id") or "")
+    baixo = texto.lower()
+    rotas = [
+        (("ticket", "denuncia", "denúncia", "suporte", "ajuda"),
+         "abrir-ticket", "Toque no botão do painel de atendimento."),
+        (("recrutamento", "entrar na org", "faccao", "facção",
+          "organizacao", "organização"),
+         "concursos", "Escolha a organização e preencha o formulário."),
+        (("pix", "loja", "comprar", "vip"),
+         "compras-pix", "Loja Pix somente no DC principal."),
+        (("baixar", "download", "apk", "jogar"),
+         "baixar-android", "Baixe o APK oficial por esse canal."),
+        (("regra", "lei", "codigo q", "código q"),
+         "regras", "Leia as regras e leis da cidade."),
+        (("bug", "erro", "travou", "nao funciona", "não funciona"),
+         "bugs-e-aprovacoes", "A IA Manutenção registra e o Fundador "
+         "Dggames aprova o conserto."),
+        (("ponto", "bate-ponto", "servico", "serviço"),
+         "bate-ponto", "Use os botões Entrada, Pausa e Saída da sua org."),
+        (("cidade", "lancamento", "lançamento", "quando abre"),
+         "anuncios", "A cidade ainda não foi lançada. Quando for, "
+         "será postado nos anúncios."),
+    ]
+    destino = None
+    orientacao = "Vou te encaminhar para o canal certo."
+    for palavras, busca, texto_rota in rotas:
+        if any(p in baixo for p in palavras):
+            destino, orientacao = busca, texto_rota
+            break
+    link = ""
+    if destino:
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            canal = next((c for c in canais if destino in str(
+                c.get("name") or "").lower()), None)
+            if canal:
+                link = f" Canal certo: <#{canal['id']}>"
+        except Exception:
+            pass
+    resposta = (f"🤖 **IA ATENDIMENTO** <@{autor.get('id')}>\n"
+                f"{orientacao}{link}\nCriador: Dggames")
+    try:
+        _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
+              {"content": resposta,
+               "allowed_mentions": {"users": [str(autor.get("id"))]}})
+    except Exception:
+        return None
+    return {"ok": True, "ia_atendimento": destino}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1538,6 +1594,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    atendimento = ia_atendimento_pergunta(msg, autor)
+    if atendimento is not None:
+        return atendimento
     aprovado = consertar_bugs_aprovados(msg, autor)
     if aprovado is not None:
         return aprovado
