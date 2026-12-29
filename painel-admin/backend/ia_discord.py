@@ -1282,31 +1282,70 @@ def processar_divulgacao_recrutamento(dados):
             "flags": 64}}
     protocolo = "BBR-REC-" + "".join(secrets.choice(
         "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
-    texto = (f"@here 📣 **RECRUTAMENTO ABERTO — {org_nome.upper()}**\n"
-             f"Aberto por <@{autor.get('id')}>. Protocolo **{protocolo}**\n"
-             "Entre no DC Organizações, canal de recrutamento da "
-             "organização, toque em **Preencher Formulário** e responda: "
-             "nome comum, códigos Q, leis RP e leis internas.\n"
-             "DC Organizações: https://discord.gg/rpzwZPaWtH\n"
-             "Criador: Dggames")
+    # Foto da organizacao: capa fixada no canal de recrutamento dela.
+    foto = None
+    try:
+        canais_org = _rest(
+            "GET", "/guilds/1587470507249508506/channels") or []
+        canal_org = next((c for c in canais_org
+                          if "recrutar-players" in str(
+                              c.get("name") or "").lower()
+                          and slug.split("-")[0] in str(
+                              c.get("name") or "").lower()), None)
+        if canal_org:
+            pins = _rest("GET", f"/channels/{canal_org['id']}/pins") or []
+            for pin in pins:
+                for anexo in pin.get("attachments") or []:
+                    foto = anexo.get("url")
+                    break
+                if foto:
+                    break
+    except Exception:
+        foto = None
     destinos = []
-    for guild_destino in ("1585410202503741553", "1587470507249508506",
-                          "1587477700770136139"):
+    # Divulga no DC principal e no DC Organizacoes.
+    for guild_destino in ("1585410202503741553", "1587470507249508506"):
         try:
+            cargos_destino = _rest(
+                "GET", f"/guilds/{guild_destino}/roles") or []
             canais = _rest("GET", f"/guilds/{guild_destino}/channels") or []
         except Exception:
             continue
+        mencoes = [str(r.get("id")) for r in cargos_destino
+                   if "verify" in str(r.get("name") or "").lower()
+                   or "cidad" in str(r.get("name") or "").lower()]
+        texto = (
+            "@here " + " ".join(f"<@&{m}>" for m in mencoes) + "\n"
+            f"📣 **RECRUTAMENTO ABERTO — {org_nome.upper()}**\n"
+            f"Aberto por <@{autor.get('id')}>. Protocolo **{protocolo}**\n\n"
+            "**REQUISITOS:**\n"
+            "⭐ Nível **3** ou mais\n"
+            "🎂 Idade **16** anos ou mais\n"
+            "📖 Saber a **Bíblia do RP** (leis RP da cidade)\n"
+            "📻 Saber **código Q**\n"
+            "⚖️ Saber as leis internas da organização\n\n"
+            "Entre no DC Organizações, canal de recrutamento da "
+            "organização, toque em **Preencher Formulário** e responda "
+            "tudo. Só líder, vice-líder e admin líder aprovam.\n"
+            "DC Organizações: https://discord.gg/rpzwZPaWtH\n"
+            "Criador: Dggames")
         for canal in canais:
             nome_canal = str(canal.get("name") or "").lower()
             if canal.get("type") in (0, 5) and any(
                     k in nome_canal for k in
                     ("anuncio", "aviso", "divulgacao-recrutamento",
                      "concursos", "recrutamentos")):
+                payload = {"content": texto,
+                           "allowed_mentions": {"parse": ["everyone"],
+                               "roles": mencoes,
+                               "users": [str(autor.get("id"))]}}
+                if foto:
+                    payload["embeds"] = [{
+                        "title": f"📣 {org_nome.upper()} RECRUTANDO",
+                        "image": {"url": foto}, "color": 0x2ECC71}]
                 try:
                     _rest("POST", f"/channels/{canal['id']}/messages",
-                          {"content": texto,
-                           "allowed_mentions": {"parse": ["everyone"],
-                               "users": [str(autor.get("id"))]}})
+                          payload)
                     destinos.append(str(canal.get("name")))
                 except Exception:
                     pass
