@@ -6231,13 +6231,15 @@ def tratar_modal(interacao):
         return resposta(str(exc))
 
 
+# lari/conecte fazem rede (ordem/status): deferir (type 5) e editar depois,
+# senao o Discord corta em 3s e o Paulo ve erro de permissao/sem resposta.
 # Somente comandos locais/sem rede podem responder direto. Qualquer
 # comando que chama Discord, OptikLink, voz ou valida link externo fica
 # fora desta lista: o Discord corta a interacao em 3 segundos, entao ele
 # recebe o "pensando" (type 5) na hora e a resposta e editada depois.
 # "formulario-lider" precisa ser imediato porque a resposta e um modal
 # (type 9); modal nao pode ser aberto depois de deferir a interacao.
-COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "lari", "conecte",
+COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda",
                     "jornal", "redacao",
                     "admin-comandos", "ponto", "ponto-entrar", "ponto-sair",
                     "ponto-pausa", "ponto-status", "ponto-relatorio",
