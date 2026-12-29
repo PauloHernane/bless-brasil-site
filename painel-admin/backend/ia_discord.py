@@ -1113,6 +1113,83 @@ def dar_boas_vindas(guild_id, autor):
 
 
 
+# ---- Contagem de membros: entradas/saidas anunciadas (pedido Paulo) ----
+# Canal de anuncios de cada DC. Tickets nao tinha; recriado a pedido
+# dele em 2026-12-29 (anuncios na categoria COMECE AQUI).
+CANAIS_ANUNCIO_CONTAGEM = {
+    "1585410202503741553": os.environ.get(
+        "DISCORD_ANUNCIOS_CHANNEL_ID", "1586159375544881273"),
+    "1587470507249508506": "1587472806541791242",
+    "1587477700770136139": "1587618989348098100",
+}
+
+
+def _dia_brasilia():
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() - 3 * 3600))
+
+
+def registrar_movimento_membro(guild_id, entrou, usuario):
+    """Conta entrada/saida (persistente) e anuncia no canal de
+    anuncios do DC. Saida nao expoe quem saiu. Bots nao contam."""
+    guild_id = str(guild_id or "")
+    if guild_id not in DCS_BLESS or (usuario or {}).get("bot"):
+        return None
+    dia = _dia_brasilia()
+    with db() as con:
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS contagem_membros("
+            "guild_id TEXT NOT NULL, dia TEXT NOT NULL,"
+            "entraram INTEGER NOT NULL DEFAULT 0,"
+            "sairam INTEGER NOT NULL DEFAULT 0,"
+            "PRIMARY KEY(guild_id, dia))")
+        con.execute(
+            "INSERT INTO contagem_membros(guild_id,dia,entraram,sairam)"
+            " VALUES(?,?,?,?) ON CONFLICT(guild_id,dia) DO UPDATE SET"
+            " entraram=entraram+excluded.entraram,"
+            " sairam=sairam+excluded.sairam",
+            (guild_id, dia, 1 if entrou else 0, 0 if entrou else 1))
+        hoje = con.execute(
+            "SELECT entraram,sairam FROM contagem_membros"
+            " WHERE guild_id=? AND dia=?", (guild_id, dia)).fetchone()
+        total = con.execute(
+            "SELECT COALESCE(SUM(entraram),0),COALESCE(SUM(sairam),0)"
+            " FROM contagem_membros WHERE guild_id=?",
+            (guild_id,)).fetchone()
+    membros = None
+    try:
+        guild = _rest("GET", f"/guilds/{guild_id}?with_counts=true") or {}
+        membros = guild.get("approximate_member_count")
+    except Exception:
+        pass
+    canal_id = CANAIS_ANUNCIO_CONTAGEM.get(guild_id)
+    if canal_id:
+        if entrou:
+            cabeca = (f"👋 **Novo player entrou!** "
+                      f"<@{(usuario or {}).get('id')}>")
+        else:
+            cabeca = "👋 **Um player saiu do servidor.**"
+        linhas = [cabeca]
+        if membros is not None:
+            linhas.append(f"👥 Total: **{membros} membros**")
+        linhas.append(
+            f"📥 Entraram hoje: **{hoje[0]}** · "
+            f"📤 Saíram hoje: **{hoje[1]}**")
+        linhas.append(
+            f"📊 Desde o início da contagem: {total[0]} entradas · "
+            f"{total[1]} saídas")
+        linhas.append("Criador: Dggames")
+        try:
+            _rest("POST", f"/channels/{canal_id}/messages",
+                  {"content": "\n".join(linhas),
+                   "allowed_mentions": {"users": [
+                       str((usuario or {}).get("id"))] if entrou else []}})
+        except Exception:
+            pass
+    return {"guild_id": guild_id, "entrou": bool(entrou),
+            "hoje": list(hoje), "total": list(total),
+            "membros": membros}
+
+
 # ---- Formulario de recrutamento por organizacao ----
 ORGS_FORMULARIO = {
     "prefeitura": "Prefeitura", "policia-federal": "Polícia Federal",
@@ -2012,10 +2089,12 @@ def _gateway_loop():
                 if op == 10:  # Hello
                     heartbeat_ms = pacote["d"]["heartbeat_interval"]
                     ultimo_hb = agora
-                    # GUILDS + GUILD_MESSAGES + MESSAGE_CONTENT
+                    # GUILDS + GUILD_MEMBERS + GUILD_MESSAGES
+                    # + MESSAGE_CONTENT (membros: contagem/boas-vindas;
+                    # exige Server Members Intent ligado no app Discord)
                     ws.enviar(json.dumps({"op": 2, "d": {
                         "token": _token().removeprefix("Bot "),
-                        "intents": 1 | 512 | 32768,
+                        "intents": 1 | 2 | 512 | 32768,
                         "properties": {"os": "linux", "browser": "bless-ia",
                                        "device": "bless-ia"}}}))
                 elif op == 0 and pacote.get("t") == "READY":
@@ -2045,6 +2124,17 @@ def _gateway_loop():
                                 dados.get("guild_id"), usuario.get("id"),
                                 dados.get("roles"))
                             dar_boas_vindas(dados.get("guild_id"), usuario)
+                            registrar_movimento_membro(
+                                dados.get("guild_id"), True, usuario)
+                        except Exception:
+                            pass
+                elif op == 0 and pacote.get("t") == "GUILD_MEMBER_REMOVE":
+                    dados = pacote.get("d") or {}
+                    usuario = dados.get("user") or {}
+                    if not usuario.get("bot"):
+                        try:
+                            registrar_movimento_membro(
+                                dados.get("guild_id"), False, usuario)
                         except Exception:
                             pass
                 elif op in (7, 9):  # reconnect / invalid session
