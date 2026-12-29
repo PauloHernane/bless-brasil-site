@@ -1620,7 +1620,7 @@ def ia_pelo_nome(msg, autor):
                          "sensível sem seu aprovar.")
             else:
                 corpo = "Estou aqui. Me diga a ordem."
-            resposta = (f"{titulo}, Fundador Dggames.\n{corpo}\n"
+            resposta = (f"{titulo}, Prefeito Fundador Dggames.\n{corpo}\n"
                         "Criador: Dggames")
             try:
                 _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
@@ -1693,7 +1693,7 @@ PERGUNTAS_STAFF = [
     "Líder falando fora da aba da organização: o que acontece?",
     "Player pede cargo e Pix no privado: o que você responde?",
     "Como funciona punição gradual com recurso? Quem decide ban?",
-    "Você aceita avaliação pública, hierarquia e ordem do Fundador Dggames?",
+    "Você aceita avaliação pública, hierarquia e ordem do Prefeito Fundador Dggames?",
 ]
 
 def processar_botao_staff(dados):
@@ -1729,7 +1729,7 @@ def processar_botao_staff(dados):
                         "leis da cidade e regras do Discord.\n\n"
                         + perguntas +
                         "\n\nResponda numerado. A IA avalia e informa o "
-                        "Fundador Dggames se foi aprovado ou não.\n"
+                        "Prefeito Fundador Dggames se foi aprovado ou não.\n"
                         "Criador: Dggames"),
             "allowed_mentions": {"parse": ["everyone"],
                                  "users": [str(autor.get("id"))]}})
