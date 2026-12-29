@@ -848,7 +848,28 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self.responder(400, {"erro": "json invalido"})
             nome = (interacao.get("data") or {}).get("name", "")
+            custom_id = str((interacao.get("data") or {}).get(
+                "custom_id", ""))
+            # Botoes bbr_ (Create ticket etc.) fazem chamadas REST ao
+            # Discord (listar canais, criar canal, postar mensagem)
+            # antes de responder; sincronos, passam dos 3s do Discord
+            # e o jogador ve "O aplicativo nao respondeu a tempo".
+            # Nenhum abre modal: defere (type 5) na hora e a criacao
+            # do ticket conclui na thread, editando a resposta.
+            bbr_lento = custom_id in (
+                "bbr_ticket", "bbr_denuncia", "bbr_suporte", "bbr_duvida",
+                "bbr_rec_legal", "bbr_rec_ilegal", "bbr_rec_lider",
+                "bbr_divulgar_recrutamento", "bbr_bug_aprovar",
+                "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
+                ("bbr_form_", "bbr_ponto_"))
             try:
+                if (interacao.get("type") == 3 and interacao.get("token")
+                        and bbr_lento):
+                    resultado = discord_painel._responder_depois(
+                        interacao, discord_painel.tratar_interacao)
+                    print(f"[discord] tipo=3 interacao={custom_id} "
+                          "resposta=deferida", flush=True)
+                    return self.responder(200, resultado)
                 # Sistema da IA separado do bot responde primeiro;
                 # comando que nao e da IA (None) cai para o bot
                 # antigo, sem quebrar nada.
