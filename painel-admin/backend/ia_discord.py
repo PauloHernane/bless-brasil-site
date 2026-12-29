@@ -1059,6 +1059,9 @@ def processar_botao(dados):
 
 def processar_botao_http(dados):
     """Botao clicado via endpoint HTTP de interacoes do painel."""
+    formulario = processar_formulario(dados)
+    if formulario is not None:
+        return formulario
     resultado = processar_botao({**dados, "id": None, "token": None})
     if not resultado:
         return None
@@ -1095,6 +1098,117 @@ def dar_boas_vindas(guild_id, autor):
         return {"ok": True, "boas_vindas": canal.get("id")}
     except Exception:
         return None
+
+
+
+# ---- Formulario de recrutamento por organizacao ----
+ORGS_FORMULARIO = {
+    "prefeitura": "Prefeitura", "policia-federal": "Polícia Federal",
+    "exercito": "Exército Brasileiro", "hospital": "Hospital",
+    "rio-news": "Rio News", "policia-penal": "Polícia Penal",
+    "smt": "SMT", "pmm": "Polícia Militar Municipal",
+    "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Mecânica",
+    "roxos": "Roxos", "verdes": "Verdes",
+    "mafia-colina": "Máfia da Colina", "mafia-litoral": "Máfia do Litoral",
+}
+
+def _perguntas_formulario(org_nome):
+    return (
+        f"📝 **FORMULÁRIO DE RECRUTAMENTO — {org_nome.upper()}**\n"
+        "Responda tudo aqui, numerado:\n"
+        "1️⃣ Nome comum do personagem e idade no RP:\n"
+        "2️⃣ Idade real e horário que joga:\n"
+        "3️⃣ O que é RP? Explique com suas palavras:\n"
+        "4️⃣ O que é código Q? Cite 3 códigos Q e o significado:\n"
+        "5️⃣ Cite 3 leis RP da cidade e o que acontece se quebrar:\n"
+        f"6️⃣ Cite 2 leis internas de {org_nome} e por que existem:\n"
+        "7️⃣ O que você faz se um líder der ordem contra as leis RP?\n"
+        "8️⃣ Por que quer entrar nesta organização?\n"
+        "⚖️ Só o **líder**, o **vice-líder** e o **admin líder do "
+        "servidor** aprovam ou reprovam.\nCriador: Dggames")
+
+def processar_formulario(dados):
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    guild_id = str(dados.get("guild_id") or "")
+    canal_id = str(dados.get("channel_id") or "")
+    if custom.startswith("bbr_form_"):
+        slug = custom[len("bbr_form_"):]
+        org_nome = ORGS_FORMULARIO.get(slug, slug)
+        protocolo = "BBR-REC-" + "".join(secrets.choice(
+            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+        nome_player = re.sub(r"[^a-z0-9-]", "-",
+            str(autor.get("username") or "player").lower())[:18]
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            categoria = next((c for c in canais if
+                "RECRUTAMENTO DE PLAYERS" in str(c.get("name") or "").upper()),
+                None)
+            canal = _rest("POST", f"/guilds/{guild_id}/channels", {
+                "name": f"form-{slug}-{nome_player}", "type": 0,
+                "parent_id": categoria.get("id") if categoria else None,
+                "topic": f"Formulario {org_nome} - {protocolo}",
+                "permission_overwrites": [
+                    {"id": guild_id, "type": 0, "deny": str(1 << 10)},
+                    {"id": str(autor.get("id")), "type": 1,
+                     "allow": str((1 << 10) | (1 << 11))}]})
+            _rest("POST", f"/channels/{canal['id']}/messages", {
+                "content": (f"@here <@{autor.get('id')}> Protocolo "
+                            f"**{protocolo}**\n"
+                            + _perguntas_formulario(org_nome)),
+                "allowed_mentions": {"parse": ["everyone"],
+                                     "users": [str(autor.get('id'))]},
+                "components": [{"type": 1, "components": [
+                    {"type": 2, "style": 3, "label": "Aprovar",
+                     "custom_id": f"bbr_aprovar_{slug}",
+                     "emoji": {"name": "✅"}},
+                    {"type": 2, "style": 4, "label": "Reprovar",
+                     "custom_id": f"bbr_reprovar_{slug}",
+                     "emoji": {"name": "❌"}}]}]})
+            resposta = (f"Formulário de {org_nome} aberto: "
+                        f"<#{canal['id']}> Protocolo **{protocolo}**")
+        except Exception:
+            resposta = "Não consegui abrir o formulário. Tente de novo."
+        return {"type": 4, "data": {"content": resposta, "flags": 64}}
+    if custom.startswith(("bbr_aprovar_", "bbr_reprovar_")):
+        aprovado = custom.startswith("bbr_aprovar_")
+        slug = custom.split("_", 2)[2]
+        org_nome = ORGS_FORMULARIO.get(slug, slug)
+        # So lider, vice-lider da org e admin lider do servidor.
+        cargos = membro.get("roles") or []
+        try:
+            todos = _rest("GET", f"/guilds/{guild_id}/roles") or []
+        except Exception:
+            todos = []
+        nomes = {str(r.get("id")): str(r.get("name") or "").upper()
+                 for r in todos}
+        org_upper = org_nome.upper()
+        autorizado = any(
+            ("LÍDER" in nomes.get(str(c), "") or "LIDER" in nomes.get(str(c), ""))
+            and (org_upper.split()[0] in nomes.get(str(c), "")
+                 or "ADMIN" in nomes.get(str(c), "")
+                 or "FUNDADOR" in nomes.get(str(c), "")
+                 or "OWNER" in nomes.get(str(c), "")
+                 or "GENERAL MANAGER" in nomes.get(str(c), ""))
+            for c in cargos)
+        if not autorizado:
+            return {"type": 4, "data": {"content": (
+                "⛔ Só o líder, o vice-líder e o admin líder do servidor "
+                "podem aprovar ou reprovar."), "flags": 64}}
+        veredito = "✅ APROVADO" if aprovado else "❌ REPROVADO"
+        try:
+            _rest("POST", f"/channels/{canal_id}/messages", {"content": (
+                f"@here {veredito} — {org_nome}\n"
+                f"Decisão de <@{autor.get('id')}> "
+                "(líder/vice-líder/admin líder).\nCriador: Dggames"),
+                "allowed_mentions": {"parse": ["everyone"],
+                                     "users": [str(autor.get('id'))]}})
+        except Exception:
+            pass
+        return {"type": 4, "data": {"content": f"{veredito} registrado.",
+                                     "flags": 64}}
+    return None
 
 
 def processar_mensagem(msg):
