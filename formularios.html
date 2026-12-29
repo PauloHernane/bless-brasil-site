@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Formulários Bless Brasil Roleplay</title>
+<style>body{margin:0;font-family:Arial;background:#070b1d;color:#fff}
+main{max-width:820px;margin:auto;padding:24px}.card{background:#111936;border:1px solid #33458f;border-radius:24px;padding:24px;margin:18px 0}
+h1{color:#f5c542}label{display:block;margin:16px 0 6px;font-weight:bold}
+input,select,textarea{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:1px solid #465aa0;background:#0b1026;color:#fff}
+button{width:100%;padding:16px;border:0;border-radius:16px;background:#22c55e;color:#fff;font-weight:bold;font-size:17px}
+small{color:#aab6ff}</style></head><body><main>
+<div class="card"><h1>📝 Formulário de Recrutamento</h1>
+<p>Bless Brasil Roleplay • Todas as organizações e facções</p>
+<p><small>Requisitos: nível 3, idade 16+, saber a Bíblia do RP, código Q e leis internas da organização. Somente líder, vice-líder e admin líder do servidor aprovam ou reprovam. Criador: Dggames</small></p></div>
+<form class="card" id="form">
+<label>Organização ou facção</label><select id="org" required></select>
+<div id="perguntas"></div>
+<button type="submit">Enviar formulário</button>
+<p id="resultado"></p></form></main>
+<script>
+const orgs=["Prefeitura","Polícia Federal","Exército Brasileiro","Hospital","Rio News","Polícia Penal","SMT","Polícia Militar Municipal (PMM)","Bless Linhas Aéreas","Mecânica","Roxos","Verdes","Máfia da Colina","Máfia do Litoral"];
+document.getElementById("org").innerHTML=orgs.map(o=>`<option>${o}</option>`).join("");
+const perguntas=[
+"Qual seu nome comum no Discord e no jogo?",
+"Qual nome e sobrenome do seu personagem?",
+"Qual idade do personagem e sua idade real?",
+"Qual seu nível na cidade e há quanto tempo joga RP?",
+"Quais horários você joga e quantas horas por dia?",
+"O que é Roleplay para você?",
+"Explique Amor à Vida com suas palavras.",
+"O que é RDM e VDM? Dê um exemplo de cada.",
+"O que é Meta Gaming e Power Gaming?",
+"Cite 5 códigos Q e o significado de cada um.",
+"Cite 5 leis RP da cidade e a consequência de quebrar cada uma.",
+"Por que você quer entrar nesta organização ou facção?",
+"Cite 3 leis internas desta organização ou facção.",
+"O que você faz se um líder mandar quebrar uma lei RP?",
+"Como você age em uma abordagem ou ação da organização?",
+"Você sabe usar rádio, bate-ponto e tablet da organização? Explique.",
+"Você já foi punido ou expulso de alguma organização? Conte a verdade.",
+"Como você trata um player novo que errou sem querer?",
+"Qual sua meta dentro da organização em 21 dias de gestão?",
+"Você aceita seguir hierarquia, leis RP, código Q e avaliação da equipe?"];
+document.getElementById("perguntas").innerHTML=perguntas.map((p,i)=>
+`<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}"></textarea>`).join("");
+document.getElementById("form").onsubmit=e=>{e.preventDefault();
+const protocolo="BBR-REC-"+Math.random().toString(36).slice(2,8).toUpperCase();
+const respostas=[...new FormData(e.target).entries()].map(([k,v],i)=>`${i+1}. ${v}`).join("\n");
+const texto=`FORMULÁRIO ${document.getElementById("org").value}\nProtocolo: ${protocolo}\n${respostas}`;
+navigator.clipboard&&navigator.clipboard.writeText(texto);
+document.getElementById("resultado").innerHTML=
+`✅ Formulário pronto. Protocolo <b>${protocolo}</b>. Respostas copiadas: cole no canal recrutar-players da sua organização no DC Organizações. <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH">Abrir DC Organizações</a>`;};
+</script></body></html>
