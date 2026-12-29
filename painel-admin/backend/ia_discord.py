@@ -1190,6 +1190,178 @@ def registrar_movimento_membro(guild_id, entrou, usuario):
             "membros": membros}
 
 
+# ---- Convites: quem convidou quem + ranking (pedido Paulo) ----
+# DC principal, canal 「🎉」-CONVITES e painel fixado do ranking.
+GUILD_PRINCIPAL = "1585410202503741553"
+CANAL_CONVITES = "1586088413487173834"
+MSG_RANKING_CONVITES = "1587620086875815990"
+_snapshot_convites = {}
+
+
+def _tabelas_convites(con):
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS convites_contagem("
+        "guild_id TEXT NOT NULL, convidador_id TEXT NOT NULL,"
+        "convidador_nome TEXT, convidou INTEGER NOT NULL DEFAULT 0,"
+        "sairam INTEGER NOT NULL DEFAULT 0,"
+        "PRIMARY KEY(guild_id, convidador_id))")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS convites_mapa("
+        "guild_id TEXT NOT NULL, convidado_id TEXT NOT NULL,"
+        "convidador_id TEXT NOT NULL,"
+        "PRIMARY KEY(guild_id, convidado_id))")
+
+
+def _usos_convites(guild_id):
+    convites = _rest("GET", f"/guilds/{guild_id}/invites") or []
+    return {str(c.get("code")): (int(c.get("uses") or 0),
+                                  c.get("inviter") or {})
+            for c in convites if c.get("code")}
+
+
+def atualizar_snapshot_convites(guild_id=GUILD_PRINCIPAL):
+    try:
+        _snapshot_convites[str(guild_id)] = _usos_convites(guild_id)
+        # Primeira vez: semeia o ranking com os uses que os convites
+        # ja tem (ex.: melzinha 11), pra nao zerar o painel fixado.
+        with db() as con:
+            _tabelas_convites(con)
+            vazio = not con.execute(
+                "SELECT 1 FROM convites_contagem WHERE guild_id=?",
+                (str(guild_id),)).fetchone()
+            if vazio:
+                for usos, inviter in _snapshot_convites[
+                        str(guild_id)].values():
+                    if usos and inviter.get("id") and not inviter.get("bot"):
+                        con.execute(
+                            "INSERT INTO convites_contagem(guild_id,"
+                            "convidador_id,convidador_nome,convidou,sairam)"
+                            " VALUES(?,?,?,?,0) ON CONFLICT(guild_id,"
+                            "convidador_id) DO UPDATE SET"
+                            " convidou=convidou+excluded.convidou",
+                            (str(guild_id), str(inviter["id"]),
+                             str(inviter.get("username") or "")[:60], usos))
+    except Exception:
+        pass
+    return _snapshot_convites.get(str(guild_id), {})
+
+
+def _texto_ranking_convites(guild_id=GUILD_PRINCIPAL):
+    with db() as con:
+        _tabelas_convites(con)
+        linhas = con.execute(
+            "SELECT convidador_id,convidador_nome,convidou,sairam"
+            " FROM convites_contagem WHERE guild_id=?"
+            " ORDER BY (convidou-sairam) DESC, convidou DESC LIMIT 15",
+            (str(guild_id),)).fetchall()
+    medalhas = ["🥇", "🥈", "🥉"]
+    corpo = []
+    for i, (cid, nome, convidou, sairam) in enumerate(linhas):
+        marca = medalhas[i] if i < 3 else f"{i + 1}º"
+        liquido = convidou - sairam
+        corpo.append(
+            f"{marca} <@{cid}> — **{liquido} pessoa(s)** na cidade"
+            f" (convidou {convidou}, saíram {sairam})")
+    if not corpo:
+        corpo = ["Ainda ninguém no ranking. Convide amigos com seu "
+                 "link de convite e apareça aqui!"]
+    return ("🎉 **CONVITES — BLESS BRASIL ROLEPLAY**\n"
+            "Quem convida é bem avaliado! Convide amigos pra cidade "
+            "e suba no ranking.\n\n🏆 **RANKING DE CONVITES**\n"
+            + "\n".join(corpo)
+            + "\n\nO ranking conta quem entrou pelo seu convite e "
+              "continua na cidade.\nCriador: Dggames")
+
+
+def _atualizar_ranking_convites(guild_id=GUILD_PRINCIPAL):
+    texto = _texto_ranking_convites(guild_id)
+    try:
+        _rest("PATCH",
+              f"/channels/{CANAL_CONVITES}/messages/"
+              f"{MSG_RANKING_CONVITES}", {"content": texto})
+    except Exception:
+        try:
+            _rest("POST", f"/channels/{CANAL_CONVITES}/messages",
+                  {"content": texto})
+        except Exception:
+            pass
+
+
+def registrar_convite_entrada(guild_id, usuario):
+    """Identifica o convite usado comparando uses antes/depois."""
+    guild_id = str(guild_id or "")
+    if guild_id != GUILD_PRINCIPAL or (usuario or {}).get("bot"):
+        return None
+    antes = _snapshot_convites.get(guild_id)
+    try:
+        depois = _usos_convites(guild_id)
+    except Exception:
+        return None
+    _snapshot_convites[guild_id] = depois
+    if antes is None:
+        return None  # primeiro snapshot: sem base pra comparar
+    convidador = None
+    for codigo, (usos, inviter) in depois.items():
+        if usos > antes.get(codigo, (0, {}))[0] and inviter.get("id"):
+            convidador = inviter
+            break
+    if not convidador:
+        return None
+    cid = str(convidador.get("id"))
+    with db() as con:
+        _tabelas_convites(con)
+        con.execute(
+            "INSERT INTO convites_contagem(guild_id,convidador_id,"
+            "convidador_nome,convidou,sairam) VALUES(?,?,?,1,0)"
+            " ON CONFLICT(guild_id,convidador_id) DO UPDATE SET"
+            " convidou=convidou+1, convidador_nome=excluded.convidador_nome",
+            (guild_id, cid, str(convidador.get("username") or "")[:60]))
+        con.execute(
+            "INSERT OR REPLACE INTO convites_mapa VALUES(?,?,?)",
+            (guild_id, str((usuario or {}).get("id")), cid))
+        total = con.execute(
+            "SELECT convidou,sairam FROM convites_contagem"
+            " WHERE guild_id=? AND convidador_id=?",
+            (guild_id, cid)).fetchone()
+    try:
+        _rest("POST", f"/channels/{CANAL_CONVITES}/messages", {
+            "content": (f"🎉 <@{cid}> convidou "
+                        f"<@{(usuario or {}).get('id')}> — já convidou "
+                        f"**{total[0]} pessoa(s)**! "
+                        f"({total[0] - total[1]} continuam na cidade)"),
+            "allowed_mentions": {"users": [
+                cid, str((usuario or {}).get("id"))]}})
+    except Exception:
+        pass
+    _atualizar_ranking_convites(guild_id)
+    return {"convidador": cid, "convidou": total[0], "sairam": total[1]}
+
+
+def registrar_convite_saida(guild_id, usuario):
+    """Convidado saiu: ranking justo (desconta de quem convidou)."""
+    guild_id = str(guild_id or "")
+    if guild_id != GUILD_PRINCIPAL or (usuario or {}).get("bot"):
+        return None
+    with db() as con:
+        _tabelas_convites(con)
+        linha = con.execute(
+            "SELECT convidador_id FROM convites_mapa"
+            " WHERE guild_id=? AND convidado_id=?",
+            (guild_id, str((usuario or {}).get("id")))).fetchone()
+        if not linha:
+            return None
+        con.execute(
+            "UPDATE convites_contagem SET sairam=sairam+1"
+            " WHERE guild_id=? AND convidador_id=?",
+            (guild_id, linha[0]))
+        con.execute(
+            "DELETE FROM convites_mapa"
+            " WHERE guild_id=? AND convidado_id=?",
+            (guild_id, str((usuario or {}).get("id"))))
+    _atualizar_ranking_convites(guild_id)
+    return {"convidador": linha[0]}
+
+
 # ---- Formulario de recrutamento por organizacao ----
 ORGS_FORMULARIO = {
     "prefeitura": "Prefeitura", "policia-federal": "Polícia Federal",
@@ -2078,6 +2250,7 @@ def _gateway_loop():
                     ultima_varredura = agora
                     try:
                         varrer_civil_verificado()
+                        atualizar_snapshot_convites()
                     except Exception:
                         pass
                 if bruto is None:
@@ -2100,6 +2273,7 @@ def _gateway_loop():
                 elif op == 0 and pacote.get("t") == "READY":
                     identificado = True
                     ESTADO["gateway"] = "ligado (lendo mensagens)"
+                    atualizar_snapshot_convites()
                     ESTADO["erro"] = None
                     espera = 5
                     print("[ia] gateway ligado, lendo mensagens", flush=True)
@@ -2126,6 +2300,8 @@ def _gateway_loop():
                             dar_boas_vindas(dados.get("guild_id"), usuario)
                             registrar_movimento_membro(
                                 dados.get("guild_id"), True, usuario)
+                            registrar_convite_entrada(
+                                dados.get("guild_id"), usuario)
                         except Exception:
                             pass
                 elif op == 0 and pacote.get("t") == "GUILD_MEMBER_REMOVE":
@@ -2135,6 +2311,8 @@ def _gateway_loop():
                         try:
                             registrar_movimento_membro(
                                 dados.get("guild_id"), False, usuario)
+                            registrar_convite_saida(
+                                dados.get("guild_id"), usuario)
                         except Exception:
                             pass
                 elif op in (7, 9):  # reconnect / invalid session
