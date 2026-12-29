@@ -1059,6 +1059,9 @@ def processar_botao(dados):
 
 def processar_botao_http(dados):
     """Botao clicado via endpoint HTTP de interacoes do painel."""
+    ponto = processar_ponto(dados)
+    if ponto is not None:
+        return ponto
     formulario = processar_formulario(dados)
     if formulario is not None:
         return formulario
@@ -1209,6 +1212,39 @@ def processar_formulario(dados):
         return {"type": 4, "data": {"content": f"{veredito} registrado.",
                                      "flags": 64}}
     return None
+
+
+
+# ---- Bate-ponto clicavel por organizacao/faccao ----
+def processar_ponto(dados):
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    if not custom.startswith("bbr_ponto_"):
+        return None
+    resto = custom[len("bbr_ponto_"):]
+    acao = resto.rsplit("_", 1)[-1]
+    slug = resto[:-(len(acao) + 1)]
+    org_nome = ORGS_FORMULARIO.get(slug, slug)
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    canal_id = str(dados.get("channel_id") or "")
+    rotulos = {"entrada": "🟢 ENTRADA", "saida": "🔴 SAÍDA",
+               "pausa": "🟡 PAUSA"}
+    if acao not in rotulos:
+        return None
+    protocolo = "BBR-PONTO-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+    try:
+        _rest("POST", f"/channels/{canal_id}/messages", {"content": (
+            f"@here 🕐 **BATE-PONTO {rotulos[acao]} — {org_nome}**\n"
+            f"Player: <@{autor.get('id')}>\nProtocolo: **{protocolo}**\n"
+            "Criador: Dggames"),
+            "allowed_mentions": {"parse": ["everyone"],
+                                 "users": [str(autor.get("id"))]}})
+    except Exception:
+        pass
+    return {"type": 4, "data": {"content": (
+        f"{rotulos[acao]} registrada em {org_nome}. "
+        f"Protocolo **{protocolo}**"), "flags": 64}}
 
 
 def processar_mensagem(msg):
