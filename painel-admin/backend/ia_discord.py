@@ -1056,6 +1056,37 @@ def processar_botao(dados):
     return {"ok": True, "botao": custom, "protocolo": protocolo}
 
 
+
+# ---- Boas-vindas automaticas nos 3 DCs ----
+def dar_boas_vindas(guild_id, autor):
+    try:
+        canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+        canal = next((c for c in canais
+                      if "boas-vindas" in str(c.get("name") or "").lower()
+                      or "novos-players" in str(c.get("name") or "").lower()),
+                     None)
+        if not canal:
+            return None
+        texto = (f"@here 👋 **BEM-VINDO(A) AO BLESS BRASIL ROLEPLAY** "
+                 f"<@{autor.get('id')}>!\n"
+                 "Você já recebeu os cargos 🟢 Bless Brasil Roleplay e "
+                 "✅ verify • BBR.\n"
+                 "1️⃣ Leia as regras e as leis da cidade.\n"
+                 "2️⃣ Baixe o APK oficial no site: "
+                 "paulohernane.github.io/bless-brasil-site\n"
+                 "3️⃣ Escolha sua organização no DC Organizações.\n"
+                 "4️⃣ Precisou de ajuda? Toque no botão no DC Tickets.\n"
+                 "A cidade ainda não foi lançada: quando for, será postado "
+                 "nos canais de anúncio.\nCriador: Dggames")
+        _rest("POST", f"/channels/{canal['id']}/messages",
+              {"content": texto,
+               "allowed_mentions": {"parse": ["everyone"],
+                                    "users": [str(autor.get("id"))]}})
+        return {"ok": True, "boas_vindas": canal.get("id")}
+    except Exception:
+        return None
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1305,6 +1336,7 @@ def _gateway_loop():
                             garantir_civil_verificado(
                                 dados.get("guild_id"), usuario.get("id"),
                                 dados.get("roles"))
+                            dar_boas_vindas(dados.get("guild_id"), usuario)
                         except Exception:
                             pass
                 elif op in (7, 9):  # reconnect / invalid session
