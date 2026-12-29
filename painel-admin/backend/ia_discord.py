@@ -995,6 +995,67 @@ def _abrir_ticket_automatico(msg, autor):
         return {"ok": False, "erro_ticket": type(exc).__name__}
 
 
+
+# ---- Painel clicavel: botoes de ticket e recrutamento ----
+def processar_botao(dados):
+    """Clique em botao do painel visual (ticket/recrutamento)."""
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    if not custom.startswith("bbr_"):
+        return None
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    guild_id = str(dados.get("guild_id") or "")
+    tipos = {
+        "bbr_ticket": ("ticket", "🎫 TICKET"),
+        "bbr_denuncia": ("denuncia", "🚨 DENÚNCIA"),
+        "bbr_suporte": ("suporte", "🛟 SUPORTE"),
+        "bbr_duvida": ("duvida", "❓ DÚVIDA"),
+        "bbr_rec_legal": ("recrutamento-legal", "📋 RECRUTAMENTO LEGAL"),
+        "bbr_rec_ilegal": ("recrutamento-ilegal", "🚩 RECRUTAMENTO ILEGAL"),
+        "bbr_rec_lider": ("recrutamento-lider", "👑 RECRUTAMENTO DE LÍDER"),
+    }
+    if custom not in tipos:
+        return None
+    slug, titulo = tipos[custom]
+    protocolo = "BBR-" + ("TKT" if guild_id == GUILD_TICKETS else "REC") \
+        + "-" + "".join(secrets.choice(
+            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+    nome_player = re.sub(r"[^a-z0-9-]", "-",
+                         str(autor.get("username") or "player").lower())[:18]
+    resposta = "Não consegui abrir agora. Tente de novo."
+    try:
+        canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+        categoria = next((c for c in canais if any(
+            k in str(c.get("name") or "").upper()
+            for k in ("TICKETS ABERTOS", "RECRUTAMENTO DE PLAYERS"))), None)
+        canal = _rest("POST", f"/guilds/{guild_id}/channels", {
+            "name": f"{slug}-{nome_player}", "type": 0,
+            "parent_id": categoria.get("id") if categoria else None,
+            "topic": f"{titulo} - Protocolo {protocolo}",
+            "permission_overwrites": [
+                {"id": guild_id, "type": 0, "deny": str(1 << 10)},
+                {"id": str(autor.get("id")), "type": 1,
+                 "allow": str((1 << 10) | (1 << 11))}]})
+        _rest("POST", f"/channels/{canal['id']}/messages", {"content": (
+            f"@here {titulo} ABERTO <@{autor.get('id')}>\n"
+            f"Protocolo: **{protocolo}**\n"
+            "Escreva seu nome comum de personagem, idade e o que precisa.\n"
+            "Criador: Dggames"),
+            "allowed_mentions": {"parse": ["everyone"],
+                                 "users": [str(autor.get("id"))]}})
+        resposta = (f"{titulo} aberto: <#{canal['id']}> "
+                    f"Protocolo **{protocolo}**")
+    except Exception:
+        pass
+    try:
+        _rest("POST", f"/interactions/{dados.get('id')}/"
+                      f"{dados.get('token')}/callback",
+              {"type": 4, "data": {"content": resposta, "flags": 64}})
+    except Exception:
+        pass
+    return {"ok": True, "botao": custom, "protocolo": protocolo}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1231,6 +1292,11 @@ def _gateway_loop():
                     except Exception as exc:
                         print(f"[ia] erro mensagem {type(exc).__name__}",
                               flush=True)
+                elif op == 0 and pacote.get("t") == "INTERACTION_CREATE":
+                    try:
+                        processar_botao(pacote.get("d") or {})
+                    except Exception:
+                        pass
                 elif op == 0 and pacote.get("t") == "GUILD_MEMBER_ADD":
                     dados = pacote.get("d") or {}
                     usuario = dados.get("user") or {}
