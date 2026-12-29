@@ -1053,7 +1053,17 @@ def processar_botao(dados):
               {"type": 4, "data": {"content": resposta, "flags": 64}})
     except Exception:
         pass
-    return {"ok": True, "botao": custom, "protocolo": protocolo}
+    return {"ok": True, "botao": custom, "protocolo": protocolo,
+            "resposta": resposta}
+
+
+def processar_botao_http(dados):
+    """Botao clicado via endpoint HTTP de interacoes do painel."""
+    resultado = processar_botao({**dados, "id": None, "token": None})
+    if not resultado:
+        return None
+    return {"type": 4, "data": {"content": resultado.get(
+        "resposta", "Pronto."), "flags": 64}}
 
 
 

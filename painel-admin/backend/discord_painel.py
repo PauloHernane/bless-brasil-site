@@ -6385,7 +6385,17 @@ def tratar_interacao(interacao):
         return {"type": 1}
     guild_interacao = str(interacao.get("guild_id", GUILD_ID))
     if guild_interacao != GUILD_ID:
-        rede = rede_por_guild(guild_interacao)
+        # DCs oficiais Bless Brasil: vinculados por padrao.
+        if guild_interacao in ("1587470507249508506",
+                               "1587477700770136139"):
+            custom_oficial = interacao.get("data", {}).get("custom_id", "")
+            if str(custom_oficial).startswith("bbr_"):
+                resultado_botao = ia_discord.processar_botao_http(interacao)
+                if resultado_botao is not None:
+                    return resultado_botao
+            rede = {"organizacao_id": None, "oficial": True}
+        else:
+            rede = rede_por_guild(guild_interacao)
         if not rede:
             return resposta("Este Discord ainda não foi vinculado à rede Bless Brasil.")
         permitidos = {"ticket", "meu-ticket", "tickets", "ticket-fechar",
@@ -6404,7 +6414,7 @@ def tratar_interacao(interacao):
         if tipo == 2 and nome_interacao not in permitidos:
             return resposta("Use este comando no Discord geral Bless Brasil.")
         if tipo in (3, 5) and not custom_interacao.startswith(
-                ("ticket", "comprar", "menu", "ponto", "lider")):
+                ("ticket", "comprar", "menu", "ponto", "lider", "bbr_")):
             return resposta("Use este botão/formulário no Discord geral Bless Brasil.")
     if tipo == 2:
         nome = interacao.get("data", {}).get("name", "")
