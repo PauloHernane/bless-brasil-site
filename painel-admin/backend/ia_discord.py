@@ -1573,6 +1573,38 @@ def ia_atendimento_pergunta(msg, autor):
     return {"ok": True, "ia_atendimento": destino}
 
 
+
+# ---- IA pelo nome em qualquer canal, sem barra ----
+def ia_pelo_nome(msg, autor):
+    texto = str(msg.get("content") or "").strip()
+    baixo = texto.lower().lstrip("/")
+    ias = {"lari": "👑 Lari — IA Maior", "guardia": "🛡️ IA Guardiã",
+           "guardiã": "🛡️ IA Guardiã", "moderadora": "⚖️ IA Moderadora",
+           "manutencao": "🛠️ IA Manutenção",
+           "manutenção": "🛠️ IA Manutenção",
+           "atendimento": "🎫 IA Atendimento",
+           "organizacoes": "🏛️ IA Organizações",
+           "organizações": "🏛️ IA Organizações",
+           "bless news": "📰 IA Bless News", "loja": "🛒 IA Loja"}
+    for nome, titulo in ias.items():
+        if baixo == nome or baixo.startswith(nome + " ") \
+                or baixo.startswith(nome + ","):
+            pedido = texto[len(nome):].strip(" ,:")
+            resposta = (f"{titulo} presente, Fundador Dggames. ✅\n"
+                        + (f"Recebi: {pedido}\n" if pedido else "")
+                        + "Estou monitorando os 3 Discords: bugs, "
+                          "tickets, recrutamento, bate-ponto e perguntas "
+                          "com ?. Conserto só com seu aprovar.\n"
+                          "Criador: Dggames")
+            try:
+                _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
+                      {"content": resposta})
+            except Exception:
+                return None
+            return {"ok": True, "ia_nome": nome}
+    return None
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1598,6 +1630,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    pelo_nome = ia_pelo_nome(msg, autor)
+    if pelo_nome is not None:
+        return pelo_nome
     atendimento = ia_atendimento_pergunta(msg, autor)
     if atendimento is not None:
         return atendimento
