@@ -633,6 +633,7 @@ class Handler(BaseHTTPRequestHandler):
                 "discord_bot_token_configurado": bool(
                     os.environ.get("DISCORD_BOT_TOKEN")),
                 "discord_resposta_rapida": True,
+                "sistema_ia_separado": True,
                 "recrutamento_intervalo_min": 30,
                 "streamer_diamantes_por_codigo": 10,
                 "streamer_bonus_por_porcentagem": 1,
@@ -845,7 +846,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": "json invalido"})
             nome = (interacao.get("data") or {}).get("name", "")
             try:
-                resultado = discord_painel.tratar_interacao(interacao)
+                # Sistema da IA separado do bot responde primeiro;
+                # comando que nao e da IA (None) cai para o bot
+                # antigo, sem quebrar nada.
+                resultado = None
+                try:
+                    import sistema_ia
+                    resultado = sistema_ia.tratar_interacao(interacao)
+                except Exception:
+                    resultado = None
+                if resultado is None:
+                    resultado = discord_painel.tratar_interacao(interacao)
             except Exception as exc:
                 print(f"[discord] erro {type(exc).__name__} comando={nome}",
                       flush=True)

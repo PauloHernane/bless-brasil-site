@@ -6240,6 +6240,10 @@ def tratar_modal(interacao):
 # "formulario-lider" precisa ser imediato porque a resposta e um modal
 # (type 9); modal nao pode ser aberto depois de deferir a interacao.
 COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda",
+                    "guardia", "manutencao", "moderadora",
+                    "organizacao", "atendimento", "cartorio",
+                    "news", "cidade", "isac", "muse", "aprovar",
+                    "recusar", "sistema-ia", "ias",
                     "jornal", "redacao",
                     "admin-comandos", "ponto", "ponto-entrar", "ponto-sair",
                     "ponto-pausa", "ponto-status", "ponto-relatorio",
@@ -6404,6 +6408,16 @@ def tratar_interacao(interacao):
             return resposta("Use este botão/formulário no Discord geral Bless Brasil.")
     if tipo == 2:
         nome = interacao.get("data", {}).get("name", "")
+        # Sistema da IA separado do bot (backend/sistema_ia): responde
+        # as IAs pelo nome na hora, sem rede; None = bot antigo.
+        # Se ele falhar, lari/conecte seguem deferidos (rede do bot).
+        try:
+            import sistema_ia
+            resultado_ia = sistema_ia.tratar_interacao(interacao)
+        except Exception:
+            resultado_ia = None
+        if resultado_ia is not None:
+            return resultado_ia
         if not _comando_rapido(nome) and interacao.get("token"):
             return _responder_depois(interacao)
         return tratar_comando(interacao)

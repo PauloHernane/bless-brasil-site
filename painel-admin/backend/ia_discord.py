@@ -631,6 +631,22 @@ def responder_comando_ia(msg, autor):
     """Comando /nome do Paulo no canal privado. None se nao for comando."""
     if str(msg.get("channel_id")) not in CANAIS_COMANDO:
         return None
+    # Sistema da IA separado do bot responde primeiro (todas as IAs
+    # pelo nome, aprovar/recusar, Paulo sempre). Proposta APR que ele
+    # nao conhece pode ser do sistema antigo: cai para baixo.
+    try:
+        import sistema_ia
+        r_ia = sistema_ia.tratar_texto(
+            msg.get("content"), autor.get("id"), msg.get("member"))
+    except Exception:
+        r_ia = None
+    if r_ia is not None and not (
+            r_ia.get("comando") in ("aprovar", "recusar")
+            and not r_ia.get("encontrada")
+            and str(autor.get("id")) == str(OWNER_ID)):
+        _postar_canal(msg["channel_id"], r_ia["texto"])
+        return {"ok": True, **{k: v for k, v in r_ia.items()
+                               if k != "texto"}}
     bruto = str(msg.get("content") or "").strip()
     texto = _norm(bruto).strip()
     m = re.match(r"^/?([a-z]+)\b[,:]?\s*(.*)$", texto, re.S)
