@@ -6401,6 +6401,11 @@ def tratar_interacao(interacao):
     if tipo == 1:
         return {"type": 1}
     guild_interacao = str(interacao.get("guild_id", GUILD_ID))
+    # Botoes Bless (bbr_) reconhecidos em todos os DCs, inclusive principal.
+    if str(interacao.get("data", {}).get("custom_id", "")).startswith("bbr_"):
+        resultado_bbr = ia_discord.processar_botao_http(interacao)
+        if resultado_bbr is not None:
+            return resultado_bbr
     if guild_interacao != GUILD_ID:
         # DCs oficiais Bless Brasil: vinculados por padrao.
         if guild_interacao in ("1587470507249508506",
