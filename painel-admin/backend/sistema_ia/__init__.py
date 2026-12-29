@@ -369,6 +369,10 @@ def tratar_texto(texto_bruto, autor_id, member=None,
     pedido = re.sub(r"^/?\S+[,:]?\s*", "", bruto, count=1).strip()
     if nome in ("ajuda", "comandos", "ias", "sistema-ia"):
         return {"comando": "ajuda", "texto": _texto_ajuda()}
+    if nome in ("interligacao", "discords", "midias"):
+        from . import interligacao
+        return {"comando": "interligacao",
+                "texto": interligacao.estado_interligacao()}
     if nome in ("aprovar", "recusar"):
         codigo = resto.upper().split()[0] if resto else ""
         r = decidir(codigo, nome == "aprovar", autor_id)
