@@ -1741,6 +1741,45 @@ def processar_botao_staff(dados):
             "Não consegui abrir agora. Chame um admin."), "flags": 64}}
 
 
+
+# ---- Prefeitura: IA avalia lei, so Prefeito aprova ----
+def ia_avaliar_lei(msg, autor):
+    texto = str(msg.get("content") or "")
+    baixo = texto.lower()
+    canal = str(msg.get("channel_id") or "")
+    if not any(p in baixo for p in ("lei:", "projeto de lei",
+                                    "revogação", "revogacao")):
+        return None
+    pontos = 0; motivos = []
+    if len(texto) > 250:
+        pontos += 35; motivos.append("texto completo")
+    if any(p in baixo for p in ("motivo", "porque", "justificativa")):
+        pontos += 25; motivos.append("tem motivo escrito")
+    if any(p in baixo for p in ("cidade", "player", "organização",
+                                "organizacao", "rp")):
+        pontos += 20; motivos.append("beneficia cidade/RP")
+    if any(p in baixo for p in ("punição", "punicao", "multa",
+                                "consequência", "consequencia")):
+        pontos += 20; motivos.append("tem consequência definida")
+    pontos = min(pontos, 100)
+    parecer = ("BOA, recomendo aprovar" if pontos >= 70 else
+               "MEDIANA, revisar antes" if pontos >= 45 else
+               "FRACA, não recomendo aprovar")
+    resposta = (f"🤖 **IA PREFEITURA — PARECER DA LEI**\n"
+                f"Autor: <@{autor.get('id')}> · Nota: **{pontos}/100**\n"
+                f"Parecer: **{parecer}**\nMotivos: {', '.join(motivos)}\n"
+                "⚖️ Quem aprova somente o Prefeito Fundador Dggames. "
+                "Aprovada, a lei é integrada ao jogo.\nCriador: Dggames")
+    try:
+        _rest("POST", f"/channels/{canal}/messages",
+              {"content": "@here " + resposta,
+               "allowed_mentions": {"parse": ["everyone"],
+                                    "users": [str(autor.get("id"))]}})
+    except Exception:
+        return None
+    return {"ok": True, "parecer_lei": pontos}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1766,6 +1805,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    lei = ia_avaliar_lei(msg, autor)
+    if lei is not None:
+        return lei
     avaliacao = ia_avaliar_recrutamento(msg, autor)
     if avaliacao is not None:
         return avaliacao
