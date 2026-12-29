@@ -1590,12 +1590,35 @@ def ia_pelo_nome(msg, autor):
         if baixo == nome or baixo.startswith(nome + " ") \
                 or baixo.startswith(nome + ","):
             pedido = texto[len(nome):].strip(" ,:")
-            resposta = (f"{titulo} presente, Fundador Dggames. ✅\n"
-                        + (f"Recebi: {pedido}\n" if pedido else "")
-                        + "Estou monitorando os 3 Discords: bugs, "
-                          "tickets, recrutamento, bate-ponto e perguntas "
-                          "com ?. Conserto só com seu aprovar.\n"
-                          "Criador: Dggames")
+            baixo_pedido = pedido.lower()
+            if any(p in baixo_pedido for p in
+                   ("monitora", "status", "como esta", "como está",
+                    "tudo bem", "funcionando")):
+                corpo = varrer_bugs_manutencao(quem=titulo)
+            elif any(p in baixo_pedido for p in
+                     ("bug", "erro", "conserta", "arruma")):
+                corpo = ("Vou registrar o bug com local, horário e quem "
+                         "encontrou, e apresento com botão Aprovar / "
+                         "Não aprovar. Nada conserto sem sua ordem.")
+            elif any(p in baixo_pedido for p in
+                     ("ticket", "denuncia", "denúncia")):
+                corpo = ("Atendimento aberto no DC Tickets, canal "
+                         "abrir-ticket, com botão e protocolo. "
+                         "https://discord.gg/ZZUC75bn5V")
+            elif any(p in baixo_pedido for p in
+                     ("recrutamento", "organizacao", "organização")):
+                corpo = ("Recrutamento no DC Organizações, formulário "
+                         "por organização, nível 3, idade 16+, Bíblia "
+                         "do RP e código Q. "
+                         "https://discord.gg/rpzwZPaWtH")
+            elif pedido:
+                corpo = (f"Entendi sua ordem: {pedido}. Vou executar e "
+                         "te mostrar o resultado aqui, sem mexer em nada "
+                         "sensível sem seu aprovar.")
+            else:
+                corpo = "Estou aqui. Me diga a ordem."
+            resposta = (f"{titulo}, Fundador Dggames.\n{corpo}\n"
+                        "Criador: Dggames")
             try:
                 _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
                       {"content": resposta})
