@@ -1,12 +1,32 @@
 {
   "servers": [
     {
+      "id": "cidade1",
+      "name": "Bless Brasil — Cidade 1",
+      "description": "Em breve. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
       "id": "brasilia",
-      "name": "Bless Brasil",
+      "name": "Bless Brasil — Cidade 2 Brasília",
       "description": "Servidor Brasília. Criador: Dggames",
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": false,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "cidade3",
+      "name": "Bless Brasil — Cidade 3",
+      "description": "Em breve. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
       "minVersionCode": 149,
       "cacheVersion": 1
     }
