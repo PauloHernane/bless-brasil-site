@@ -28,6 +28,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import unicodedata
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -4665,7 +4666,7 @@ def tratar_comando(interacao):
                 # primeiro anuncio na hora, se o token ja estiver no Render
                 resultado = processar_anuncios_recrutamento()
                 extra = ("\n📢 PRIMEIRO ANÚNCIO POSTADO AGORA; OS PRÓXIMOS "
-                         "A CADA 30 MINUTOS." if org_id in resultado["enviados"]
+                         "A CADA 30 MINUTOS." if item["id"] in resultado["enviados"]
                          else "\n📢 ANÚNCIO LIGADO: SAI ASSIM QUE O BOT "
                               "TIVER O TOKEN NO RENDER, DEPOIS A CADA 30 MINUTOS."
                          if item["anunciar"] else "")
@@ -4731,6 +4732,57 @@ ORGANIZACOES_LIDER = {
     "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "MÁFIA"),
 }
 
+# Regra do Paulo (APR-1011): so nome, sem ID/codigo. O sistema resolve
+# o nome comum da organizacao/faccao por dentro; a chave antiga continua
+# aceita por compatibilidade.
+APELIDOS_ORGANIZACAO = {
+    "pf": "policia-federal", "federal": "policia-federal",
+    "eb": "exercito-brasileiro", "exercito": "exercito-brasileiro",
+    "hp": "hospital", "hospital central": "hospital",
+    "news": "rio-news", "jornal": "rio-news",
+    "penal": "policia-penal", "presidio": "policia-penal",
+    "transito": "smt",
+    "pm": "policia-militar-municipal",
+    "policia militar": "policia-militar-municipal",
+    "municipal": "policia-militar-municipal",
+    "linhas aereas": "bless-linhas-aereas", "aeroporto": "bless-linhas-aereas",
+    "mafia colina": "mafia-da-colina", "colina": "mafia-da-colina",
+    "mafia litoral": "mafia-do-litoral", "litoral": "mafia-do-litoral",
+}
+
+
+def _normalizar_nome(texto):
+    texto = unicodedata.normalize("NFKD", str(texto or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    texto = re.sub(r"[^a-zA-Z0-9 ]+", " ", texto.lower())
+    return " ".join(texto.split())
+
+
+def resolver_organizacao(nome):
+    """Nome comum -> chave interna. Ambiguidade lista opcoes por nome."""
+    bruto = str(nome or "").strip()
+    if bruto in ORGANIZACOES_LIDER:
+        return bruto
+    alvo = _normalizar_nome(bruto)
+    if not alvo:
+        raise ValueError("DIGITE O NOME DA ORGANIZAÇÃO/FACÇÃO.")
+    if alvo in APELIDOS_ORGANIZACAO:
+        return APELIDOS_ORGANIZACAO[alvo]
+    candidatos = []
+    for org_id, (nome_org, _tipo) in ORGANIZACOES_LIDER.items():
+        formas = {_normalizar_nome(nome_org), _normalizar_nome(org_id)}
+        if alvo in formas:
+            return org_id
+        if any(alvo in f or f in alvo for f in formas):
+            candidatos.append(org_id)
+    if len(candidatos) == 1:
+        return candidatos[0]
+    if len(candidatos) > 1:
+        opcoes = ", ".join(ORGANIZACOES_LIDER[c][0] for c in candidatos)
+        raise ValueError(f"QUAL DELAS, PAULO? {opcoes}. DIGITE O NOME COMPLETO.")
+    nomes = ", ".join(n for n, _t in ORGANIZACOES_LIDER.values())
+    raise ValueError(f"ORGANIZAÇÃO NÃO ENCONTRADA. NOMES ACEITOS: {nomes}.")
+
 # Tema de anuncio por organizacao/faccao: cor, slogan e foco do cargo.
 TEMAS_RECRUTAMENTO = {
     "prefeitura": (0xFFD700, "A CIDADE PRECISA DE UM PREFEITO DE VERDADE",
@@ -4782,13 +4834,16 @@ def recrutamento_status():
 
 
 def recrutamento_aberto(org_id):
+    try:
+        org_id = resolver_organizacao(org_id)
+    except ValueError:
+        return False
     item = next((i for i in recrutamento_status() if i["id"] == org_id), None)
     return bool(item and item["aberto"])
 
 
 def definir_recrutamento(org_id, aberto=None, anunciar=None, ator="painel"):
-    if org_id not in ORGANIZACOES_LIDER:
-        raise ValueError("ORGANIZAÇÃO/FACÇÃO NÃO ENCONTRADA.")
+    org_id = resolver_organizacao(org_id)
     atual = next(i for i in recrutamento_status() if i["id"] == org_id)
     novo_aberto = atual["aberto"] if aberto is None else bool(aberto)
     novo_anunciar = atual["anunciar"] if anunciar is None else bool(anunciar)
