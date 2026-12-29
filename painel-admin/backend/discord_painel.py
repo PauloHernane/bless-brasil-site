@@ -4159,7 +4159,10 @@ def tratar_comando(interacao):
         return resposta(lari.executar_ordem(
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
-    if nome in ("moderadora", "manutencao", "atendimento",
+    if nome == "manutencao":
+        return resposta(ia_discord.varrer_bugs_manutencao(
+            quem=f"IA Manutenção (pedido de {user.get('username')})"))
+    if nome in ("moderadora", "atendimento",
                 "organizacoes", "bless-news", "ia-loja"):
         nomes_ia = {"moderadora": "IA Moderadora",
                     "manutencao": "IA Manutenção",
