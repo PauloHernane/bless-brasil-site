@@ -497,6 +497,64 @@ def _rest(metodo, caminho, payload=None, motivo=None):
         return json.loads(corpo) if corpo else {}
 
 
+
+# ---- Civil + Verificado automaticos nos 3 DCs (ordem do Paulo) ----
+DCS_BLESS = ("1585410202503741553", "1587470507249508506",
+             "1587477700770136139")
+_cache_cargos = {}
+
+
+def _cargo_por_nome(guild_id, trecho):
+    if guild_id not in _cache_cargos:
+        try:
+            _cache_cargos[guild_id] = _rest(
+                "GET", f"/guilds/{guild_id}/roles") or []
+        except Exception:
+            return None
+    for cargo in _cache_cargos[guild_id]:
+        if trecho in str(cargo.get("name") or "").upper():
+            return cargo.get("id")
+    return None
+
+
+def garantir_civil_verificado(guild_id, user_id, cargos_atuais):
+    """Quem entra em qualquer DC ja recebe CIVIL e VERIFICADO."""
+    feitos = []
+    for trecho in ("CIVIL", "VERIFICADO"):
+        cargo_id = _cargo_por_nome(str(guild_id), trecho)
+        if cargo_id and str(cargo_id) not in [str(c) for c in
+                                              (cargos_atuais or [])]:
+            try:
+                _rest("PUT", f"/guilds/{guild_id}/members/{user_id}"
+                             f"/roles/{cargo_id}",
+                      motivo="Civil e Verificado automaticos (Paulo)")
+                feitos.append(trecho)
+            except Exception:
+                pass
+    return feitos
+
+
+def varrer_civil_verificado():
+    """Confere os 3 DCs e seta CIVIL/VERIFICADO em quem nao tem."""
+    total = 0
+    for guild_id in DCS_BLESS:
+        try:
+            membros = _rest("GET", f"/guilds/{guild_id}/members"
+                                   "?limit=1000") or []
+        except Exception:
+            continue
+        for membro in membros:
+            user = membro.get("user") or {}
+            if user.get("bot"):
+                continue
+            total += len(garantir_civil_verificado(
+                guild_id, user.get("id"), membro.get("roles")))
+    if total:
+        print(f"[ia] civil/verificado automatico: {total} cargos",
+              flush=True)
+    return total
+
+
 def _postar_log(texto, guild_id=None):
     destinos = [LOG_CHANNEL_ID]
     if guild_id and str(guild_id) != str(GUILD_ID) and REDE_GUILD_INFO:
@@ -1056,6 +1114,7 @@ def _gateway_loop():
             seq = None
             heartbeat_ms = None
             ultimo_hb = 0
+            ultima_varredura = 0
             identificado = False
             ESTADO["gateway"] = "conectando"
             ws.sock.settimeout(5)
@@ -1068,6 +1127,12 @@ def _gateway_loop():
                 if heartbeat_ms and agora - ultimo_hb >= heartbeat_ms / 1000:
                     ws.enviar(json.dumps({"op": 1, "d": seq}))
                     ultimo_hb = agora
+                if identificado and agora - ultima_varredura >= 300:
+                    ultima_varredura = agora
+                    try:
+                        varrer_civil_verificado()
+                    except Exception:
+                        pass
                 if bruto is None:
                     continue
                 pacote = json.loads(bruto)
@@ -1096,6 +1161,16 @@ def _gateway_loop():
                     except Exception as exc:
                         print(f"[ia] erro mensagem {type(exc).__name__}",
                               flush=True)
+                elif op == 0 and pacote.get("t") == "GUILD_MEMBER_ADD":
+                    dados = pacote.get("d") or {}
+                    usuario = dados.get("user") or {}
+                    if not usuario.get("bot"):
+                        try:
+                            garantir_civil_verificado(
+                                dados.get("guild_id"), usuario.get("id"),
+                                dados.get("roles"))
+                        except Exception:
+                            pass
                 elif op in (7, 9):  # reconnect / invalid session
                     raise ConnectionError(f"gateway op {op}")
             # nunca chega aqui
