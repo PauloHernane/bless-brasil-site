@@ -1,19 +1,9 @@
 {
   "servers": [
     {
-      "id": "cidade1",
-      "name": "Bless Brasil — Cidade 1",
-      "description": "Em breve. Criador: Dggames",
-      "host": "144.217.64.5",
-      "port": 6797,
-      "maintenance": true,
-      "minVersionCode": 149,
-      "cacheVersion": 1
-    },
-    {
-      "id": "brasilia",
-      "name": "Bless Brasil — Cidade 2 Brasília",
-      "description": "Servidor Brasília. Criador: Dggames",
+      "id": "servidor1-brasilia",
+      "name": "Servidor 1 — Brasília",
+      "description": "Cidade principal liberada. Toque no cartão para ver detalhes e jogar. Criador: Dggames",
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": false,
@@ -21,9 +11,49 @@
       "cacheVersion": 1
     },
     {
-      "id": "cidade3",
-      "name": "Bless Brasil — Cidade 3",
-      "description": "Em breve. Criador: Dggames",
+      "id": "servidor2",
+      "name": "Servidor 2",
+      "description": "Em manutenção. Em breve. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "servidor3",
+      "name": "Servidor 3",
+      "description": "Em manutenção. Em breve. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "servidor4",
+      "name": "Servidor 4",
+      "description": "Em manutenção. Espaço reservado para cidade futura. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "servidor5",
+      "name": "Servidor 5",
+      "description": "Em manutenção. Espaço reservado para cidade futura. Criador: Dggames",
+      "host": "144.217.64.5",
+      "port": 6797,
+      "maintenance": true,
+      "minVersionCode": 149,
+      "cacheVersion": 1
+    },
+    {
+      "id": "servidor6",
+      "name": "Servidor 6",
+      "description": "Em manutenção. Espaço reservado para cidade futura. Criador: Dggames",
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
