@@ -718,6 +718,141 @@ def responder_comando_ia(msg, autor):
 AO_MENSAGEM_TICKET = None
 
 
+# ---------------- Lider: so organizacao e chat geral ----------------
+# Ordem do Paulo (2026-12-29): player com cargo de lider nao conversa em
+# canal errado. A mensagem e apagada e o bot avisa na hora, no proprio
+# canal, que lider so conversa na aba da organizacao dele e no chat geral.
+# Sem timeout nem punicao registrada: e aviso automatico, gradual.
+# Equipe, dono e bots nunca sao barrados. Se a lista de canais nao puder
+# ser lida, nao apaga nada (nao prejudicar o player por erro nosso).
+
+CHAT_GERAL_ID = os.environ.get("DISCORD_CHAT_GERAL_ID", "1586021691790860410")
+LIDER_GENERICO_ID = "1585423110319120616"  # 👑 LÍDER
+# organizacao -> (cargos de lider, cargos de membro, palavras no nome do
+# canal, categorias proprias) — nomes comparados sem acento/caixa.
+ORGS_LIDER = {
+    "Polícia Federal": (
+        {"1586027442038898789"}, {"1586021569765965864"},
+        ("policia-federal", "policia federal"), ("policia federal",)),
+    "Exército Brasileiro": (
+        {"1586029447990222948"}, {"1586948807403511838"},
+        ("exercito",), ()),
+    "Hospital": (
+        {"1586021581870858412", "1586066763219599454"}, set(),
+        ("hospital",), ("hospital",)),
+    "Mecânica": (
+        {"1586021591979008061"}, set(),
+        ("mecanica",), ("mecanica",)),
+    "Verdes": ({"1586029167583961212"}, set(), ("verdes",), ()),
+    "Roxos": ({"1586029048880959638"}, set(), ("roxos",), ()),
+    "Máfia": ({"1586029328284786808"}, set(), ("mafia",), ()),
+    "Família": ({"1586029565254438963"}, set(), ("familia",), ()),
+}
+CATEGORIAS_ORG = ("organizacoes e faccoes", "policia federal",
+                  "hospital", "mecanica", "bless news")
+_CANAIS_CACHE = {"quando": 0, "mapa": {}}
+_ULTIMO_AVISO_LIDER = {}
+
+
+def _mapa_canais():
+    """channel_id -> (nome_norm, categoria_norm), cache de 10 minutos."""
+    agora = time.time()
+    if _CANAIS_CACHE["mapa"] and agora - _CANAIS_CACHE["quando"] < 600:
+        return _CANAIS_CACHE["mapa"]
+    canais = _rest("GET", f"/guilds/{GUILD_ID}/channels")
+    categorias = {str(c["id"]): _norm(c.get("name"))
+                  for c in canais if c.get("type") == 4}
+    mapa = {str(c["id"]): (_norm(c.get("name")),
+                           categorias.get(str(c.get("parent_id")), ""))
+            for c in canais if c.get("type") in (0, 5)}
+    _CANAIS_CACHE.update(quando=agora, mapa=mapa)
+    return mapa
+
+
+def _orgs_do_lider(roles):
+    """Organizacoes do lider pelos cargos dele; [] se nao for lider."""
+    orgs = [nome for nome, (lideres, membros, _p, _c) in ORGS_LIDER.items()
+            if roles & lideres]
+    if orgs:
+        return orgs
+    if LIDER_GENERICO_ID in roles:
+        # Lider generico: a organizacao vem do cargo de membro que ele tem.
+        return [nome for nome, (_l, membros, _p, _c) in ORGS_LIDER.items()
+                if roles & membros] or [""]  # "" = organizacao nao marcada
+    return []
+
+
+def _lider_pode_falar(orgs, canal_id, nome_canal, categoria):
+    if str(canal_id) == str(CHAT_GERAL_ID):
+        return True
+    for org in orgs:
+        if not org:
+            # Sem organizacao marcada: vale qualquer aba de organizacao.
+            if any(cat in categoria for cat in CATEGORIAS_ORG):
+                return True
+            continue
+        _lideres, _membros, palavras, categorias = ORGS_LIDER[org]
+        if any(p in nome_canal for p in palavras):
+            return True
+        if any(cat in categoria for cat in categorias):
+            return True
+    return False
+
+
+def _barrar_lider_canal_errado(msg, autor, roles, eh_equipe):
+    """Apaga e avisa se lider falar fora da organizacao/chat geral.
+
+    Retorna dict se barrou, None se a mensagem pode seguir."""
+    if eh_equipe or str(autor.get("id")) == str(OWNER_ID):
+        return None
+    if str(msg.get("guild_id")) != str(GUILD_ID):
+        return None
+    orgs = _orgs_do_lider(roles)
+    if not orgs:
+        return None
+    canal_id = str(msg.get("channel_id"))
+    if canal_id == str(CHAT_GERAL_ID):
+        return None
+    try:
+        nome_canal, categoria = _mapa_canais().get(canal_id, ("", ""))
+    except Exception:
+        return None  # sem mapa confiavel, nao apaga nada
+    if not nome_canal or _lider_pode_falar(orgs, canal_id, nome_canal,
+                                           categoria):
+        return None
+    resultado = {"lider_canal_errado": True, "apagou": False,
+                 "avisou": False, "orgs": orgs}
+    if IA_MODO != "punir" or not configurada():
+        resultado["modo"] = "observar (sem apagar)"
+        return resultado
+    try:
+        _rest("DELETE", f"/channels/{canal_id}/messages/{msg['id']}",
+              motivo="IA Bless: lider fora da organizacao/chat geral")
+        resultado["apagou"] = True
+    except Exception as exc:
+        resultado["erro_apagar"] = type(exc).__name__
+        return resultado
+    chave = (str(autor.get("id")), canal_id)
+    agora = time.time()
+    if agora - _ULTIMO_AVISO_LIDER.get(chave, 0) >= 60:
+        _ULTIMO_AVISO_LIDER[chave] = agora
+        aviso = (f"⚠️ <@{autor.get('id')}> **LÍDER NÃO CONVERSA NESTE "
+                 "CANAL.**\nVocê só pode conversar na aba da sua "
+                 f"organização e no <#{CHAT_GERAL_ID}>.\n"
+                 "Criador: Dggames")
+        try:
+            _rest("POST", f"/channels/{canal_id}/messages",
+                  {"content": aviso,
+                   "allowed_mentions": {"users": [str(autor.get("id"))]}})
+            resultado["avisou"] = True
+        except Exception:
+            pass
+    _postar_log(f"⚠️ **LÍDER EM CANAL ERRADO** <@{autor.get('id')}> em "
+                f"<#{canal_id}> — mensagem apagada e aviso automático "
+                "enviado (só organização e chat geral).")
+    return resultado
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -752,6 +887,9 @@ def processar_mensagem(msg):
                 return {"ok": True, "ticket_resposta_registrada": True}
         except Exception:
             pass
+    barrado = _barrar_lider_canal_errado(msg, autor, roles, eh_equipe)
+    if barrado is not None:
+        return barrado
     achado = analisar_mensagem(
         content, len(msg.get("mentions") or []),
         bool(msg.get("mention_everyone")))
