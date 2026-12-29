@@ -1,0 +1,19 @@
+{
+  "versao": "APR-1014",
+  "criador": "Dggames",
+  "fluxo": [
+    "entrada.webp (video entrada futuro)",
+    "cadastro",
+    "pos-cadastro.webp",
+    "servidores 1-6",
+    "carregando.webp (video carregando futuro)",
+    "cidade"
+  ],
+  "mapeamento_apk": {
+    "assets/images/Splash.png": "logo quadrado 200x200 - nao substituir por arte horizontal",
+    "entrada": "tela launcher/cadastro",
+    "pos-cadastro": "apos cadastro",
+    "carregando": "tela carregando"
+  },
+  "assinatura": "mesma chave obrigatoria; sem keystore/fonte launcher nao republicar APK"
+}
