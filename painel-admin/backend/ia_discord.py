@@ -1059,6 +1059,9 @@ def processar_botao(dados):
 
 def processar_botao_http(dados):
     """Botao clicado via endpoint HTTP de interacoes do painel."""
+    divulgacao = processar_divulgacao_recrutamento(dados)
+    if divulgacao is not None:
+        return divulgacao
     ponto = processar_ponto(dados)
     if ponto is not None:
         return ponto
@@ -1245,6 +1248,72 @@ def processar_ponto(dados):
     return {"type": 4, "data": {"content": (
         f"{rotulos[acao]} registrada em {org_nome}. "
         f"Protocolo **{protocolo}**"), "flags": 64}}
+
+
+
+# ---- Admin/moderador abre recrutamento e divulga para todos ----
+def processar_divulgacao_recrutamento(dados):
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    if custom != "bbr_divulgar_recrutamento":
+        return None
+    valores = (dados.get("data") or {}).get("values") or []
+    slug = str(valores[0]) if valores else ""
+    org_nome = ORGS_FORMULARIO.get(slug)
+    if not org_nome:
+        return {"type": 4, "data": {"content": "Escolha a organização.",
+                                     "flags": 64}}
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    guild_id = str(dados.get("guild_id") or "")
+    cargos = membro.get("roles") or []
+    try:
+        todos = _rest("GET", f"/guilds/{guild_id}/roles") or []
+    except Exception:
+        todos = []
+    nomes = {str(r.get("id")): str(r.get("name") or "").upper()
+             for r in todos}
+    autorizado = any(any(k in nomes.get(str(c), "") for k in
+        ("MODERADOR", "MANAGER", "ADMIN", "CONFIGURADOR",
+         "GENERAL MANAGER", "OWNER", "FUNDADOR", "LÍDER", "LIDER"))
+        for c in cargos)
+    if not autorizado:
+        return {"type": 4, "data": {"content": (
+            "⛔ Só admin/moderador para cima e líder abre recrutamento."),
+            "flags": 64}}
+    protocolo = "BBR-REC-" + "".join(secrets.choice(
+        "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+    texto = (f"@here 📣 **RECRUTAMENTO ABERTO — {org_nome.upper()}**\n"
+             f"Aberto por <@{autor.get('id')}>. Protocolo **{protocolo}**\n"
+             "Entre no DC Organizações, canal de recrutamento da "
+             "organização, toque em **Preencher Formulário** e responda: "
+             "nome comum, códigos Q, leis RP e leis internas.\n"
+             "DC Organizações: https://discord.gg/rpzwZPaWtH\n"
+             "Criador: Dggames")
+    destinos = []
+    for guild_destino in ("1585410202503741553", "1587470507249508506",
+                          "1587477700770136139"):
+        try:
+            canais = _rest("GET", f"/guilds/{guild_destino}/channels") or []
+        except Exception:
+            continue
+        for canal in canais:
+            nome_canal = str(canal.get("name") or "").lower()
+            if canal.get("type") in (0, 5) and any(
+                    k in nome_canal for k in
+                    ("anuncio", "aviso", "divulgacao-recrutamento",
+                     "concursos", "recrutamentos")):
+                try:
+                    _rest("POST", f"/channels/{canal['id']}/messages",
+                          {"content": texto,
+                           "allowed_mentions": {"parse": ["everyone"],
+                               "users": [str(autor.get("id"))]}})
+                    destinos.append(str(canal.get("name")))
+                except Exception:
+                    pass
+    return {"type": 4, "data": {"content": (
+        f"📣 Recrutamento de {org_nome} divulgado para todos em "
+        f"{len(destinos)} canais. Protocolo **{protocolo}**"),
+        "flags": 64}}
 
 
 def processar_mensagem(msg):
