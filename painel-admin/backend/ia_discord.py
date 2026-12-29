@@ -520,7 +520,7 @@ def _cargo_por_nome(guild_id, trecho):
 def garantir_civil_verificado(guild_id, user_id, cargos_atuais):
     """Quem entra em qualquer DC ja recebe CIVIL e VERIFICADO."""
     feitos = []
-    for trecho in ("CIVIL", "VERIFICADO"):
+    for trecho in ("BLESS BRASIL ROLEPLAY", "VERIFY"):
         cargo_id = _cargo_por_nome(str(guild_id), trecho)
         if cargo_id and str(cargo_id) not in [str(c) for c in
                                               (cargos_atuais or [])]:
