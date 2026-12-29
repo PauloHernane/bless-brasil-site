@@ -1628,6 +1628,52 @@ def ia_pelo_nome(msg, autor):
     return None
 
 
+
+# ---- IA avalia recrutamento e envia resultado ----
+def ia_avaliar_recrutamento(msg, autor):
+    texto = str(msg.get("content") or "")
+    baixo = texto.lower()
+    if "formulário" not in baixo and "formulario" not in baixo:
+        return None
+    if "bbr-rec" not in baixo and len(texto) < 300:
+        return None
+    pontos = 0
+    motivos = []
+    if len(texto) > 800:
+        pontos += 30; motivos.append("respostas completas")
+    elif len(texto) > 400:
+        pontos += 20; motivos.append("respostas médias")
+    else:
+        motivos.append("respostas curtas")
+    for termo, valor, motivo in [
+            ("código q", 15, "citou código Q"),
+            ("codigo q", 15, "citou código Q"),
+            ("amor à vida", 15, "citou Amor à Vida"),
+            ("lei", 15, "citou leis RP/internas"),
+            ("hierarquia", 10, "aceitou hierarquia"),
+            ("nível 3", 10, "nível informado"),
+            ("16", 5, "idade informada")]:
+        if termo in baixo and motivo not in motivos:
+            pontos += valor; motivos.append(motivo)
+    pontos = min(pontos, 100)
+    resultado = ("APROVADO pela IA" if pontos >= 70 else
+                 "EM ANÁLISE" if pontos >= 45 else "REPROVADO pela IA")
+    resposta = (f"🤖 **IA RECRUTAMENTO — RESULTADO**\n"
+                f"Candidato: <@{autor.get('id')}>\n"
+                f"Nota: **{pontos}/100** · {resultado}\n"
+                f"Motivos: {', '.join(motivos)}\n"
+                "Decisão final: líder, vice-líder ou admin líder do "
+                "servidor, botão Aprovar / Reprovar.\nCriador: Dggames")
+    try:
+        _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
+              {"content": "@here " + resposta,
+               "allowed_mentions": {"parse": ["everyone"],
+                                    "users": [str(autor.get("id"))]}})
+    except Exception:
+        return None
+    return {"ok": True, "nota_recrutamento": pontos}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1653,6 +1699,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    avaliacao = ia_avaliar_recrutamento(msg, autor)
+    if avaliacao is not None:
+        return avaliacao
     pelo_nome = ia_pelo_nome(msg, autor)
     if pelo_nome is not None:
         return pelo_nome
