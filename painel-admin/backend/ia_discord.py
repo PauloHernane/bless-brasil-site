@@ -1517,7 +1517,8 @@ def processar_botao_bug(dados):
 # ---- IA Atendimento: pergunta com ? responde e encaminha ----
 def ia_atendimento_pergunta(msg, autor):
     texto = str(msg.get("content") or "").strip()
-    if "?" not in texto or len(texto) < 4:
+    if ("?" not in texto and "sugest" not in texto.lower()) \
+            or len(texto) < 4:
         return None
     guild_id = str(msg.get("guild_id") or "")
     baixo = texto.lower()
@@ -1538,6 +1539,9 @@ def ia_atendimento_pergunta(msg, autor):
          "Dggames aprova o conserto."),
         (("ponto", "bate-ponto", "servico", "serviço"),
          "bate-ponto", "Use os botões Entrada, Pausa e Saída da sua org."),
+        (("sugestao", "sugestão", "sugiro"),
+         "sugestoes", "Sugestão registrada. Poste também nesse canal "
+         "para a equipe avaliar."),
         (("cidade", "lancamento", "lançamento", "quando abre"),
          "anuncios", "A cidade ainda não foi lançada. Quando for, "
          "será postado nos anúncios."),
