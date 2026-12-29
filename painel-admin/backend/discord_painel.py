@@ -6237,7 +6237,8 @@ def tratar_modal(interacao):
 # recebe o "pensando" (type 5) na hora e a resposta e editada depois.
 # "formulario-lider" precisa ser imediato porque a resposta e um modal
 # (type 9); modal nao pode ser aberto depois de deferir a interacao.
-COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "jornal", "redacao",
+COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda", "lari", "conecte",
+                    "jornal", "redacao",
                     "admin-comandos", "ponto", "ponto-entrar", "ponto-sair",
                     "ponto-pausa", "ponto-status", "ponto-relatorio",
                     "painel", "loja", "catalogo", "comprar", "pedido",
