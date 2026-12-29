@@ -1412,6 +1412,65 @@ def varrer_bugs_manutencao(quem="IA Manutenção"):
     return texto
 
 
+
+# ---- Paulo digita aprovar: comando e ordem reconhecidos ----
+PAULO_ID = "1571870753819730053"
+
+def consertar_bugs_aprovados(msg, autor):
+    texto = str(msg.get("content") or "").strip().lower()
+    if str(autor.get("id")) != PAULO_ID:
+        return None
+    if texto not in ("aprovar", "aprovo", "/aprovar"):
+        return None
+    import datetime
+    agora = datetime.datetime.now(
+        datetime.timezone(datetime.timedelta(hours=-3)))
+    horario = agora.strftime("%d/%m/%Y %H:%M")
+    feitos = []
+    guild_id = "1585410202503741553"
+    try:
+        canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+    except Exception:
+        canais = []
+    # Bug: leis duplicado - mantem o que tem mensagens, apaga vazio.
+    leis = [c for c in canais if "leis-da-cidade-bless" in str(
+        c.get("name") or "").lower()]
+    if len(leis) > 1:
+        com_msg = [c for c in leis if c.get("last_message_id")]
+        vazios = [c for c in leis if not c.get("last_message_id")]
+        for canal in vazios[:len(leis) - 1]:
+            try:
+                _rest("DELETE", f"/channels/{canal['id']}")
+                feitos.append("leis-da-cidade-bless duplicado removido")
+            except Exception:
+                pass
+    # Bug: midias sem categoria - move para DIVULGACAO.
+    midias = next((c for c in canais if "midias" in str(
+        c.get("name") or "").lower() and not c.get("parent_id")), None)
+    categoria = next((c for c in canais if c.get("type") == 4
+                      and "DIVULGA" in str(c.get("name") or "").upper()),
+                     None)
+    if midias and categoria:
+        try:
+            _rest("PATCH", f"/channels/{midias['id']}",
+                  {"parent_id": categoria["id"]})
+            feitos.append("midias movido para a categoria Divulgação")
+        except Exception:
+            pass
+    resposta = ("✅ **ORDEM RECONHECIDA — APROVAR**\n"
+                f"Autorizado por Paulo às {horario} (Brasília).\n"
+                + ("Consertado: " + "; ".join(feitos) if feitos
+                   else "Nenhum bug pendente para consertar.")
+                + "\nCriador: Dggames")
+    try:
+        _rest("POST", f"/channels/{msg.get('channel_id')}/messages",
+              {"content": "@here " + resposta,
+               "allowed_mentions": {"parse": ["everyone"]}})
+    except Exception:
+        pass
+    return {"ok": True, "aprovar": feitos}
+
+
 def processar_mensagem(msg):
     """Um MESSAGE_CREATE do gateway. Retorna dict do que fez (teste)."""
     autor = msg.get("author") or {}
@@ -1437,6 +1496,9 @@ def processar_mensagem(msg):
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
     content = msg.get("content") or ""
+    aprovado = consertar_bugs_aprovados(msg, autor)
+    if aprovado is not None:
+        return aprovado
     ticket = _abrir_ticket_automatico(msg, autor)
     if ticket is not None:
         return ticket
