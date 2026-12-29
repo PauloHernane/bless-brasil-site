@@ -1059,6 +1059,9 @@ def processar_botao(dados):
 
 def processar_botao_http(dados):
     """Botao clicado via endpoint HTTP de interacoes do painel."""
+    botao_bug = processar_botao_bug(dados)
+    if botao_bug is not None:
+        return botao_bug
     divulgacao = processar_divulgacao_recrutamento(dados)
     if divulgacao is not None:
         return divulgacao
@@ -1406,7 +1409,14 @@ def varrer_bugs_manutencao(quem="IA Manutenção"):
         if canal:
             _rest("POST", f"/channels/{canal['id']}/messages",
                   {"content": "@here " + texto,
-                   "allowed_mentions": {"parse": ["everyone"]}})
+                   "allowed_mentions": {"parse": ["everyone"]},
+                   "components": [{"type": 1, "components": [
+                       {"type": 2, "style": 3, "label": "Aprovar",
+                        "custom_id": "bbr_bug_aprovar",
+                        "emoji": {"name": "✅"}},
+                       {"type": 2, "style": 4, "label": "Não aprovar",
+                        "custom_id": "bbr_bug_recusar",
+                        "emoji": {"name": "❌"}}]}]})
     except Exception:
         pass
     return texto
@@ -1469,6 +1479,38 @@ def consertar_bugs_aprovados(msg, autor):
     except Exception:
         pass
     return {"ok": True, "aprovar": feitos}
+
+
+
+def processar_botao_bug(dados):
+    custom = str((dados.get("data") or {}).get("custom_id") or "")
+    if custom not in ("bbr_bug_aprovar", "bbr_bug_recusar"):
+        return None
+    membro = dados.get("member") or {}
+    autor = membro.get("user") or dados.get("user") or {}
+    if str(autor.get("id")) != PAULO_ID:
+        return {"type": 4, "data": {"content": (
+            "⛔ Só o Paulo aprova ou não aprova conserto de bug."),
+            "flags": 64}}
+    if custom == "bbr_bug_recusar":
+        try:
+            _rest("POST", f"/channels/{dados.get('channel_id')}/messages",
+                  {"content": "@here ❌ **ORDEM RECONHECIDA — NÃO APROVAR**"
+                              "\nConserto recusado por Paulo. Nada foi "
+                              "alterado.\nCriador: Dggames",
+                   "allowed_mentions": {"parse": ["everyone"]}})
+        except Exception:
+            pass
+        return {"type": 4, "data": {"content": "Não aprovar registrado.",
+                                     "flags": 64}}
+    resultado = consertar_bugs_aprovados(
+        {"content": "aprovar", "channel_id": dados.get("channel_id")},
+        autor)
+    feitos = (resultado or {}).get("aprovar") or []
+    return {"type": 4, "data": {"content": (
+        "✅ Aprovar reconhecido. "
+        + ("Consertado: " + "; ".join(feitos) if feitos
+           else "Nenhum bug pendente.")), "flags": 64}}
 
 
 def processar_mensagem(msg):
