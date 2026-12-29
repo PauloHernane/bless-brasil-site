@@ -743,6 +743,7 @@ AO_MENSAGEM_TICKET = None
 # ser lida, nao apaga nada (nao prejudicar o player por erro nosso).
 
 CHAT_GERAL_ID = os.environ.get("DISCORD_CHAT_GERAL_ID", "1586021691790860410")
+DIVULGACAO_RECRUTAMENTO_ID = "1587483603292528640"
 LIDER_GENERICO_ID = "1585423110319120616"  # 👑 LÍDER
 # organizacao -> (cargos de lider, cargos de membro, palavras no nome do
 # canal, categorias proprias) — nomes comparados sem acento/caixa.
@@ -799,7 +800,7 @@ def _orgs_do_lider(roles):
 
 
 def _lider_pode_falar(orgs, canal_id, nome_canal, categoria):
-    if str(canal_id) == str(CHAT_GERAL_ID):
+    if str(canal_id) in (str(CHAT_GERAL_ID), DIVULGACAO_RECRUTAMENTO_ID):
         return True
     for org in orgs:
         if not org:
@@ -827,7 +828,7 @@ def _barrar_lider_canal_errado(msg, autor, roles, eh_equipe):
     if not orgs:
         return None
     canal_id = str(msg.get("channel_id"))
-    if canal_id == str(CHAT_GERAL_ID):
+    if canal_id in (str(CHAT_GERAL_ID), DIVULGACAO_RECRUTAMENTO_ID):
         return None
     try:
         nome_canal, categoria = _mapa_canais().get(canal_id, ("", ""))
