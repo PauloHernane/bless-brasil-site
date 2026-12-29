@@ -2,8 +2,8 @@
   "servers": [
     {
       "id": "brasilia",
-      "name": "Bless Brasil Roleplay — Servidor 2 Brasília",
-      "description": "Nova cidade, em configuração. Criador: Dggames",
+      "name": "Bless Brasil",
+      "description": "Servidor Brasília. Criador: Dggames",
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": false,
