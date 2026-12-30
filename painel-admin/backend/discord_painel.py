@@ -339,7 +339,11 @@ def db():
                            ("discord_publicado_em", "INTEGER"),
                            ("log_publicado_em", "INTEGER"),
                            ("fila_publicada_em", "INTEGER"),
-                           ("sincronizado_jogo_em", "INTEGER")):
+                           ("sincronizado_jogo_em", "INTEGER"),
+                           ("avaliacao_nota", "INTEGER"),
+                           ("avaliacao_comentario", "TEXT"),
+                           ("avaliacao_em", "INTEGER"),
+                           ("avaliacao_por", "TEXT")):
         if nome_c not in colunas_tkt:
             con.execute(
                 f"ALTER TABLE tickets_players ADD COLUMN {nome_c} {tipo_c}")
@@ -1523,9 +1527,18 @@ ADMIN_ACOES = {
 # avisa a equipe no canal de tickets abertos assim que o token existir.
 TIPOS_TICKET = {
     "denuncia": ("🚨 DENÚNCIA", 4, "Denunciar jogador/admin com provas"),
+    "doacao": ("💎 DOAÇÃO", 3, "Pix/diamantes nao caiu, com comprovante"),
+    "influenciador": ("🎥 INFLUENCIADOR", 1, "Parceria, codigo e divulgacao"),
+    "suporte": ("🛟 SUPORTE", 1, "Conta, apelo e outros assuntos"),
     "bug": ("🐞 BUG", 3, "Erro do jogo, APK ou da cidade"),
-    "geral": ("🎫 GERAL", 1, "Conta, compra Pix, apelo e outros assuntos"),
+    # Alias legado: tickets antigos "geral" continuam legiveis.
+    "geral": ("🛟 SUPORTE", 1, "Conta, apelo e outros assuntos"),
 }
+
+
+def normalizar_tipo_ticket(tipo):
+    tipo = str(tipo or "").strip().lower()
+    return "suporte" if tipo == "geral" else tipo
 
 
 def protocolo_texto(row):
@@ -1558,7 +1571,8 @@ def botoes_ticket():
     return [{"type": 1, "components": [
         {"type": 2, "style": estilo, "label": rotulo,
          "custom_id": f"ticket:{tipo}"}
-        for tipo, (rotulo, estilo, _d) in TIPOS_TICKET.items()]}]
+        for tipo, (rotulo, estilo, _d) in TIPOS_TICKET.items()
+        if tipo != "geral"]}]
 
 
 def texto_painel_ticket():
@@ -1566,9 +1580,11 @@ def texto_painel_ticket():
             "Toque na categoria certa. O atendimento é **privado**: só "
             "você e a equipe veem.\n"
             "🚨 **DENÚNCIA** — jogador/admin, com foto/print ou vídeo.\n"
+            "💎 **DOAÇÃO** — Pix/diamantes não caiu, com comprovante.\n"
+            "🎥 **INFLUENCIADOR** — parceria, código e divulgação.\n"
+            "🛟 **SUPORTE** — conta/senha/nick, apelo de punição e "
+            "outros assuntos.\n"
             "🐞 **BUG** — erro do jogo/APK, diga onde e o que fazia.\n"
-            "🎫 **GERAL** — conta/senha/nick, compra Pix, apelo de "
-            "punição e outros assuntos.\n"
             "⚠️ **Nunca passe sua senha** para ninguém, nem para quem diz "
             "ser admin. Um ticket por assunto; a IA tria a prioridade.")
 
@@ -1737,6 +1753,7 @@ def _publicar_ticket_discord(codigo):
 def criar_ticket(tipo, nick, descricao, user=None, origem="discord",
                  origem_id=None, contexto="", origem_guild_id=None,
                  organizacao_id=None):
+    tipo = normalizar_tipo_ticket(tipo)
     if tipo not in TIPOS_TICKET:
         raise ValueError("categoria de ticket invalida")
     if origem == "discord" and not bot_manutencao.sistema_ativo(
@@ -1870,7 +1887,8 @@ def fechar_ticket(codigo, ator):
             _discord_rest("POST", f"/channels/{row['canal_id']}/messages", {
                 "content": (f"🔒 **TICKET `{codigo}` FECHADO** pela equipe. "
                             "Histórico preservado no arquivo. Precisando, "
-                            "abra um novo ticket."),
+                            "abra um novo ticket. Avalie o atendimento:"),
+                "components": botoes_avaliacao(codigo),
                 "allowed_mentions": {"parse": []},
             }, f"Fechar ticket {codigo}")
         except Exception:
@@ -1887,6 +1905,51 @@ def fechar_ticket(codigo, ator):
            if row["perguntas"] else ""))
     sincronizar_ticket_jogo(codigo)
     return row, "FECHADO E ARQUIVADO (histórico preservado)."
+
+
+def botoes_avaliacao(codigo):
+    return [{"type": 1, "components": [
+        {"type": 2, "style": 1, "label": f"{n} ⭐",
+         "custom_id": f"ticket_rate:{codigo}:{n}"} for n in range(1, 6)]}]
+
+
+def avaliar_ticket(codigo, nota, avaliador_id, comentario=""):
+    codigo = str(codigo or "").strip().upper()
+    try:
+        nota = int(nota)
+    except (TypeError, ValueError):
+        raise ValueError("NOTA INVALIDA: USE 1 A 5.")
+    if nota < 1 or nota > 5:
+        raise ValueError("NOTA INVALIDA: USE 1 A 5.")
+    with db() as con:
+        row = con.execute("SELECT * FROM tickets_players WHERE id=?",
+                          (codigo,)).fetchone()
+        if not row:
+            raise ValueError("TICKET NÃO ENCONTRADO.")
+        if row["discord_user_id"] and str(row["discord_user_id"]) != str(avaliador_id):
+            raise ValueError("SO O DONO DO TICKET PODE AVALIAR.")
+        cur = con.execute(
+            "UPDATE tickets_players SET avaliacao_nota=?, "
+            "avaliacao_comentario=?, avaliacao_em=?, avaliacao_por=? "
+            "WHERE id=? AND avaliacao_nota IS NULL",
+            (nota, str(comentario or "")[:300], int(time.time()),
+             str(avaliador_id), codigo))
+        if not cur.rowcount:
+            raise ValueError("TICKET JA AVALIADO.")
+        return con.execute("SELECT * FROM tickets_players WHERE id=?",
+                           (codigo,)).fetchone()
+
+
+def avaliacoes_staff():
+    with db() as con:
+        rows = con.execute(
+            "SELECT COALESCE(reivindicado_por, fechado_por) staff, "
+            "COUNT(*) qtd, AVG(avaliacao_nota) media "
+            "FROM tickets_players WHERE avaliacao_nota IS NOT NULL "
+            "GROUP BY staff").fetchall()
+    return [{"staff": r["staff"], "qtd": r["qtd"],
+             "media": round(r["media"], 2) if r["media"] else None}
+            for r in rows]
 
 
 
@@ -6212,6 +6275,14 @@ def tratar_componente(interacao):
         if row["status"] != "APROVADO_PROVA":
             return resposta("FAÇA E PASSE NA FASE 2 (90%) ANTES DA FASE 3.")
         return modal_fase3(codigo, row["organizacao_id"])
+    if custom.startswith("ticket_rate:"):
+        partes = custom.split(":")
+        try:
+            row = avaliar_ticket(partes[1], partes[2], user.get("id"))
+            return resposta(f"⭐ Obrigado! Avaliação {row['avaliacao_nota']}/5 "
+                            f"registrada no ticket `{partes[1]}`.")
+        except (ValueError, IndexError) as exc:
+            return resposta(str(exc))
     if custom.startswith(("ticket_claim:", "ticket_close:")):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
@@ -6229,7 +6300,7 @@ def tratar_componente(interacao):
         except ValueError as exc:
             return resposta(str(exc))
     if custom.startswith("ticket:"):
-        tipo = custom.split(":", 1)[1]
+        tipo = normalizar_tipo_ticket(custom.split(":", 1)[1])
         if tipo not in TIPOS_TICKET:
             return resposta("CATEGORIA DE TICKET INVÁLIDA.")
         return modal_ticket(tipo)

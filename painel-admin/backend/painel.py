@@ -659,7 +659,9 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
                 "doacoes_confirmadas": True,
-                "diamantes": True, "mecanica": True,
+                "diamantes": True, "mecanica": True, "banker": True,
+                "tablet": True, "ticket_categorias": True,
+                "ticket_avaliacao": True,
                 "lojas_postos": True, "economia": True,
                 "moeda_bless": "Real Bless (R$ jogo)",
                 "ia_juiza": True,
@@ -769,6 +771,49 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, dados, extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "public, max-age=60"})
+        if rota in ("/apk/banco", "/apk/banker"):
+            import banker
+            qs = parse_qs(urlparse(self.path).query)
+            status, corpo, eh_texto = banker.tratar_rota(
+                "/apk/banker", {}, qs)
+            if eh_texto:
+                return self.responder(status, corpo.encode(),
+                                      "text/plain; charset=utf-8")
+            return self.responder(status, corpo, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
+        if rota == "/apk/tablet":
+            import tablet, banker, diamantes, ia_juiza
+            qs = parse_qs(urlparse(self.path).query)
+            nick = (qs.get("nick") or [""])[0]
+            servidor = (qs.get("servidor") or ["brasilia"])[0]
+            def _seguro(fn):
+                try:
+                    return fn()
+                except Exception:
+                    return None
+            noticias = []
+            for mod_nome in ("bless_news", "jornal_bless"):
+                try:
+                    mod = __import__(mod_nome)
+                    noticias += mod.feed_publico().get("noticias", []) \
+                        if isinstance(mod.feed_publico(), dict) else []
+                except Exception:
+                    pass
+            orgs = _seguro(lambda: [
+                {"id": k, "nome": v} for k, v in
+                __import__("discord_painel").ORGANIZACOES_LIDER.items()]) or []
+            dados = tablet.montar(
+                nick=nick, servidor=servidor,
+                banker=_seguro(lambda: banker.extrato(nick, servidor))
+                if nick else None,
+                diamantes=_seguro(lambda: diamantes.saldo(nick, servidor))
+                if nick else None,
+                noticias=noticias, organizacoes=orgs,
+                leis=_seguro(lambda: ia_juiza.leis()) or [])
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
         if rota == "/apk/mecanica":
             import mecanica
             return self.responder(200, mecanica.catalogo(), extras={
@@ -937,6 +982,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": str(exc)})
             auditoria("lojas_postos", rota)
             return self.responder(200, resultado)
+        if rota in ("/gamemode/banker/saldo", "/gamemode/banker/extrato",
+                    "/gamemode/banker/operacao",
+                    "/gamemode/banker/pendentes",
+                    "/gamemode/banker/confirmar",
+                    "/staff/banker/ajuste", "/staff/banker/conta",
+                    "/staff/tickets/avaliacoes"):
+            import banker
+            dados = self.corpo_json()
+            ok, codigo, msg = banker.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            if rota == "/staff/tickets/avaliacoes":
+                import discord_painel
+                return self.responder(
+                    200, {"avaliacoes": discord_painel.avaliacoes_staff()})
+            status, corpo, eh_texto = banker.tratar_rota(rota, dados)
+            auditoria("banker", rota)
+            if eh_texto:
+                return self.responder(status, corpo.encode(),
+                                      "text/plain; charset=utf-8")
+            return self.responder(status, corpo)
         if rota == "/apk/diamantes/pedido":
             import diamantes
             dados = self.corpo_json()
