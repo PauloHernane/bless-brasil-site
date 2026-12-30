@@ -215,5 +215,13 @@ def confirmar(codigo, confirmada_por, anunciar=True):
         with _trava, _con() as con:
             con.execute("UPDATE doacoes SET anuncio_id=? WHERE codigo=?",
                         (anuncio_id, codigo))
+    diamantes_info = None
+    try:
+        import diamantes
+        diamantes_info = diamantes.creditar_doacao(
+            doacao["nick"], doacao["valor_centavos"], codigo)
+    except Exception:
+        diamantes_info = None
     return {"codigo": codigo, "ja_confirmada": False,
-            "anunciada": bool(anuncio_id), "texto": texto}
+            "anunciada": bool(anuncio_id), "texto": texto,
+            "diamantes": diamantes_info}

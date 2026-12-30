@@ -659,6 +659,7 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
                 "doacoes_confirmadas": True,
+                "diamantes": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -737,6 +738,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(png)
             return
 
+        if rota == "/apk/diamantes":
+            import diamantes
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                dados = diamantes.saldo((qs.get("nick") or [""])[0],
+                                        (qs.get("servidor") or ["brasilia"])[0])
+            except ValueError as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
         if (rota.startswith("/processo/") or rota == "/processo"
                 or rota.startswith("/apk/processo/")
                 or rota == "/apk/processo"):
@@ -856,6 +868,39 @@ class Handler(BaseHTTPRequestHandler):
                 auditoria("ia_hub_erro", type(exc).__name__)
                 return self.responder(502, {"erro": "falha no hub da IA"})
 
+        if rota == "/apk/diamantes/pedido":
+            import diamantes
+            dados = self.corpo_json()
+            try:
+                resultado = diamantes.pedido(dados.get("nick"),
+                    dados.get("item"), dados.get("servidor", "brasilia"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("diamantes_pedido", resultado["protocolo"])
+            return self.responder(200, resultado)
+        if rota in ("/staff/diamantes/creditar",
+                    "/staff/diamantes/entregue",
+                    "/gamemode/diamantes/pedidos"):
+            import diamantes, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/creditar"):
+                    resultado = diamantes.creditar(dados.get("nick"),
+                        dados.get("quantidade"), dados.get("servidor", "brasilia"),
+                        dados.get("motivo", "credito staff"))
+                elif rota.endswith("/entregue"):
+                    resultado = {"ok": diamantes.marcar_entregue(
+                        dados.get("protocolo"))}
+                else:
+                    resultado = {"pedidos": diamantes.pedidos_pendentes()}
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, resultado)
         if rota in ("/staff/processo/veredito",
                     "/gamemode/sentencas/aplicada"):
             import ia_juiza
