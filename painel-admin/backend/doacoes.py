@@ -12,7 +12,8 @@ Nunca CPF, nome real, dados bancarios ou o comprovante. Anonima
 anuncia como "Um cidadao anonimo" e entra no ranking sem nick.
 
 Meta configuravel: /doacao-meta (staff) ou variavel
-DOACOES_META_REAIS; sem meta definida, mostra so o total.
+DOACOES_META_REAIS. Meta atual definida pelo Paulo: R$ 100 para
+o novo servidor maior.
 """
 import json
 import os
@@ -83,7 +84,7 @@ def meta_centavos():
         return int(linha["valor"])
     try:
         return int(round(float(os.environ.get(
-            "DOACOES_META_REAIS", "0").replace(",", ".")) * 100))
+            "DOACOES_META_REAIS", "100").replace(",", ".")) * 100))
     except ValueError:
         return 0
 
@@ -150,8 +151,9 @@ def texto_total_ranking():
         pct = min(100.0, total * 100.0 / meta)
         cheio = int(pct // 10)
         linhas.append(
-            f"🎯 Meta: {formatar_reais(meta)} — {pct:.1f}% "
-            f"[{'█' * cheio}{'░' * (10 - cheio)}]")
+            f"🎯 Meta: {formatar_reais(meta)} para o novo servidor "
+            f"maior — {formatar_reais(total)}/{formatar_reais(meta)} "
+            f"({pct:.1f}%) [{'█' * cheio}{'░' * (10 - cheio)}]")
     else:
         linhas.append("🎯 Meta ainda nao definida pela administracao.")
     if ranking:
