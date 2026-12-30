@@ -59,8 +59,21 @@ button.danger{background:rgba(251,113,133,.18);color:#ffd7dd;border-color:rgba(2
 .lista{display:grid;gap:10px}
 .item{background:rgba(20,8,38,.85);border:1px solid var(--line);border-radius:13px;padding:13px;line-height:1.45}
 .item small{color:var(--mut)}
-.codigos{font-family:ui-monospace,monospace;background:#140826;border:1px solid var(--gold);
- border-radius:13px;padding:14px;line-height:1.9;word-break:break-all}
+.codigos{display:grid;gap:10px;background:#140826;border:1px solid var(--gold);
+ border-radius:13px;padding:14px}
+.codigo-copiar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+ margin:0;text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+ background:linear-gradient(180deg,rgba(168,85,247,.35),rgba(124,58,237,.18));color:var(--gold2);
+ border:1px solid var(--line);box-shadow:none;word-break:break-all}
+.codigo-copiar:hover,.codigo.clicavel:hover{border-color:var(--gold);filter:brightness(1.12)}
+.codigo-copiar .codigo-dica{flex:0 0 auto;font-family:system-ui,sans-serif;font-size:13px;
+ font-weight:800;color:var(--mut)}
+.codigo-copiar.copiado,.codigo.clicavel.copiado{border-color:var(--teal);color:#99f6e4}
+.codigo-copiar.copiado .codigo-dica{color:#99f6e4}
+.codigo.clicavel{display:block;width:100%;cursor:pointer;font-family:inherit}
+.codigo.clicavel .codigo-dica{display:block;margin-top:8px;font-size:14px;letter-spacing:0;
+ font-weight:800;color:var(--mut)}
+.codigo.clicavel.copiado .codigo-dica{color:#99f6e4}
 footer{color:var(--mut);text-align:center;padding:28px}
 .aviso{border-left:4px solid var(--gold);padding-left:13px;color:var(--mut);line-height:1.55}
 @media(max-width:760px){
@@ -156,7 +169,8 @@ footer{color:var(--mut);text-align:center;padding:28px}
         </select>
         <button class="teal" type="submit">Gerar código para o APK</button>
         <div id="codigo-apk" class="oculto">
-          <div class="codigo" id="codigo-apk-texto"></div>
+          <button type="button" class="codigo clicavel" id="codigo-apk-texto"
+            title="Toque para copiar o código" aria-label="Copiar código de pareamento do APK"></button>
           <p class="sub" id="codigo-apk-expira"></p>
         </div>
       </form>
@@ -205,8 +219,11 @@ footer{color:var(--mut);text-align:center;padding:28px}
 
     <div id="codigos-box" class="card oculto" style="margin-top:18px">
       <h2>Códigos de recuperação</h2>
-      <p class="sub">Guarde agora. Eles não aparecem de novo e cada um só funciona uma vez.</p>
+      <p class="sub">Guarde agora. Eles não aparecem de novo e cada um só funciona uma vez.
+        <b>Toque em um código para copiar</b> — ou copie todos de uma vez.
+        Nunca mande print dos códigos para ninguém.</p>
       <div class="codigos" id="codigos-lista"></div>
+      <button type="button" id="btn-copiar-todos">📋 Copiar todos</button>
     </div>
 
     <div id="perfis" style="margin-top:18px"></div>
@@ -247,11 +264,92 @@ function dataHora(seg){
   if(!seg) return "—";
   return new Date(seg*1000).toLocaleString("pt-BR");
 }
+let codigosAtuais=[];
+async function copiarTexto(texto){
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+    throw new Error("clipboard indisponível");
+  }catch(e){
+    // Fallback para navegadores/WebView sem Clipboard API.
+    const area=document.createElement("textarea");
+    area.value=texto;
+    area.setAttribute("readonly","");
+    area.style.position="fixed"; area.style.opacity="0";
+    document.body.appendChild(area);
+    area.focus(); area.select();
+    area.setSelectionRange(0,area.value.length);
+    let ok=false;
+    try{ok=document.execCommand("copy")}catch(e2){ok=false}
+    area.remove();
+    return ok;
+  }
+}
+function feedbackCopiado(botao,dica,textoOk){
+  if(!dica.dataset.original) dica.dataset.original=dica.textContent;
+  const original=dica.dataset.original;
+  botao.classList.add("copiado");
+  dica.textContent="✅ Copiado!";
+  mensagem(textoOk);
+  clearTimeout(botao._copiadoTimer);
+  botao._copiadoTimer=setTimeout(()=>{
+    botao.classList.remove("copiado");
+    dica.textContent=original;
+  },2500);
+}
+async function copiarComFeedback(botao,dica,texto,textoOk){
+  if(!texto) return;
+  if(await copiarTexto(texto)){
+    feedbackCopiado(botao,dica,textoOk);
+  }else{
+    mensagem("Não consegui copiar automaticamente. Toque e segure no código para copiar manualmente.",false);
+  }
+}
 function mostrarCodigos(codigos){
   if(!codigos || !codigos.length) return;
+  codigosAtuais=codigos.slice();
   $("codigos-box").classList.remove("oculto");
-  $("codigos-lista").innerHTML=codigos.map(c=>esc(c)).join("<br>");
+  const lista=$("codigos-lista");
+  lista.innerHTML="";
+  codigos.forEach(codigo=>{
+    const botao=document.createElement("button");
+    botao.type="button";
+    botao.className="codigo-copiar";
+    botao.title="Toque para copiar este código";
+    botao.setAttribute("aria-label","Copiar código de recuperação "+codigo);
+    const valor=document.createElement("span");
+    valor.textContent=codigo;
+    const dica=document.createElement("span");
+    dica.className="codigo-dica";
+    dica.textContent="📋 Copiar";
+    botao.append(valor,dica);
+    botao.addEventListener("click",()=>copiarComFeedback(
+      botao,dica,codigo,"✅ Copiado! Guarde esse código em lugar seguro."));
+    lista.appendChild(botao);
+  });
+  $("codigos-box").scrollIntoView({behavior:"smooth",block:"center"});
 }
+$("btn-copiar-todos").addEventListener("click",async()=>{
+  const botao=$("btn-copiar-todos");
+  if(!codigosAtuais.length) return;
+  if(await copiarTexto(codigosAtuais.join("\n"))){
+    const original="📋 Copiar todos";
+    botao.textContent="✅ Copiado!";
+    mensagem("✅ Copiado! Todos os códigos foram copiados. Guarde em lugar seguro e nunca mande print deles.");
+    clearTimeout(botao._copiadoTimer);
+    botao._copiadoTimer=setTimeout(()=>{botao.textContent=original},2500);
+  }else{
+    mensagem("Não consegui copiar automaticamente. Toque em cada código para copiar um por um.",false);
+  }
+});
+$("codigo-apk-texto").addEventListener("click",()=>{
+  const botao=$("codigo-apk-texto");
+  const dica=botao.querySelector(".codigo-dica");
+  if(dica) copiarComFeedback(botao,dica,botao.dataset.codigo||"",
+    "✅ Copiado! Cole o código no APK para conectar.");
+});
 function itemLista(titulo, detalhe){
   return `<div class="item"><b>${esc(titulo)}</b><br><small>${esc(detalhe)}</small></div>`;
 }
@@ -429,9 +527,19 @@ $("form-codigo-apk").addEventListener("submit",async e=>{
     const dados=await api("/conta/apk/codigo","POST",
       {servidor:$("apk-servidor").value},true);
     $("codigo-apk").classList.remove("oculto");
-    $("codigo-apk-texto").textContent=dados.codigo;
+    const botaoCodigo=$("codigo-apk-texto");
+    botaoCodigo.dataset.codigo=dados.codigo;
+    botaoCodigo.classList.remove("copiado");
+    botaoCodigo.innerHTML="";
+    const valorCodigo=document.createElement("span");
+    valorCodigo.textContent=dados.codigo;
+    const dicaCodigo=document.createElement("span");
+    dicaCodigo.className="codigo-dica";
+    dicaCodigo.textContent="📋 Toque para copiar";
+    botaoCodigo.append(valorCodigo,dicaCodigo);
     $("codigo-apk-expira").textContent=
-      dados.instrucao+" Expira em "+dataHora(dados.expira_em)+".";
+      dados.instrucao+" Expira em "+dataHora(dados.expira_em)+
+      ". Toque no código para copiar.";
     mensagem("Código gerado para "+dados.nick+" no servidor "+dados.servidor_nome+".");
   }catch(err){mensagem(err.message,false)}
 });

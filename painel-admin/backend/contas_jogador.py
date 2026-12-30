@@ -62,6 +62,15 @@ SITE_LOGIN_SEG = 5 * 60
 SITE_CONTA_URL = ("https://paulohernane.github.io/"
                   "bless-brasil-site/conta.html")
 CANAL_LOGS_PADRAO = "1586131476238569523"
+# Migracao unica de seguranca (2026-12-30): os codigos de recuperacao
+# da conta Dg_Games foram expostos em print pelo proprio dono. Apaga
+# os hashes antigos dessa conta uma unica vez (flag em conta_migracoes)
+# para eles nunca mais valerem; codigos gerados depois do corte abaixo
+# (inclusive os novos que ele gerar logado) nao sao tocados. Nenhum
+# codigo novo e gerado nem registrado aqui.
+MIGRACAO_CODIGOS_EXPOSTOS = "invalidar-recuperacao-dg-games-2026-12-30"
+MIGRACAO_CODIGOS_EXPOSTOS_NICK_NORM = "dg_games"
+MIGRACAO_CODIGOS_EXPOSTOS_CORTE = 1798636591  # 2026-12-30T13:16:31Z
 
 PAPEIS = ("jogador", "moderador", "administrador", "fundador")
 NIVEL_PAPEL = {papel: nivel for nivel, papel in enumerate(PAPEIS)}
@@ -139,6 +148,50 @@ def _conferir_senha(senha, guardado):
 # Hash descartavel para o login nao revelar, pelo tempo de resposta,
 # se o identificador existe ou nao.
 _HASH_DESCARTAVEL = _hash_senha(secrets.token_urlsafe(24))
+
+
+def _invalidar_codigos_expostos(con):
+    """Apaga, uma unica vez, os hashes de recuperacao expostos.
+
+    Roda na abertura do banco (antes de qualquer rota de conta). A flag
+    em conta_migracoes impede repetir; o corte por criado_em protege
+    codigos novos gerados depois da exposicao, mesmo se o banco for
+    recriado e a conta cadastrada de novo. So apaga tipo='recuperacao'
+    da conta Dg_Games; nao gera codigo novo nem registra valor algum.
+    """
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        ja = con.execute(
+            "SELECT 1 FROM conta_migracoes WHERE chave=?",
+            (MIGRACAO_CODIGOS_EXPOSTOS,)).fetchone()
+        if ja:
+            con.rollback()
+            return False
+        con.execute(
+            "DELETE FROM conta_codigos_recuperacao "
+            "WHERE tipo='recuperacao' AND criado_em<=? AND conta_id IN ("
+            "SELECT id FROM contas_jogador WHERE nick_norm=? "
+            "UNION SELECT conta_id FROM conta_servidores "
+            "WHERE nick_norm=?)",
+            (MIGRACAO_CODIGOS_EXPOSTOS_CORTE,
+             MIGRACAO_CODIGOS_EXPOSTOS_NICK_NORM,
+             MIGRACAO_CODIGOS_EXPOSTOS_NICK_NORM))
+        con.execute(
+            "INSERT INTO conta_migracoes(chave,aplicado_em) VALUES(?,?)",
+            (MIGRACAO_CODIGOS_EXPOSTOS, _agora()))
+        con.commit()
+        return True
+    except Exception:
+        con.rollback()
+        raise
+
+
+def migracao_codigos_expostos_aplicada():
+    """True se a invalidacao unica ja rodou (dispara a migracao)."""
+    with _con() as con:
+        return con.execute(
+            "SELECT 1 FROM conta_migracoes WHERE chave=?",
+            (MIGRACAO_CODIGOS_EXPOSTOS,)).fetchone() is not None
 
 
 def _con():
@@ -248,6 +301,9 @@ def _con():
         apagado_em INTEGER);
     CREATE INDEX IF NOT EXISTS idx_forum_respostas_topico
         ON forum_respostas(topico_id, apagado_em, criado_em);
+    CREATE TABLE IF NOT EXISTS conta_migracoes(
+        chave TEXT PRIMARY KEY,
+        aplicado_em INTEGER NOT NULL);
     """)
     # Migracao aditiva: papel do forum + perfil publico na conta.
     colunas = {r[1] for r in con.execute(
@@ -263,6 +319,7 @@ def _con():
         if coluna not in colunas:
             con.execute(
                 f"ALTER TABLE contas_jogador ADD COLUMN {coluna} {definicao}")
+    _invalidar_codigos_expostos(con)
     return con
 
 

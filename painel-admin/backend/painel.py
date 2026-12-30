@@ -785,7 +785,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._conta_erro(exc)
             return self._conta_responder(200, resultado)
         if rota == "/health":
+            try:
+                import contas_jogador
+                codigos_expostos_invalidados = (
+                    contas_jogador.migracao_codigos_expostos_aplicada())
+            except Exception:
+                codigos_expostos_invalidados = False
             return self.responder(200, {
+                "codigos_expostos_invalidados":
+                    codigos_expostos_invalidados,
+                "conta_codigos_clicaveis": True,
                 "ok": True, "servico": "bless-painel",
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
