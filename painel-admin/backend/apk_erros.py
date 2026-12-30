@@ -25,7 +25,11 @@ _trava = threading.Lock()
 
 _CAMPOS = {
     "versao": 60, "build": 20, "aparelho": 80, "android": 40,
-    "abis": 80, "etapa": 120, "erro": 400, "log": 6000,
+    "abis": 80, "ram_gb": 20, "espaco_livre_gb": 20,
+    "etapa": 120, "erro": 400, "log": 6000,
+    # Opcionais, quando o app sabe o ticket do jogador: permitem
+    # responder o passo conhecido direto no ticket. Sem dado pessoal.
+    "protocolo": 40, "canal_id": 25,
 }
 
 
@@ -68,14 +72,37 @@ def tratar(dados, ip):
         return 400, {"erro": "relatorio vazio"}
     if not _token():
         return 503, {"erro": "bot nao configurado"}
+    # Classificacao + agrupamento por aparelho/Android (autonomia.py).
+    resumo = {"causa": "causa ainda nao conhecida pelas regras",
+              "passo": "staff coleta aparelho, Android e versao",
+              "conhecida": False, "padrao_repetido": False,
+              "ultimas_24h": {}}
+    try:
+        import autonomia
+        resumo = autonomia.registrar_erro_apk(campos)
+    except Exception as exc:
+        print(f"[apk-erros] classificacao falhou {type(exc).__name__}",
+              flush=True)
+    cont = resumo.get("ultimas_24h") or {}
+    padrao = ("\n⚠️ **Padrao repetido nas ultimas 24h** — olhar "
+              "compatibilidade deste aparelho/Android."
+              if resumo.get("padrao_repetido") else "")
     cabecalho = (
         "🛠️ **Erro no APK Bless Brasil** (relato automatico)\n"
         f"Versao: {campos['versao'] or '?'} ({campos['build'] or '?'}) | "
         f"Aparelho: {campos['aparelho'] or '?'} | "
         f"Android: {campos['android'] or '?'} | "
-        f"ABIs: {campos['abis'] or '?'}\n"
+        f"ABIs: {campos['abis'] or '?'} | "
+        f"RAM: {campos['ram_gb'] or '?'} GB | "
+        f"Livre: {campos['espaco_livre_gb'] or '?'} GB\n"
         f"Etapa: {campos['etapa'] or '?'}\n"
-        f"Erro: {campos['erro'] or '(ver log)'}")
+        f"Erro: {campos['erro'] or '(ver log)'}\n"
+        f"🔎 **Causa provavel:** {resumo['causa']}\n"
+        f"👉 **Acao recomendada:** {resumo['passo']}\n"
+        f"📊 Ultimas 24h: mesmo aparelho "
+        f"{cont.get('mesmo_aparelho', 1)}x · mesmo Android+causa "
+        f"{cont.get('mesmo_android_e_causa', 1)}x · mesma causa "
+        f"{cont.get('mesma_causa', 1)}x{padrao}")
     mensagens = [cabecalho]
     log = campos["log"]
     while log:
@@ -99,4 +126,31 @@ def tratar(dados, ip):
         print(f"[apk-erros] falha ao postar {type(exc).__name__}",
               flush=True)
         return 502, {"erro": "falha ao registrar"}
-    return 200, {"ok": True}
+    # Resposta no ticket do jogador, somente com passo ja conhecido e
+    # canal numerico enviado pelo app. Falha aqui nao perde o registro.
+    canal_ticket = campos.get("canal_id") or ""
+    if resumo.get("conhecida") and canal_ticket.isdigit():
+        try:
+            req = urllib.request.Request(
+                f"https://discord.com/api/v10/channels/"
+                f"{canal_ticket}/messages",
+                data=json.dumps(
+                    {"content": (
+                        "👑 **Patroa Bless Brasil** — recebi o erro "
+                        "do seu APK automaticamente.\n"
+                        f"🔎 Causa provavel: {resumo['causa']}.\n"
+                        f"👉 Tenta assim: {resumo['passo']}.\n"
+                        "Se continuar, manda print aqui que a staff "
+                        "segue com voce.")[:1990],
+                     "allowed_mentions": {"parse": []}},
+                    ensure_ascii=False).encode(),
+                method="POST")
+            req.add_header("Authorization", _token())
+            req.add_header("Content-Type", "application/json")
+            req.add_header("User-Agent", "BlessBrasilAPKErros/1.0")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                resp.read()
+        except Exception as exc:
+            print(f"[apk-erros] resposta no ticket falhou "
+                  f"{type(exc).__name__}", flush=True)
+    return 200, {"ok": True, "causa_provavel": resumo["causa"]}
