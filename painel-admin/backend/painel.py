@@ -736,13 +736,19 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(png)
             return
 
-        if rota.startswith("/processo/") or rota == "/processo":
+        if (rota.startswith("/processo/") or rota == "/processo"
+                or rota.startswith("/apk/processo/")
+                or rota == "/apk/processo"):
             # Consulta publica do processo (sem dados sensiveis).
+            # Alias /apk/processo/<numero>: rota que o APK consulta.
             import ia_juiza
-            numero = rota[len("/processo/"):] if rota.startswith(
-                "/processo/") else (
-                parse_qs(urlparse(self.path).query).get("numero")
-                or [""])[0]
+            if rota.startswith("/apk/processo/"):
+                numero = rota[len("/apk/processo/"):]
+            elif rota.startswith("/processo/"):
+                numero = rota[len("/processo/"):]
+            else:
+                numero = (parse_qs(urlparse(self.path).query).get("numero")
+                          or [""])[0]
             dados = ia_juiza.consultar(numero, publico=True)
             if not dados:
                 return self.responder(404, {"erro": "processo nao encontrado"})
