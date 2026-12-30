@@ -47,6 +47,7 @@ import ia_hub
 import musica_discord
 import painel
 import jornal_bless
+import lojas_postos
 import lari
 import manutencao_ia
 import manutencao_unificada
@@ -4218,6 +4219,9 @@ def tratar_comando(interacao):
                             + doacoes.formatar_reais(meta))
         except (ValueError, RuntimeError) as exc:
             return resposta(f"⚠️ {exc}")
+    if nome in ("lojas", "postos", "preco-combustivel"):
+        tipo = "posto" if nome in ("postos", "preco-combustivel") else "loja"
+        return resposta(lojas_postos.texto_discord(tipo), ephemeral=False)
     if nome == "manutencao":
         if not pode_varredura(interacao):
             return resposta("🔒 A varredura é do FUNDADOR/equipe admin.")
@@ -5086,6 +5090,12 @@ def registrar_comandos_doacoes():
          "default_member_permissions": "32",
          "description": "Staff: define a meta de doacoes em reais",
          "options": [opt("valor", "Meta em reais (0 apaga)", tipo=10)]},
+        {"name": "lojas", "type": 1, "dm_permission": False,
+         "description": "Lojas da cidade: donos, precos e promocoes"},
+        {"name": "postos", "type": 1, "dm_permission": False,
+         "description": "Postos: preco do litro, lavagem e donos"},
+        {"name": "preco-combustivel", "type": 1, "dm_permission": False,
+         "description": "Preco atual do combustivel nos postos"},
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
