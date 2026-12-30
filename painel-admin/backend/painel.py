@@ -467,9 +467,12 @@ CATEGORIAS = [
      "descricao": "Bugs e erros detectados, severidade e solucao segura com aprovacao."},
     {"id": "seguranca", "nome": "Seguranca & Auditoria", "icone": "🔐",
      "descricao": "Quem fez o que no painel, sessoes e travas de protecao."},
+    {"id": "liberacao", "nome": "Liberação de Contas", "icone": "🔓",
+     "descricao": "Nick/senha de players e admins: pendentes, aprovadas "
+                  "e bloqueadas, reset temporario e revogacoes."},
     {"id": "administracao", "nome": "Administração", "icone": "👑",
-     "descricao": "Contas de administração, papéis, permissões e sessões "
-                  "(só fundador)."},
+     "descricao": "Contas de administração, papéis, permissões, sessões "
+                  "e aprovacao de novos admins (administracao alta)."},
 ]
 
 
@@ -836,6 +839,9 @@ class Handler(BaseHTTPRequestHandler):
                 "painel_monitoracao_geral": True,
                 "admin_contas_primeiro_acesso": True,
                 "admin_papeis_permissoes": True,
+                "liberacao_contas_painel": True,
+                "novos_admins_so_administracao_alta": True,
+                "player_conta_site_acesso_direto": True,
                 "conta_pareamento_apk": True,
                 "forum_conta": True, "conexao_direta_apk": True,
                 "login_site_automatico": True,
@@ -1174,15 +1180,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(
                 200, monitor_geral.coletar(resumo()),
                 extras={"Cache-Control": "no-store"})
-        if rota == "/api/admin/usuarios":
-            if not self._pode(s, "admin.gerenciar"):
+        if rota == "/api/contas":
+            if not self._pode(s, "contas.ver"):
                 return self.responder(
-                    403, {"erro": "somente o fundador gerencia "
-                                 "administradores"})
+                    403, {"erro": "sem permissao para ver contas"})
+            import contas_jogador
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                resultado = contas_jogador.admin_listar_contas(
+                    status=(qs.get("status") or [""])[0],
+                    busca=(qs.get("busca") or [""])[0],
+                    ver_email=self._pode(s, "contas.gerenciar"))
+            except contas_jogador.ErroConta as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            resultado["auditoria"] = \
+                contas_jogador.admin_auditoria_contas(50)
+            return self.responder(
+                200, resultado, extras={"Cache-Control": "no-store"})
+        if rota == "/api/contas/detalhe":
+            if not self._pode(s, "contas.ver"):
+                return self.responder(
+                    403, {"erro": "sem permissao para ver contas"})
+            import contas_jogador
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                resultado = contas_jogador.admin_detalhe_conta(
+                    (qs.get("id") or [""])[0],
+                    ver_email=self._pode(s, "contas.gerenciar"))
+            except contas_jogador.ErroConta as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            return self.responder(
+                200, resultado, extras={"Cache-Control": "no-store"})
+        if rota == "/api/admin/usuarios":
+            if not (self._pode(s, "admin.gerenciar")
+                    or self._pode(s, "admin.aprovar")):
+                return self.responder(
+                    403, {"erro": "somente a administracao alta "
+                                 "gerencia administradores"})
             import admin_contas
+            pedidos_discord = {"pedidos": [], "contagens": {}}
+            try:
+                import cadastro_discord
+                pedidos_discord = \
+                    cadastro_discord.listar_pedidos_painel()
+            except Exception:
+                pass
             return self.responder(200, {
                 "usuarios": admin_contas.listar_usuarios(),
                 "sessoes": admin_contas.listar_sessoes(),
+                "pedidos": admin_contas.listar_pedidos(),
+                "pedidos_discord": pedidos_discord,
                 "auditoria": admin_contas.auditoria(50)},
                 extras={"Cache-Control": "no-store"})
         if rota == "/api/resumo":
@@ -2085,6 +2132,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(401, {"erro": "faca login"})
         if not self._csrf_ok(token, s):
             return self.responder(403, {"erro": "token CSRF invalido; recarregue a pagina"})
+        if rota.startswith("/api/contas/"):
+            if not self._pode(s, "contas.gerenciar"):
+                return self.responder(
+                    403, {"erro": "somente a administracao alta "
+                                 "gerencia contas de players"})
+            import contas_jogador
+            try:
+                if rota == "/api/contas/status":
+                    resultado = contas_jogador.admin_alterar_status(
+                        s["usuario"], s.get("papel"),
+                        dados.get("conta_id"), dados.get("status"),
+                        dados.get("motivo", ""))
+                elif rota == "/api/contas/papel":
+                    resultado = contas_jogador.admin_trocar_papel(
+                        s["usuario"], s.get("papel"),
+                        dados.get("conta_id"), dados.get("papel"))
+                elif rota == "/api/contas/reset-senha":
+                    resultado = \
+                        contas_jogador.admin_reset_senha_temporaria(
+                            s["usuario"], s.get("papel"),
+                            dados.get("conta_id"),
+                            dados.get("nova_senha", ""))
+                elif rota == "/api/contas/codigo-reset":
+                    conta = contas_jogador.admin_detalhe_conta(
+                        dados.get("conta_id"), ver_email=True)
+                    resultado = contas_jogador.staff_gerar_codigo_reset(
+                        conta["email"])
+                elif rota == "/api/contas/revogar-sessoes":
+                    resultado = contas_jogador.admin_revogar_sessoes(
+                        s["usuario"], dados.get("conta_id"))
+                elif rota == "/api/contas/revogar-aparelhos":
+                    resultado = \
+                        contas_jogador.admin_revogar_dispositivos(
+                            s["usuario"], dados.get("conta_id"),
+                            dados.get("dispositivo_id", ""))
+                elif rota == "/api/contas/liberar-aparelho":
+                    resultado = \
+                        contas_jogador.admin_liberar_dispositivo(
+                            s["usuario"], dados.get("conta_id"),
+                            dados.get("dispositivo_id"))
+                else:
+                    return self.responder(
+                        404, {"erro": "nao encontrado"})
+            except contas_jogador.ErroConta as exc:
+                return self.responder(exc.status,
+                                      {"erro": exc.mensagem})
+            auditoria("conta_player_" + rota.rsplit("/", 1)[-1],
+                      f"{s['usuario']}->{dados.get('conta_id')}")
+            return self.responder(200, resultado,
+                                  extras={"Cache-Control": "no-store"})
         if rota.startswith("/api/admin/"):
             import admin_contas
             try:
@@ -2096,15 +2193,53 @@ class Handler(BaseHTTPRequestHandler):
                     return self.responder(200, admin_contas.trocar_minha_senha(
                         s["usuario_id"], dados.get("senha_atual"),
                         dados.get("nova_senha"), token))
-                if not self._pode(s, "admin.gerenciar"):
+                if not (self._pode(s, "admin.gerenciar")
+                        or self._pode(s, "admin.aprovar")):
                     return self.responder(
-                        403, {"erro": "somente o fundador gerencia "
-                                     "administradores"})
+                        403, {"erro": "somente a administracao alta "
+                                     "aprova novos administradores"})
+                if rota == "/api/admin/pedidos/criar":
+                    pedido = admin_contas.solicitar_usuario(
+                        s["usuario"], s.get("papel"), dados.get("login"),
+                        dados.get("nome"), dados.get("senha"),
+                        dados.get("papel", "observador"))
+                    auditoria("admin_pedido_criado", pedido["login"])
+                    return self.responder(200, {"ok": True,
+                                                "pedido": pedido})
+                if rota == "/api/admin/pedidos/decidir":
+                    resultado = admin_contas.decidir_pedido(
+                        s["usuario"], s.get("papel"), dados.get("id"),
+                        bool(dados.get("aprovar")),
+                        dados.get("motivo", ""))
+                    auditoria("admin_pedido_decidido",
+                              resultado["pedido"]["login"])
+                    return self.responder(200, resultado)
+                if rota == "/api/admin/pedidos-discord/decidir":
+                    import cadastro_discord
+                    import contas_jogador as _cj
+                    try:
+                        pedido = cadastro_discord.decidir(
+                            dados.get("id"), bool(dados.get("aprovar")),
+                            s["usuario"])
+                    except _cj.ErroConta as exc:
+                        return self.responder(
+                            exc.status, {"erro": exc.mensagem})
+                    auditoria("cadastro_discord_decidido",
+                              str(dados.get("id")))
+                    return self.responder(200, {
+                        "ok": True, "pedido_id": pedido["id"],
+                        "status": pedido["status"]})
                 if rota == "/api/admin/usuarios/criar":
+                    if not self._pode(s, "admin.gerenciar"):
+                        return self.responder(403, {
+                            "erro": "administrador solicita e outro "
+                                    "da administracao alta aprova; "
+                                    "criar direto e so o fundador"})
                     novo = admin_contas.criar_usuario(
                         s["usuario"], dados.get("login"),
                         dados.get("nome"), dados.get("senha"),
-                        dados.get("papel", "observador"))
+                        dados.get("papel", "observador"),
+                        ator_papel=s.get("papel"))
                     auditoria("admin_usuario_criado", novo["login"])
                     return self.responder(200, {"ok": True,
                                                 "usuario": novo})
@@ -2113,7 +2248,8 @@ class Handler(BaseHTTPRequestHandler):
                         s["usuario"], dados.get("id"),
                         papel=dados.get("papel"),
                         ativo=dados.get("ativo"),
-                        nome=dados.get("nome"))
+                        nome=dados.get("nome"),
+                        ator_papel=s.get("papel"))
                     auditoria("admin_usuario_alterado",
                               alterado["login"])
                     return self.responder(200, {"ok": True,
@@ -2121,7 +2257,8 @@ class Handler(BaseHTTPRequestHandler):
                 if rota == "/api/admin/usuarios/reset-senha":
                     resultado = admin_contas.resetar_senha(
                         s["usuario"], dados.get("id"),
-                        dados.get("nova_senha"))
+                        dados.get("nova_senha"),
+                        ator_papel=s.get("papel"))
                     auditoria("admin_senha_resetada",
                               resultado["login"])
                     return self.responder(200, resultado)

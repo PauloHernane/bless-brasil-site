@@ -52,7 +52,7 @@ class CadastroDiscordTest(unittest.TestCase):
         resp = cd.tratar_interacao({
             "type": 3, "member": {"user": {"id": "999"}, "roles": []},
             "data": {"custom_id": f"bbr_cadastro_aprovar:{pedido['id']}"}})
-        self.assertIn("Só a staff", resp["data"]["content"])
+        self.assertIn("administração alta", resp["data"]["content"])
         self.assertEqual(self.dms, [])
         resp = cd.tratar_interacao({
             "type": 3,

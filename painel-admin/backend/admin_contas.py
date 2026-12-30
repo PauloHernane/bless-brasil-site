@@ -58,10 +58,11 @@ PERMISSOES = {
         "monitor.ver", "cidade.acoes", "cidade.perigosas",
         "economia.gerenciar", "recrutamento.gerenciar",
         "auditoria.ver", "ia.aprovar",
+        "contas.ver", "contas.gerenciar", "admin.aprovar",
     ],
     "moderador": [
         "monitor.ver", "cidade.acoes", "recrutamento.gerenciar",
-        "ia.aprovar",
+        "ia.aprovar", "contas.ver",
     ],
     "observador": ["monitor.ver"],
 }
@@ -152,6 +153,21 @@ def _con():
         criado_em INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_admin_tentativas
         ON admin_tentativas(chave_hash, criado_em);
+    CREATE TABLE IF NOT EXISTS admin_pedidos(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        login TEXT NOT NULL,
+        login_norm TEXT NOT NULL,
+        nome TEXT NOT NULL DEFAULT '',
+        senha_hash TEXT NOT NULL,
+        papel TEXT NOT NULL DEFAULT 'observador',
+        status TEXT NOT NULL DEFAULT 'pendente',
+        solicitado_por TEXT NOT NULL DEFAULT '',
+        decidido_por TEXT NOT NULL DEFAULT '',
+        motivo TEXT NOT NULL DEFAULT '',
+        criado_em INTEGER NOT NULL,
+        decidido_em INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_admin_pedidos_status
+        ON admin_pedidos(status, criado_em);
     CREATE TABLE IF NOT EXISTS admin_auditoria(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         hora INTEGER NOT NULL,
@@ -492,11 +508,16 @@ def listar_usuarios():
     return saida
 
 
-def criar_usuario(ator, login, nome, senha, papel):
+def criar_usuario(ator, login, nome, senha, papel, ator_papel='fundador'):
     login = _validar_login(login)
     senha = _validar_senha(senha)
     if papel not in PAPEIS:
         raise ErroAdmin("papel invalido")
+    if ator_papel not in ("fundador", "administrador"):
+        raise ErroAdmin(
+            "so a administracao alta aprova novos administradores", 403)
+    if papel == "fundador" and ator_papel != "fundador":
+        raise ErroAdmin("so o fundador cria outro fundador", 403)
     nome = str(nome or login).strip()[:64] or login
     with _trava, _con() as con:
         try:
@@ -517,7 +538,8 @@ def criar_usuario(ator, login, nome, senha, papel):
     return _publico(row)
 
 
-def alterar_usuario(ator, usuario_id, papel=None, ativo=None, nome=None):
+def alterar_usuario(ator, usuario_id, papel=None, ativo=None, nome=None,
+                    ator_papel='fundador'):
     with _trava, _con() as con:
         row = con.execute("SELECT * FROM admin_usuarios WHERE id=?",
                           (int(usuario_id),)).fetchone()
@@ -528,6 +550,15 @@ def alterar_usuario(ator, usuario_id, papel=None, ativo=None, nome=None):
             else row["ativo"]
         if novo_papel not in PAPEIS:
             raise ErroAdmin("papel invalido")
+        if ator_papel not in ("fundador", "administrador"):
+            raise ErroAdmin(
+                "so a administracao alta altera administradores", 403)
+        if row["papel"] == "fundador" and ator_papel != "fundador":
+            raise ErroAdmin(
+                "so o fundador altera outro fundador", 403)
+        if novo_papel == "fundador" and ator_papel != "fundador":
+            raise ErroAdmin("so o fundador concede papel de fundador",
+                            403)
         if row["papel"] == "fundador" and (
                 novo_papel != "fundador" or not novo_ativo):
             outros = con.execute(
@@ -557,13 +588,16 @@ def alterar_usuario(ator, usuario_id, papel=None, ativo=None, nome=None):
     return _publico(row)
 
 
-def resetar_senha(ator, usuario_id, nova_senha):
+def resetar_senha(ator, usuario_id, nova_senha, ator_papel='fundador'):
     nova_senha = _validar_senha(nova_senha)
     with _trava, _con() as con:
         row = con.execute("SELECT * FROM admin_usuarios WHERE id=?",
                           (int(usuario_id),)).fetchone()
         if not row:
             raise ErroAdmin("administrador nao encontrado", 404)
+        if row["papel"] == "fundador" and ator_papel != "fundador":
+            raise ErroAdmin(
+                "so o fundador reseta a senha de outro fundador", 403)
         con.execute(
             "UPDATE admin_usuarios SET senha_hash=?, "
             "senha_temporaria=1 WHERE id=?",
@@ -638,3 +672,130 @@ def auditoria(limite=100):
             "ORDER BY id DESC LIMIT ?", (max(1, min(300, int(limite))),)
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ---------------- pedidos de novo administrador ----------------
+# Moderador/observador nao cria admin. Administrador (administracao
+# alta) pode SOLICITAR; o pedido fica pendente ate outro da
+# administracao alta aprovar (fundador aprova qualquer papel, inclusive
+# fundador; administrador nao aprova fundador nem o proprio pedido).
+# Fundador pode criar direto pela rota de criar.
+
+def _pedido_publico(row):
+    return {"id": row["id"], "login": row["login"], "nome": row["nome"],
+            "papel": row["papel"], "status": row["status"],
+            "solicitado_por": row["solicitado_por"],
+            "decidido_por": row["decidido_por"],
+            "motivo": row["motivo"], "criado_em": row["criado_em"],
+            "decidido_em": row["decidido_em"]}
+
+
+def listar_pedidos(status="pendente"):
+    status = str(status or "").strip().lower()
+    with _trava, _con() as con:
+        if status:
+            rows = con.execute(
+                "SELECT * FROM admin_pedidos WHERE status=? "
+                "ORDER BY criado_em DESC LIMIT 100", (status,)).fetchall()
+        else:
+            rows = con.execute(
+                "SELECT * FROM admin_pedidos "
+                "ORDER BY criado_em DESC LIMIT 100").fetchall()
+        contagens = {r["status"]: r["c"] for r in con.execute(
+            "SELECT status, COUNT(*) c FROM admin_pedidos "
+            "GROUP BY status").fetchall()}
+    return {"pedidos": [_pedido_publico(r) for r in rows],
+            "contagens": {"pendentes": contagens.get("pendente", 0),
+                          "aprovados": contagens.get("aprovado", 0),
+                          "recusados": contagens.get("recusado", 0)}}
+
+
+def solicitar_usuario(ator, ator_papel, login, nome, senha, papel):
+    """Cria pedido pendente de novo administrador (senha temporaria)."""
+    login = _validar_login(login)
+    senha = _validar_senha(senha)
+    if papel not in PAPEIS:
+        raise ErroAdmin("papel invalido")
+    if ator_papel not in ("fundador", "administrador"):
+        raise ErroAdmin(
+            "so a administracao alta solicita novos administradores", 403)
+    if papel == "fundador" and ator_papel != "fundador":
+        raise ErroAdmin("so o fundador solicita outro fundador", 403)
+    nome = str(nome or login).strip()[:64] or login
+    with _trava, _con() as con:
+        if con.execute(
+                "SELECT 1 FROM admin_usuarios WHERE login_norm=?",
+                (login.lower(),)).fetchone():
+            raise ErroAdmin("ja existe um administrador com este login",
+                            409)
+        if con.execute(
+                "SELECT 1 FROM admin_pedidos WHERE login_norm=? "
+                "AND status='pendente'", (login.lower(),)).fetchone():
+            raise ErroAdmin(
+                "ja existe pedido pendente para este login", 409)
+        cur = con.execute(
+            "INSERT INTO admin_pedidos(login,login_norm,nome,senha_hash,"
+            "papel,status,solicitado_por,criado_em) "
+            "VALUES(?,?,?,?,?,'pendente',?,?)",
+            (login, login.lower(), nome, _hash_senha(senha), papel,
+             str(ator or "")[:64], _agora()))
+        _auditar(con, ator, "admin_pedido_criado",
+                 f"{login} papel={papel}")
+        row = con.execute("SELECT * FROM admin_pedidos WHERE id=?",
+                          (cur.lastrowid,)).fetchone()
+        con.commit()
+    return _pedido_publico(row)
+
+
+def decidir_pedido(ator, ator_papel, pedido_id, aprovar, motivo=""):
+    """Aprova/recusa pedido. So administracao alta; sem auto-aprovacao."""
+    if ator_papel not in ("fundador", "administrador"):
+        raise ErroAdmin(
+            "so a administracao alta aprova novos administradores", 403)
+    with _trava, _con() as con:
+        row = con.execute("SELECT * FROM admin_pedidos WHERE id=?",
+                          (int(pedido_id),)).fetchone()
+        if not row:
+            raise ErroAdmin("pedido nao encontrado", 404)
+        if row["status"] != "pendente":
+            raise ErroAdmin(f"pedido ja esta {row['status']}", 409)
+        if row["papel"] == "fundador" and ator_papel != "fundador":
+            raise ErroAdmin(
+                "so o fundador aprova novo fundador", 403)
+        if (str(ator or "").lower() == row["solicitado_por"].lower()
+                and ator_papel != "fundador"):
+            raise ErroAdmin(
+                "quem solicitou nao aprova o proprio pedido; "
+                "outro da administracao alta decide", 403)
+        agora = _agora()
+        usuario = None
+        if aprovar:
+            try:
+                cur = con.execute(
+                    "INSERT INTO admin_usuarios(login,login_norm,nome,"
+                    "senha_hash,papel,ativo,senha_temporaria,criado_em) "
+                    "VALUES(?,?,?,?,?,1,1,?)",
+                    (row["login"], row["login_norm"], row["nome"],
+                     row["senha_hash"], row["papel"], agora))
+            except sqlite3.IntegrityError:
+                raise ErroAdmin(
+                    "ja existe um administrador com este login", 409)
+            usuario_row = con.execute(
+                "SELECT * FROM admin_usuarios WHERE id=?",
+                (cur.lastrowid,)).fetchone()
+            usuario = _publico(usuario_row)
+        con.execute(
+            "UPDATE admin_pedidos SET status=?,decidido_por=?,motivo=?,"
+            "decidido_em=? WHERE id=?",
+            ("aprovado" if aprovar else "recusado",
+             str(ator or "")[:64], str(motivo or "")[:200], agora,
+             row["id"]))
+        _auditar(con, ator,
+                 "admin_pedido_aprovado" if aprovar
+                 else "admin_pedido_recusado",
+                 f"{row['login']} papel={row['papel']}")
+        row = con.execute("SELECT * FROM admin_pedidos WHERE id=?",
+                          (row["id"],)).fetchone()
+        con.commit()
+    return {"ok": True, "pedido": _pedido_publico(row),
+            "usuario": usuario}

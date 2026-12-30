@@ -9,6 +9,10 @@ Tambem ha conexao direta (device flow: o APK abre o link da conta e o
 jogador aprova com 1 toque), login do site automatico vindo do APK
 (token de uso unico de 5 min) e o forum da comunidade na mesma conta
 (papeis jogador/moderador/administrador/fundador, denuncias privadas).
+Player cria a conta no site e o acesso e liberado direto (status ATIVA);
+a administracao gerencia pelo painel: pendentes/aprovadas/bloqueadas,
+reset temporario, revogar sessoes/aparelhos, papeis e auditoria.
+A senha atual NUNCA e mostrada (so existe como hash).
 
 Seguranca:
 - Senha somente como PBKDF2-HMAC-SHA256 com salt aleatorio.
@@ -328,10 +332,23 @@ def _con():
             ("organizacao", "TEXT NOT NULL DEFAULT ''"),
             ("discord_nick", "TEXT NOT NULL DEFAULT ''"),
             ("cor_avatar",
-             f"TEXT NOT NULL DEFAULT '{COR_AVATAR_PADRAO}'")):
+             f"TEXT NOT NULL DEFAULT '{COR_AVATAR_PADRAO}'"),
+            ("senha_temporaria", "INTEGER NOT NULL DEFAULT 0"),
+            ("status_motivo", "TEXT NOT NULL DEFAULT ''"),
+            ("status_alterado_por", "TEXT NOT NULL DEFAULT ''"),
+            ("status_alterado_em", "INTEGER")):
         if coluna not in colunas:
             con.execute(
                 f"ALTER TABLE contas_jogador ADD COLUMN {coluna} {definicao}")
+    con.execute("""CREATE TABLE IF NOT EXISTS conta_auditoria(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hora INTEGER NOT NULL,
+        ator TEXT NOT NULL DEFAULT '',
+        evento TEXT NOT NULL,
+        conta_id TEXT NOT NULL DEFAULT '',
+        detalhe TEXT NOT NULL DEFAULT '')""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_conta_auditoria_conta "
+                "ON conta_auditoria(conta_id, id)")
     _invalidar_codigos_expostos(con)
     for tabela, coluna, definicao in (
             ("conta_sessoes", "aparelho_id", "TEXT"),
@@ -397,6 +414,14 @@ def _mascarar_email(email):
         return ""
     visivel = usuario[:2] if len(usuario) > 2 else usuario[:1]
     return f"{visivel}***@{dominio}"
+
+
+def _auditar(con, ator, evento, conta_id="", detalhe=""):
+    con.execute(
+        "INSERT INTO conta_auditoria(hora,ator,evento,conta_id,detalhe) "
+        "VALUES(?,?,?,?,?)",
+        (_agora(), str(ator or "")[:64], str(evento)[:64],
+         str(conta_id or "")[:64], str(detalhe or "")[:300]))
 
 
 def _registrar_discord(evento, conta_id="", nick="", servidor=""):
@@ -708,6 +733,8 @@ def perfil(conta_id):
             "servidor_principal_nome": SERVIDORES.get(
                 conta["servidor_principal"], conta["servidor_principal"]),
             "status": conta["status"],
+            "senha_temporaria": bool(conta["senha_temporaria"])
+            if "senha_temporaria" in conta.keys() else False,
             "papel": conta["papel"] if "papel" in conta.keys() else "jogador",
             "criado_em": conta["criado_em"],
             "ultimo_login_em": conta["ultimo_login_em"],
@@ -755,6 +782,8 @@ def registrar(nick, email, senha, servidor="brasilia", ip=""):
                 (conta_id, servidor, nick, nick.lower(), agora, agora))
             codigos = _gerar_codigos_recuperacao(con, conta_id)
             token, csrf, expira = _nova_sessao(con, conta_id, "web")
+            _auditar(con, nick, "conta_criada_liberada_direto", conta_id,
+                     f"servidor={servidor}")
             con.commit()
     except sqlite3.IntegrityError:
         raise ErroConta(409, "nick ou email ja esta em uso")
@@ -765,6 +794,7 @@ def registrar(nick, email, senha, servidor="brasilia", ip=""):
         "sessao_expira_em": expira,
         "codigos_recuperacao": codigos,
         "aviso_codigos": "Guarde estes codigos agora: eles nao aparecem de novo.",
+        "acesso_liberado": True,
         "perfil": perfil(conta_id),
         "_sessao_token": token,
     }
@@ -777,9 +807,15 @@ def login(identificador, senha, ip=""):
     with _trava, _con() as con:
         conta = _conta_por_identificador(con, identificador)
         hash_guardado = conta["senha_hash"] if conta else _HASH_DESCARTAVEL
-        if not conta or conta["status"] != "ATIVA" or not _conferir_senha(
-                senha, hash_guardado):
+        if not conta or not _conferir_senha(senha, hash_guardado):
             raise ErroConta(401, "login ou senha incorretos")
+        if conta["status"] == "BLOQUEADA":
+            raise ErroConta(
+                403, "conta bloqueada pela administracao; "
+                     "abra um ticket no Discord")
+        if conta["status"] != "ATIVA":
+            raise ErroConta(
+                403, "conta aguardando liberacao da administracao")
         agora = _agora()
         con.execute(
             "UPDATE contas_jogador SET ultimo_login_em=?,atualizado_em=? "
@@ -790,6 +826,8 @@ def login(identificador, senha, ip=""):
         "ok": True,
         "csrf": csrf,
         "sessao_expira_em": expira,
+        "senha_temporaria": bool(conta["senha_temporaria"])
+        if "senha_temporaria" in conta.keys() else False,
         "perfil": perfil(conta["id"]),
         "_sessao_token": token,
     }
@@ -883,8 +921,9 @@ def trocar_senha(conta_id, senha_atual, nova_senha, token_atual=""):
             raise ErroConta(401, "senha atual incorreta")
         agora = _agora()
         con.execute(
-            "UPDATE contas_jogador SET senha_hash=?,atualizado_em=? "
-            "WHERE id=?", (_hash_senha(nova_senha), agora, conta_id))
+            "UPDATE contas_jogador SET senha_hash=?,atualizado_em=?, "
+            "senha_temporaria=0 WHERE id=?",
+            (_hash_senha(nova_senha), agora, conta_id))
         if token_atual:
             con.execute(
                 "UPDATE conta_sessoes SET revogada_em=? WHERE conta_id=? "
@@ -1094,8 +1133,9 @@ def _redefinir_senha_com_codigo(email, codigo, nova_senha, ip, tipos):
             "UPDATE conta_codigos_recuperacao SET usado_em=? "
             "WHERE codigo_hash=?", (agora, _hash_valor(codigo_norm)))
         con.execute(
-            "UPDATE contas_jogador SET senha_hash=?,atualizado_em=? "
-            "WHERE id=?", (_hash_senha(nova_senha), agora, conta["id"]))
+            "UPDATE contas_jogador SET senha_hash=?,atualizado_em=?, "
+            "senha_temporaria=0 WHERE id=?",
+            (_hash_senha(nova_senha), agora, conta["id"]))
         con.execute(
             "UPDATE conta_sessoes SET revogada_em=? WHERE conta_id=? "
             "AND revogada_em IS NULL", (agora, conta["id"]))
@@ -1964,3 +2004,352 @@ def atualizar_perfil_forum(conta_id, bio="", assinatura="",
              conta_id))
         con.commit()
     return {"ok": True, "perfil": perfil(conta_id)}
+
+
+# ------------------------------------------------------------------
+# Painel da administracao: liberacao de nick/senha dos players
+# Player cria a conta no site e entra direto (ATIVA). Aqui a
+# administracao ve pendentes/aprovadas/bloqueadas, abre a conta do
+# player, bloqueia/libera, troca papel, gera senha TEMPORARIA (a
+# atual nunca aparece: so existe como hash), revoga sessoes e
+# aparelhos. Tudo com auditoria, sem senha/codigo/token no registro.
+# ------------------------------------------------------------------
+STATUS_CONTA = ("PENDENTE", "ATIVA", "BLOQUEADA")
+ROTULO_STATUS = {"PENDENTE": "pendente", "ATIVA": "aprovada",
+                 "BLOQUEADA": "bloqueada"}
+
+
+def _conta_admin_dict(con, conta, ver_email=False):
+    conta_id = conta["id"]
+    sessoes = con.execute(
+        "SELECT COUNT(*) n FROM conta_sessoes WHERE conta_id=? "
+        "AND revogada_em IS NULL AND expira_em>?",
+        (conta_id, _agora())).fetchone()["n"]
+    aparelhos = con.execute(
+        "SELECT status, COUNT(*) n FROM conta_dispositivos "
+        "WHERE conta_id=? AND status<>'revogado' GROUP BY status",
+        (conta_id,)).fetchall()
+    disp = {r["status"]: r["n"] for r in aparelhos}
+    return {
+        "id": conta_id,
+        "nick": conta["nick"],
+        "email": conta["email"] if ver_email
+        else _mascarar_email(conta["email"]),
+        "email_mascarado": _mascarar_email(conta["email"]),
+        "servidor_principal": conta["servidor_principal"],
+        "servidor_principal_nome": SERVIDORES.get(
+            conta["servidor_principal"], conta["servidor_principal"]),
+        "status": conta["status"],
+        "status_rotulo": ROTULO_STATUS.get(conta["status"],
+                                           conta["status"].lower()),
+        "status_motivo": conta["status_motivo"]
+        if "status_motivo" in conta.keys() else "",
+        "papel": _papel_valido(conta["papel"]),
+        "senha_temporaria": bool(conta["senha_temporaria"])
+        if "senha_temporaria" in conta.keys() else False,
+        "criado_em": conta["criado_em"],
+        "ultimo_login_em": conta["ultimo_login_em"],
+        "perfis": _perfis(con, conta_id),
+        "sessoes_ativas": sessoes,
+        "aparelhos_confiaveis": disp.get("confiavel", 0),
+        "aparelhos_pendentes": disp.get("pendente", 0),
+    }
+
+
+def admin_listar_contas(status="", busca="", ver_email=False, limite=200):
+    status = str(status or "").strip().upper()
+    if status and status not in STATUS_CONTA:
+        raise ErroConta(400, "status invalido: PENDENTE, ATIVA ou BLOQUEADA")
+    busca = str(busca or "").strip().lower()[:80]
+    with _trava, _con() as con:
+        contagens = {r["status"]: r["n"] for r in con.execute(
+            "SELECT status, COUNT(*) n FROM contas_jogador "
+            "GROUP BY status").fetchall()}
+        sql = "SELECT * FROM contas_jogador WHERE 1=1"
+        params = []
+        if status:
+            sql += " AND status=?"
+            params.append(status)
+        if busca:
+            sql += (" AND (nick_norm LIKE ? OR email_norm LIKE ? "
+                    "OR id LIKE ?)")
+            params += [f"%{busca}%", f"%{busca}%",
+                       f"%{busca.upper()}%"]
+        rows = con.execute(
+            sql + " ORDER BY criado_em DESC LIMIT ?",
+            (*params, max(1, min(500, int(limite))))).fetchall()
+        contas = [_conta_admin_dict(con, r, ver_email) for r in rows]
+        pedidos_rec = con.execute(
+            "SELECT COUNT(*) n FROM conta_recuperacao_pedidos "
+            "WHERE status='ABERTO'").fetchone()["n"]
+        aparelhos_pend = con.execute(
+            "SELECT COUNT(*) n FROM conta_dispositivos "
+            "WHERE status='pendente'").fetchone()["n"]
+    return {
+        "contagens": {
+            "pendentes": contagens.get("PENDENTE", 0),
+            "aprovadas": contagens.get("ATIVA", 0),
+            "bloqueadas": contagens.get("BLOQUEADA", 0),
+            "total": sum(contagens.values()),
+            "pedidos_recuperacao_abertos": pedidos_rec,
+            "aparelhos_pendentes": aparelhos_pend,
+        },
+        "contas": contas,
+        "aviso": ("A senha atual do player nunca aparece aqui: ela so "
+                  "existe como hash. Para ajudar, gere uma senha "
+                  "temporaria ou um codigo de reset."),
+    }
+
+
+def admin_detalhe_conta(conta_id, ver_email=False):
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        dados = _conta_admin_dict(con, conta, ver_email)
+        sessoes = con.execute(
+            "SELECT tipo,servidor,dispositivo,criado_em,expira_em,"
+            "ultimo_uso_em FROM conta_sessoes WHERE conta_id=? "
+            "AND revogada_em IS NULL AND expira_em>? "
+            "ORDER BY ultimo_uso_em DESC LIMIT 20",
+            (conta["id"], _agora())).fetchall()
+        aparelhos = con.execute(
+            "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+            "AND status<>'revogado' ORDER BY criado_em DESC",
+            (conta["id"],)).fetchall()
+        auditoria = con.execute(
+            "SELECT hora,ator,evento,detalhe FROM conta_auditoria "
+            "WHERE conta_id=? ORDER BY id DESC LIMIT 30",
+            (conta["id"],)).fetchall()
+    for item in dados["perfis"]:
+        item["diamantes"] = _diamantes_perfil(item["nick"],
+                                              item["servidor"])
+        item["processos"] = _processos_do_nick(item["nick"])
+        item["tickets"] = _tickets_do_nick(item["nick"])
+    dados["forum"] = {
+        "bio": conta["bio"] or "", "assinatura": conta["assinatura"] or "",
+        "organizacao": conta["organizacao"] or "",
+        "discord": conta["discord_nick"] or "",
+    }
+    dados["sessoes"] = [dict(s) for s in sessoes]
+    dados["aparelhos"] = [_aparelho_dict(d) for d in aparelhos]
+    dados["auditoria"] = [dict(a) for a in auditoria]
+    return dados
+
+
+def _revogar_tudo(con, conta_id):
+    agora = _agora()
+    sessoes = con.execute(
+        "UPDATE conta_sessoes SET revogada_em=? WHERE conta_id=? "
+        "AND revogada_em IS NULL", (agora, conta_id)).rowcount
+    con.execute(
+        "UPDATE conta_codigos_apk SET usado_em=? WHERE conta_id=? "
+        "AND usado_em IS NULL", (agora, conta_id))
+    con.execute(
+        "UPDATE conta_tokens_site SET usado_em=? WHERE conta_id=? "
+        "AND usado_em IS NULL", (agora, conta_id))
+    con.execute(
+        "UPDATE conta_conexoes_apk SET status='negado' "
+        "WHERE conta_id=? AND status IN ('aguardando','aprovado',"
+        "'aguardando_aparelho')", (conta_id,))
+    return sessoes
+
+
+def admin_alterar_status(ator, ator_papel, conta_id, status, motivo=""):
+    status = str(status or "").strip().upper()
+    if status not in STATUS_CONTA:
+        raise ErroConta(400, "status invalido: PENDENTE, ATIVA ou BLOQUEADA")
+    motivo = str(motivo or "").strip()[:200]
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        if (_papel_valido(conta["papel"]) == "fundador"
+                and str(ator_papel or "") != "fundador"):
+            raise ErroConta(
+                403, "so o fundador altera a conta de outro fundador")
+        agora = _agora()
+        con.execute(
+            "UPDATE contas_jogador SET status=?,status_motivo=?,"
+            "status_alterado_por=?,status_alterado_em=?,atualizado_em=? "
+            "WHERE id=?",
+            (status, motivo, str(ator or "")[:64], agora, agora,
+             conta["id"]))
+        revogadas = _revogar_tudo(con, conta["id"]) \
+            if status != "ATIVA" else 0
+        _auditar(con, ator, f"conta_status_{status.lower()}",
+                 conta["id"],
+                 f"{conta['nick']} motivo={motivo or '-'} "
+                 f"sessoes_revogadas={revogadas}")
+        con.commit()
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (conta["id"],)).fetchone()
+        dados = _conta_admin_dict(con, conta, ver_email=True)
+    _registrar_discord(f"conta {ROTULO_STATUS[status]} pela administracao",
+                       conta["id"], conta["nick"],
+                       conta["servidor_principal"])
+    return {"ok": True, "conta": dados, "sessoes_revogadas": revogadas}
+
+
+def admin_trocar_papel(ator, ator_papel, conta_id, papel):
+    papel = str(papel or "").strip().lower()
+    if papel not in PAPEIS:
+        raise ErroConta(400, "papel invalido")
+    if papel in ("administrador", "fundador") and \
+            str(ator_papel or "") not in ("fundador", "administrador"):
+        raise ErroConta(
+            403, "so a administracao alta aprova novo administrador")
+    if papel == "fundador" and str(ator_papel or "") != "fundador":
+        raise ErroConta(403, "so o fundador concede o papel de fundador")
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        if (_papel_valido(conta["papel"]) == "fundador"
+                and str(ator_papel or "") != "fundador"):
+            raise ErroConta(
+                403, "so o fundador altera o papel de outro fundador")
+        con.execute(
+            "UPDATE contas_jogador SET papel=?,atualizado_em=? WHERE id=?",
+            (papel, _agora(), conta["id"]))
+        _auditar(con, ator, "conta_papel_alterado", conta["id"],
+                 f"{conta['nick']} papel={papel}")
+        con.commit()
+    return {"ok": True, "conta_id": conta["id"], "nick": conta["nick"],
+            "papel": papel}
+
+
+def admin_reset_senha_temporaria(ator, ator_papel, conta_id,
+                                 nova_senha=""):
+    """Gera senha temporaria (mostrada 1x ao admin p/ entregar no privado).
+
+    A senha atual nunca e lida nem mostrada. Sessoes sao revogadas e o
+    player e avisado a trocar ao entrar (senha_temporaria).
+    """
+    temporaria = str(nova_senha or "").strip()
+    if temporaria:
+        _validar_senha(temporaria)
+    else:
+        temporaria = "Bless-" + "".join(
+            secrets.choice(ALFABETO_CODIGO) for _ in range(8))
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        if (_papel_valido(conta["papel"]) == "fundador"
+                and str(ator_papel or "") != "fundador"):
+            raise ErroConta(
+                403, "so o fundador reseta a senha de outro fundador")
+        agora = _agora()
+        con.execute(
+            "UPDATE contas_jogador SET senha_hash=?,senha_temporaria=1,"
+            "atualizado_em=? WHERE id=?",
+            (_hash_senha(temporaria), agora, conta["id"]))
+        revogadas = _revogar_tudo(con, conta["id"])
+        con.execute(
+            "UPDATE conta_recuperacao_pedidos SET status='RESOLVIDO',"
+            "resolvido_em=? WHERE conta_id=? AND status='ABERTO'",
+            (agora, conta["id"]))
+        _auditar(con, ator, "conta_senha_temporaria_gerada", conta["id"],
+                 f"{conta['nick']} sessoes_revogadas={revogadas}")
+        con.commit()
+    _registrar_discord("senha temporaria gerada pela administracao",
+                       conta["id"], conta["nick"],
+                       conta["servidor_principal"])
+    return {"ok": True, "conta_id": conta["id"], "nick": conta["nick"],
+            "senha_temporaria": temporaria,
+            "sessoes_revogadas": revogadas,
+            "aviso": ("Entregue somente ao dono confirmado, no privado. "
+                      "Ela aparece uma unica vez; o player deve trocar "
+                      "ao entrar.")}
+
+
+def admin_revogar_sessoes(ator, conta_id):
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        revogadas = _revogar_tudo(con, conta["id"])
+        _auditar(con, ator, "conta_sessoes_revogadas", conta["id"],
+                 f"{conta['nick']} total={revogadas}")
+        con.commit()
+    return {"ok": True, "nick": conta["nick"],
+            "sessoes_revogadas": revogadas}
+
+
+def admin_revogar_dispositivos(ator, conta_id, dispositivo_id=""):
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        agora = _agora()
+        if dispositivo_id:
+            cur = con.execute(
+                "UPDATE conta_dispositivos SET status='revogado',"
+                "revogado_em=? WHERE conta_id=? AND id=? "
+                "AND status<>'revogado'",
+                (agora, conta["id"], str(dispositivo_id)))
+        else:
+            cur = con.execute(
+                "UPDATE conta_dispositivos SET status='revogado',"
+                "revogado_em=? WHERE conta_id=? AND status<>'revogado'",
+                (agora, conta["id"]))
+        revogadas = _revogar_tudo(con, conta["id"])
+        _auditar(con, ator, "conta_aparelhos_revogados", conta["id"],
+                 f"{conta['nick']} aparelhos={cur.rowcount} "
+                 f"sessoes={revogadas}")
+        con.commit()
+        total = cur.rowcount
+    return {"ok": True, "nick": conta["nick"],
+            "aparelhos_revogados": total,
+            "sessoes_revogadas": revogadas}
+
+
+def admin_liberar_dispositivo(ator, conta_id, dispositivo_id):
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (str(conta_id or ""),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        cur = con.execute(
+            "UPDATE conta_dispositivos SET status='confiavel',"
+            "aprovado_em=? WHERE conta_id=? AND id=? "
+            "AND status='pendente'",
+            (_agora(), conta["id"], str(dispositivo_id or "")))
+        if not cur.rowcount:
+            raise ErroConta(404, "aparelho pendente nao encontrado")
+        con.execute(
+            "UPDATE conta_conexoes_apk SET status='aprovado',"
+            "aprovado_em=? WHERE conta_id=? "
+            "AND status='aguardando_aparelho' AND expira_em>?",
+            (_agora(), conta["id"], _agora()))
+        _auditar(con, ator, "conta_aparelho_liberado", conta["id"],
+                 conta["nick"])
+        con.commit()
+    return {"ok": True, "nick": conta["nick"],
+            "mensagem": "Aparelho liberado pela administracao."}
+
+
+def admin_auditoria_contas(limite=80):
+    with _trava, _con() as con:
+        rows = con.execute(
+            "SELECT a.hora,a.ator,a.evento,a.conta_id,a.detalhe,"
+            "c.nick FROM conta_auditoria a "
+            "LEFT JOIN contas_jogador c ON c.id=a.conta_id "
+            "ORDER BY a.id DESC LIMIT ?",
+            (max(1, min(300, int(limite))),)).fetchall()
+    return [dict(r) for r in rows]

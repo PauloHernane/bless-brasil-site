@@ -8,8 +8,9 @@ PRIVADO (DM) e conclui no site criando a senha la (minimo 6). Ao usar
 o codigo, a conta do site fica vinculada ao Discord automaticamente.
 
 - Player: codigo enviado na DM na hora.
-- Administracao: pedido fica pendente; staff aprova/recusa com botoes
-  no canal privado de cadastros recebidos e so entao o codigo vai na
+- Administracao: pedido fica pendente; SO a administracao alta
+  (fundador/administrador) aprova/recusa, com botoes no canal privado
+  de cadastros recebidos ou pelo painel, e so entao o codigo vai na
   DM. Aprovar aqui NAO cria cargo nem acesso admin sozinho.
 - Codigo guardado so como hash, validade 30 min, uso unico.
 - Email no canal da staff aparece mascarado; codigo nunca vai para
@@ -46,6 +47,11 @@ STAFF_ROLE_IDS = {
     "1586918077742714980",  # ADMINISTRADOR
     "1586021557568929875",  # MODERADOR
     "1586021561431892039",  # STAFF
+}
+# Administracao alta: unico grupo que aprova cadastro de administracao.
+ADMIN_ALTO_ROLE_IDS = {
+    "1586169380738441406",  # FUNDADOR
+    "1586918077742714980",  # ADMINISTRADOR
 }
 OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
 ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -241,6 +247,17 @@ def _eh_staff(interacao):
     return bool(cargos & STAFF_ROLE_IDS) or bool(permissoes & 0x8)
 
 
+def _eh_admin_alto(interacao):
+    """Fundador/administrador (ou dono do servidor) no Discord."""
+    user = ((interacao.get("member") or {}).get("user")
+            or interacao.get("user") or {})
+    if str(user.get("id", "")) == OWNER_ID:
+        return True
+    cargos = set((interacao.get("member") or {}).get("roles") or [])
+    permissoes = int((interacao.get("member") or {}).get("permissions") or 0)
+    return bool(cargos & ADMIN_ALTO_ROLE_IDS) or bool(permissoes & 0x8)
+
+
 def decidir(pedido_id, aprovar, ator_id):
     agora = _agora()
     with _con() as con:
@@ -374,8 +391,8 @@ def tratar_interacao(interacao):
             return _modal("admin" if custom.endswith("_admin") else "player")
         if tipo_interacao == 3 and custom.startswith(
                 ("bbr_cadastro_aprovar:", "bbr_cadastro_recusar:")):
-            if not _eh_staff(interacao):
-                return _resposta("🔒 Só a staff aprova cadastro de administração.")
+            if not _eh_admin_alto(interacao):
+                return _resposta("🔒 Só a administração alta (fundador/administrador) aprova cadastro de administração.")
             aprovar = custom.startswith("bbr_cadastro_aprovar:")
             pedido = decidir(custom.split(":", 1)[1], aprovar, user.get("id"))
             return _resposta(
@@ -409,3 +426,33 @@ def tratar_interacao(interacao):
             "⚠️ Não consegui enviar o código no privado agora. Abra suas "
             "DMs para o servidor e tente de novo em alguns minutos.")
     return _resposta("⚠️ Formulário de cadastro não reconhecido.")
+
+
+def listar_pedidos_painel(status="aguardando_aprovacao", limite=100):
+    """Pedidos de cadastro para o painel (email mascarado, sem codigo)."""
+    status = str(status or "").strip()
+    with _con() as con:
+        if status:
+            rows = con.execute(
+                "SELECT * FROM cadastro_discord_pedidos WHERE status=? "
+                "ORDER BY criado_em DESC LIMIT ?",
+                (status, max(1, min(300, int(limite))))).fetchall()
+        else:
+            rows = con.execute(
+                "SELECT * FROM cadastro_discord_pedidos "
+                "ORDER BY criado_em DESC LIMIT ?",
+                (max(1, min(300, int(limite))),)).fetchall()
+        contagens = {r["status"]: r["c"] for r in con.execute(
+            "SELECT status, COUNT(*) c FROM cadastro_discord_pedidos "
+            "GROUP BY status").fetchall()}
+    return {
+        "pedidos": [{
+            "id": r["id"], "tipo": r["tipo"], "nick": r["nick"],
+            "email_mascarado": _mascarar_email(r["email"]),
+            "servidor": r["servidor"], "cargo": r["cargo"],
+            "discord_nick": r["discord_nick"], "status": r["status"],
+            "conta_id": r["conta_id"], "criado_em": r["criado_em"],
+            "atualizado_em": r["atualizado_em"],
+        } for r in rows],
+        "contagens": contagens,
+    }

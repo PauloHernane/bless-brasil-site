@@ -120,7 +120,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
 
 <script>
 let CSRF=null, D=null, ABA='monitor', RECRUT=null, STREAM=null, PONTO=null, PONTO_PERIODO='semana';
-let EU=null, MON=null, ADM=null;
+let EU=null, MON=null, ADM=null, CONTAS=null, CONTA_FILTRO='', CONTA_BUSCA='';
 function pode(p){const ps=(EU&&EU.permissoes)||[];return ps.includes('*')||ps.includes(p)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -166,7 +166,8 @@ async function sair(){await api('/api/logout','POST',{});location.reload()}
 async function carregar(){
   try{D=await api('/api/resumo');
     MON=await api('/api/monitor-geral').catch(()=>null);
-    ADM=pode('admin.gerenciar')?await api('/api/admin/usuarios').catch(()=>null):null;
+    ADM=(pode('admin.gerenciar')||pode('admin.aprovar'))?await api('/api/admin/usuarios').catch(()=>null):null;
+    CONTAS=pode('contas.ver')?await api('/api/contas'+(CONTA_FILTRO||CONTA_BUSCA?('?status='+encodeURIComponent(CONTA_FILTRO)+'&busca='+encodeURIComponent(CONTA_BUSCA)):'' )).catch(()=>null):null;
     RECRUT=await api('/api/recrutamento').catch(()=>null);
     STREAM=await api('/api/streamers').catch(()=>null);
     PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);
@@ -174,7 +175,7 @@ async function carregar(){
   catch(e){aviso(e.message);sessao()}
 }
 function montarAbas(){
-  const cats=D.categorias.filter(c=>c.id!=='administracao'||pode('admin.gerenciar'));
+  const cats=D.categorias.filter(c=>(c.id!=='administracao'||pode('admin.gerenciar')||pode('admin.aprovar'))&&(c.id!=='liberacao'||pode('contas.ver')));
   if(!cats.some(c=>c.id===ABA))ABA='monitor';
   $('abas').innerHTML=cats.map(c=>
     `<button class="${ABA===c.id?'ativo':''}" onclick="ABA='${c.id}';montarAbas();render()">${c.icone} ${esc(c.nome)}</button>`).join('');
@@ -227,6 +228,7 @@ function tabelaJogadores(comAcoes){comAcoes=comAcoes&&pode('cidade.acoes');
 function render(){
   if(ABA==='monitor'){$('conteudo').innerHTML=renderMonitor();return}
   if(ABA==='administracao'){$('conteudo').innerHTML=renderAdmin();return}
+  if(ABA==='liberacao'){$('conteudo').innerHTML=renderLiberacao();return}
   const s=D.servidor,r=D.recursos||{},q=D.sqlite||{};
   const online=D.ponte?D.ponte.online:(s.players??0);
   let h='';
@@ -547,7 +549,7 @@ function renderMonitor(){
   return h;
 }
 function renderAdmin(){
-  if(!pode('admin.gerenciar'))return '<div class="card">🔒 Somente o fundador gerencia administradores.</div>';
+  if(!pode('admin.gerenciar')&&!pode('admin.aprovar'))return '<div class="card">🔒 Somente a administração alta gerencia administradores.</div>';
   const usuarios=(ADM&&ADM.usuarios)||[],sessoes=(ADM&&ADM.sessoes)||[],aud=(ADM&&ADM.auditoria)||[];
   return `<h2>👑 Administração</h2>
   <p class="mut">Contas com login próprio, papéis e permissões. Senha mínima de 6 caracteres,
@@ -564,7 +566,19 @@ function renderAdmin(){
         <option value="fundador">Fundador — tudo</option>
       </select>
     </div>
-    <button class="acao" onclick="criarAdmin()">CRIAR ADMINISTRADOR</button></div>
+    ${pode('admin.gerenciar')
+      ?'<button class="acao" onclick="criarAdmin()">CRIAR ADMINISTRADOR</button>'
+      :'<button class="acao" onclick="solicitarAdmin()">SOLICITAR NOVO ADMINISTRADOR</button><p class="mut">Você é administração alta: o pedido fica pendente e outro da administração alta aprova (você não aprova o próprio pedido).</p>'}
+    </div>
+  <div class="card"><h3>⏳ Pedidos de novo administrador (${((ADM.pedidos||{}).contagens||{}).pendentes||0} pendentes)</h3>
+    ${(((ADM.pedidos||{}).pedidos)||[]).map(p=>`<p><b>${esc(p.login)}</b> · ${esc(p.nome)} · papel ${esc(p.papel)} · solicitado por ${esc(p.solicitado_por)} · ${quando(p.criado_em)}
+      <button class="acao" onclick="decidirPedido(${p.id},true)">✅ Aprovar</button>
+      <button class="acao perigo" onclick="decidirPedido(${p.id},false)">❌ Recusar</button></p>`).join('')||'<p class="mut">Nenhum pedido pendente.</p>'}</div>
+  <div class="card"><h3>📝 Cadastros de administração do Discord aguardando (${((ADM.pedidos_discord||{}).pedidos||[]).length})</h3>
+    <p class="mut">Só a administração alta aprova. Aprovando, o código vai no privado do candidato; a senha ele cria só no site.</p>
+    ${(((ADM.pedidos_discord||{}).pedidos)||[]).map(p=>`<p><b>${esc(p.nick)}</b> · ${esc(p.email_mascarado)} · servidor ${esc(p.servidor)} · cargo ${esc(p.cargo||'-')} · Discord ${esc(p.discord_nick||'-')} · ${quando(p.criado_em)}
+      <button class="acao" onclick="decidirDiscord('${esc(p.id)}',true)">✅ Aprovar e enviar código</button>
+      <button class="acao perigo" onclick="decidirDiscord('${esc(p.id)}',false)">❌ Recusar</button></p>`).join('')||'<p class="mut">Nenhum cadastro aguardando.</p>'}</div>
   <div class="card"><h3>👥 Administradores (${usuarios.length})</h3>
     <table><tr><th>Login</th><th>Papel</th><th>Status</th><th>Sessões</th><th>Último login</th><th>Ações</th></tr>
     ${usuarios.map(u=>`<tr><td><b>${esc(u.login)}</b><br><span class="mut">${esc(u.nome)}</span></td>
@@ -630,6 +644,122 @@ async function trocarMinhaSenha(){
     aviso('✅ Senha trocada');sessao()}
   catch(e){aviso('⚠️ '+e.message)}
 }
+
+function renderLiberacao(){
+  if(!pode('contas.ver'))return '<div class="card">🔒 Sem permissão para ver contas.</div>';
+  const c=(CONTAS&&CONTAS.contagens)||{}, contas=(CONTAS&&CONTAS.contas)||[], aud=(CONTAS&&CONTAS.auditoria)||[];
+  const ger=pode('contas.gerenciar');
+  const tag=st=>st==='ATIVA'?'<span class="tag ok-tag">aprovada</span>':st==='BLOQUEADA'?'<span class="tag critica">bloqueada</span>':'<span class="tag media">pendente</span>';
+  return `<h2>🔓 Liberação de Contas — nick e senha</h2>
+  <p class="mut">Player cria a conta no site e o acesso é <b>liberado direto</b> (aprovada). Aqui a administração vê e gerencia a conta do player.
+  A <b>senha atual nunca aparece</b> (só existe como hash): para ajudar, gere senha temporária ou código de reset e entregue no privado.</p>
+  <div class="grid">
+    <div class="card"><div class="num">${c.pendentes??'—'}</div>⏳ pendentes</div>
+    <div class="card"><div class="num">${c.aprovadas??'—'}</div>✅ aprovadas</div>
+    <div class="card"><div class="num">${c.bloqueadas??'—'}</div>🚫 bloqueadas</div>
+    <div class="card"><div class="num">${c.aparelhos_pendentes??'—'}</div>📱 aparelhos aguardando</div>
+    <div class="card"><div class="num">${c.pedidos_recuperacao_abertos??'—'}</div>🆘 pedidos de recuperação</div>
+  </div>
+  <div class="card"><div class="linha">
+    <select id="conta-filtro" onchange="CONTA_FILTRO=this.value;carregar()">
+      <option value="" ${!CONTA_FILTRO?'selected':''}>Todas</option>
+      <option value="PENDENTE" ${CONTA_FILTRO==='PENDENTE'?'selected':''}>Pendentes</option>
+      <option value="ATIVA" ${CONTA_FILTRO==='ATIVA'?'selected':''}>Aprovadas</option>
+      <option value="BLOQUEADA" ${CONTA_FILTRO==='BLOQUEADA'?'selected':''}>Bloqueadas</option>
+    </select>
+    <input id="conta-busca" placeholder="Buscar nick, email ou código da conta" value="${esc(CONTA_BUSCA)}">
+    <button class="acao sec" onclick="CONTA_BUSCA=$('conta-busca').value;carregar()">Buscar</button>
+  </div></div>
+  <div class="card"><h3>👥 Contas (${contas.length})</h3>
+  <table><tr><th>Nick / conta</th><th>Status</th><th>Papel</th><th>Sessões / aparelhos</th><th>Último login</th><th>Ações</th></tr>
+  ${contas.map(u=>`<tr><td><b>${esc(u.nick)}</b><br><span class="mut">${esc(u.email)} · ${esc(u.servidor_principal_nome)} · ${esc(u.id)}</span>
+    ${(u.perfis||[]).map(p=>`<br><span class="mut">${esc(p.servidor_nome)}: ${esc(p.nick)}</span>`).join('')}
+    ${u.senha_temporaria?'<br><span class="mut">senha temporária ativa</span>':''}
+    ${u.status_motivo?`<br><span class="mut">motivo: ${esc(u.status_motivo)}</span>`:''}</td>
+    <td>${tag(u.status)}</td><td>${esc(u.papel)}</td>
+    <td>${u.sessoes_ativas} sessão(ões)<br><span class="mut">${u.aparelhos_confiaveis} aparelho(s) confiável(is)${u.aparelhos_pendentes?` · ${u.aparelhos_pendentes} pendente(s)`:''}</span></td>
+    <td>${quando(u.ultimo_login_em)}</td>
+    <td>${ger?`
+      ${u.status!=='ATIVA'?`<button class="acao" onclick="contaStatus('${u.id}','ATIVA','${esc(u.nick)}')">✅ Liberar</button>`:''}
+      ${u.status!=='PENDENTE'?`<button class="acao sec" onclick="contaStatus('${u.id}','PENDENTE','${esc(u.nick)}')">⏳ Pendente</button>`:''}
+      ${u.status!=='BLOQUEADA'?`<button class="acao perigo" onclick="contaStatus('${u.id}','BLOQUEADA','${esc(u.nick)}')">🚫 Bloquear</button>`:''}
+      <button class="acao sec" onclick="contaPapel('${u.id}','${esc(u.nick)}')">Papel</button>
+      <button class="acao sec" onclick="contaReset('${u.id}','${esc(u.nick)}')">Senha temporária</button>
+      <button class="acao sec" onclick="contaCodigoReset('${u.id}','${esc(u.nick)}')">Código de reset</button>
+      <button class="acao sec" onclick="contaRevogar('${u.id}','sessoes','${esc(u.nick)}')">Revogar sessões</button>
+      <button class="acao sec" onclick="contaRevogar('${u.id}','aparelhos','${esc(u.nick)}')">Revogar aparelhos</button>
+      <button class="acao sec" onclick="contaDetalhe('${u.id}')">Ver conta</button>`
+      :`<button class="acao sec" onclick="contaDetalhe('${u.id}')">Ver conta</button><br><span class="mut">só administração alta altera</span>`}
+    </td></tr>`).join('')||'<tr><td colspan="6" class="mut">Nenhuma conta neste filtro.</td></tr>'}
+  </table></div>
+  <div class="card" id="conta-detalhe"><h3>👤 Conta do player</h3><p class="mut">Toque em “Ver conta” para abrir perfil, sessões, aparelhos e auditoria.</p></div>
+  <div class="card"><h3>📜 Auditoria das contas</h3>
+    <pre>${esc(aud.map(a=>quando(a.hora)+' · '+a.ator+' · '+a.evento+' · '+(a.nick||a.conta_id)+' · '+a.detalhe).join('\n')||'Sem registros.')}</pre></div>`;
+}
+async function contaStatus(id,status,nick){
+  const motivo=status==='ATIVA'?'':prompt('Motivo ('+nick+' → '+status+'):','');
+  if(motivo===null)return;
+  if(!confirm('Confirmar '+nick+' → '+status+'? Sessões são revogadas se não for liberação.'))return;
+  try{await api('/api/contas/status','POST',{conta_id:id,status,motivo:motivo||''});
+    aviso('✅ '+nick+' agora está '+status);carregar()}catch(e){aviso('⚠️ '+e.message)}
+}
+async function contaPapel(id,nick){
+  const papel=prompt('Papel de '+nick+': jogador, moderador, administrador ou fundador','jogador');
+  if(!papel)return;
+  try{await api('/api/contas/papel','POST',{conta_id:id,papel:papel.trim().toLowerCase()});
+    aviso('✅ Papel de '+nick+' atualizado');carregar()}catch(e){aviso('⚠️ '+e.message)}
+}
+async function contaReset(id,nick){
+  if(!confirm('Gerar senha temporária para '+nick+'? A senha atual dele para de valer e as sessões são revogadas.'))return;
+  try{const r=await api('/api/contas/reset-senha','POST',{conta_id:id});
+    prompt('Senha temporária de '+nick+' (entregue só no privado do dono; aparece uma vez):',r.senha_temporaria);
+    carregar()}catch(e){aviso('⚠️ '+e.message)}
+}
+async function contaCodigoReset(id,nick){
+  try{const r=await api('/api/contas/codigo-reset','POST',{conta_id:id});
+    prompt('Código de reset de '+nick+' (30 min, entregue só no privado do dono):',r.codigo_reset);
+  }catch(e){aviso('⚠️ '+e.message)}
+}
+async function contaRevogar(id,tipo,nick){
+  if(!confirm('Revogar '+tipo+' de '+nick+'?'))return;
+  try{const r=await api('/api/contas/revogar-'+tipo,'POST',{conta_id:id});
+    aviso('✅ Revogado: '+JSON.stringify(r));carregar()}catch(e){aviso('⚠️ '+e.message)}
+}
+async function contaDetalhe(id){
+  try{const u=await api('/api/contas/detalhe?id='+encodeURIComponent(id));
+    $('conta-detalhe').innerHTML=`<h3>👤 ${esc(u.nick)} — ${esc(u.status_rotulo)} · ${esc(u.papel)}</h3>
+    <p class="mut">${esc(u.email)} · servidor ${esc(u.servidor_principal_nome)} · criada ${quando(u.criado_em)} · último login ${quando(u.ultimo_login_em)}</p>
+    ${(u.perfis||[]).map(p=>`<p><b>${esc(p.servidor_nome)}:</b> ${esc(p.nick)} · 💎 ${(p.diamantes||{}).saldo??0} · processos ${(p.processos||[]).length} · tickets ${(p.tickets||[]).length}</p>`).join('')}
+    <p><b>Sessões:</b> ${(u.sessoes||[]).map(s=>esc(s.tipo)+(s.servidor?' '+esc(s.servidor):'')+' desde '+quando(s.criado_em)).join(' · ')||'nenhuma'}</p>
+    <p><b>Aparelhos:</b> ${(u.aparelhos||[]).map(d=>esc(d.nome)+' ('+esc(d.status)+')'+(d.status==='pendente'&&pode('contas.gerenciar')?` <button class="acao sec" onclick="liberarAparelho('${u.id}','${d.id}')">Liberar aparelho</button>`:'')).join(' · ')||'nenhum'}</p>
+    <pre>${esc((u.auditoria||[]).map(a=>quando(a.hora)+' · '+a.ator+' · '+a.evento+' · '+a.detalhe).join('\n')||'Sem auditoria.')}</pre>`;
+    $('conta-detalhe').scrollIntoView({behavior:'smooth'});
+  }catch(e){aviso('⚠️ '+e.message)}
+}
+async function liberarAparelho(contaId,dispId){
+  try{await api('/api/contas/liberar-aparelho','POST',{conta_id:contaId,dispositivo_id:dispId});
+    aviso('✅ Aparelho liberado');carregar()}catch(e){aviso('⚠️ '+e.message)}
+}
+async function solicitarAdmin(){
+  try{const r=await api('/api/admin/pedidos/criar','POST',{
+      login:$('adm-login').value,nome:$('adm-nome').value,
+      senha:$('adm-senha').value,papel:$('adm-papel').value});
+    aviso('⏳ Pedido de '+r.pedido.login+' aguardando aprovação da administração alta');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function decidirPedido(id,aprovar){
+  if(!confirm((aprovar?'Aprovar':'Recusar')+' este novo administrador?'))return;
+  try{await api('/api/admin/pedidos/decidir','POST',{id,aprovar});
+    aviso(aprovar?'✅ Administrador aprovado':'❌ Pedido recusado');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function decidirDiscord(id,aprovar){
+  if(!confirm((aprovar?'Aprovar e enviar código no privado':'Recusar')+' este cadastro do Discord?'))return;
+  try{await api('/api/admin/pedidos-discord/decidir','POST',{id,aprovar});
+    aviso(aprovar?'✅ Aprovado; código enviado no privado':'❌ Recusado');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+
 
 sessao();
 setInterval(()=>{if(D&&!$('app').classList.contains('oculto'))carregar()},30000);
