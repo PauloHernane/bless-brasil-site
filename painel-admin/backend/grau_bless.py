@@ -133,6 +133,13 @@ def _con():
     CREATE TABLE IF NOT EXISTS salas_membros (
         codigo TEXT NOT NULL, nick TEXT NOT NULL, entrou_em INTEGER NOT NULL,
         PRIMARY KEY (codigo, nick));
+    CREATE TABLE IF NOT EXISTS encontros_interesses (
+        nick TEXT NOT NULL, encontro TEXT NOT NULL, dia TEXT NOT NULL,
+        criado_em INTEGER NOT NULL, PRIMARY KEY (nick, encontro, dia));
+    CREATE TABLE IF NOT EXISTS desafios_progresso_apk (
+        nick TEXT NOT NULL, dia TEXT NOT NULL, desafio TEXT NOT NULL,
+        feito INTEGER NOT NULL, atualizado_em INTEGER NOT NULL,
+        PRIMARY KEY (nick, dia, desafio));
     """)
     return con
 
@@ -164,7 +171,20 @@ def garagem_catalogo(nick=None, veiculo=None):
          "opcoes": [{"opcao": ok, "nome": ov[0], "preco": ov[1]}
                     for ok, ov in v[1].items()]}
         for k, v in GARAGEM.items()],
-        "moeda": "R$ jogo"}
+        "moeda": "R$ jogo",
+        # Formato do APK v40 (GET /apk/grau/garagem): lista de veiculos
+        # escolhiveis; a tunagem paga continua em "categorias".
+        "garagem": [
+            {"nome": "Sultan rebaixado",
+             "descricao": "Grau e encontro - favorito da cidade"},
+            {"nome": "Elegy de drift",
+             "descricao": "Curva e manobra no Modo Grau"},
+            {"nome": "Buffalo classico",
+             "descricao": "Passeio em Brasilia"},
+            {"nome": "Moto esportiva",
+             "descricao": "Entrega e fuga rapida"},
+            {"nome": "Caminhonete de trabalho",
+             "descricao": "Servico e carga"}]}
     if nick:
         import json as _json
         with _trava, _con() as con:
@@ -215,6 +235,33 @@ def garagem_pedido(nick, veiculo="", itens=None):
             "status": "PENDENTE_APLICAR", "config": config,
             "aviso": "Pedido na fila; a Garagem Bless aplica no veiculo "
                      "dentro do jogo (debito pelo gamemode)."}
+
+
+def garagem_escolher(nick, veiculo=""):
+    """Alias APK v40 (POST /apk/grau/garagem/escolher): escolher o
+    veiculo da garagem, sem cobranca nem pedido. Salva a escolha na
+    config do nick; tunagem paga continua via garagem_pedido."""
+    import json as _json
+    nick = _nick(nick)
+    veiculo = str(veiculo or "").strip()[:60]
+    if not veiculo:
+        raise ValueError("informe o veiculo")
+    agora = int(time.time())
+    with _trava, _con() as con:
+        r = con.execute("SELECT config FROM garagem_config WHERE nick=? "
+                        "COLLATE NOCASE AND veiculo='padrao'",
+                        (nick,)).fetchone()
+        config = _json.loads(r["config"]) if r else {}
+        config["veiculo_escolhido"] = veiculo
+        con.execute("INSERT INTO garagem_config VALUES(?,?,?,?) "
+                    "ON CONFLICT(nick,veiculo) DO UPDATE SET "
+                    "config=excluded.config, "
+                    "atualizado_em=excluded.atualizado_em",
+                    (nick, "padrao", _json.dumps(config), agora))
+    return {"ok": True, "nick": nick, "veiculo": veiculo,
+            "config": config,
+            "aviso": "Veiculo salvo na garagem; vale na proxima "
+                     "entrada na cidade."}
 
 
 def garagem_fila():
@@ -378,6 +425,34 @@ def encontro_entrar(nick, codigo):
             "membros": membros, "ja_estava": cur.rowcount == 0}
 
 
+def encontro_interesse(nick, encontro):
+    """Alias APK v40 (POST /apk/grau/encontros/interesse): o APK manda
+    o titulo do encontro. Se ele existe no painel, entra nele; se nao,
+    registra o interesse do dia sem inventar encontro nem progresso."""
+    nick = _nick(nick)
+    alvo = str(encontro or "").strip()[:80]
+    if not alvo:
+        raise ValueError("informe o encontro")
+    agora = int(time.time())
+    with _trava, _con() as con:
+        r = con.execute(
+            "SELECT codigo FROM encontros WHERE codigo=? OR "
+            "titulo=? COLLATE NOCASE ORDER BY quando LIMIT 1",
+            (alvo.upper(), alvo)).fetchone()
+    if r:
+        resultado = encontro_entrar(nick, r["codigo"])
+        resultado["interesse"] = True
+        resultado["entrou"] = True
+        return resultado
+    with _trava, _con() as con:
+        con.execute("INSERT OR IGNORE INTO encontros_interesses "
+                    "VALUES(?,?,?,?)", (nick, alvo, _hoje(agora), agora))
+    return {"ok": True, "nick": nick, "encontro": alvo,
+            "interesse": True, "entrou": False,
+            "aviso": "Interesse registrado; esse encontro ainda nao "
+                     "esta criado no painel."}
+
+
 def encontros_listar(limite=30, agora=None):
     agora = int(agora or time.time())
     limite = max(1, min(100, int(limite or 30)))
@@ -472,6 +547,45 @@ def desafio_resgatar(nick, desafio, agora=None):
             "recompensa": {"tipo": alvo[5], "quantidade": alvo[6]},
             "status": "PENDENTE_ENTREGA",
             "aviso": "Recompensa na fila; entrega dentro do jogo."}
+
+
+def desafio_progresso_apk(nick, desafio, agora=None):
+    """Alias APK v40 (POST /apk/grau/desafios/progresso): o APK manda
+    'nome|dia|true|false' ao marcar o desafio no aparelho. Registra o
+    progresso marcado; a recompensa so sai pelo resgate com a meta
+    real atingida (anti-fraude do desafio_resgatar continua valendo)."""
+    nick = _nick(nick)
+    agora = int(agora or time.time())
+    dia = _hoje(agora)
+    partes = [p.strip() for p in str(desafio or "").split("|")]
+    nome = partes[0][:80] if partes else ""
+    if not nome:
+        raise ValueError("informe o desafio")
+    feito = True
+    if len(partes) >= 3:
+        feito = partes[2].lower() in ("true", "1", "sim", "feito")
+    alvo = next((d for d in _desafios_do_dia(dia)
+                 if d[0] == nome or d[1].lower() == nome.lower()), None)
+    chave = alvo[0] if alvo else nome
+    with _trava, _con() as con:
+        con.execute("INSERT INTO desafios_progresso_apk VALUES(?,?,?,?,?) "
+                    "ON CONFLICT(nick,dia,desafio) DO UPDATE SET "
+                    "feito=excluded.feito, "
+                    "atualizado_em=excluded.atualizado_em",
+                    (nick, dia, chave, 1 if feito else 0, agora))
+    resultado = {"ok": True, "nick": nick, "dia": dia,
+                 "desafio": chave, "nome": alvo[1] if alvo else nome,
+                 "feito": feito, "resgate": None}
+    if feito and alvo:
+        try:
+            resultado["resgate"] = desafio_resgatar(nick, alvo[0], agora)
+        except ValueError as exc:
+            resultado["aviso"] = ("Progresso registrado; recompensa "
+                                  "pendente: " + str(exc))
+    elif feito:
+        resultado["aviso"] = ("Progresso registrado; desafio fora da "
+                              "rotacao de hoje, sem recompensa.")
+    return resultado
 
 
 def recompensas_fila():

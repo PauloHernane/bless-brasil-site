@@ -826,20 +826,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, mecanica.catalogo(), extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
-        if rota in ("/apk/garagem", "/apk/grau/ranking", "/apk/encontros",
-                    "/apk/desafios-diarios", "/apk/sala-privada"):
+        # Aliases /apk/grau/*: rotas que o APK v40 (build 189) chama.
+        if rota in ("/apk/garagem", "/apk/grau/garagem",
+                    "/apk/grau/ranking", "/apk/encontros",
+                    "/apk/grau/encontros", "/apk/desafios-diarios",
+                    "/apk/grau/desafios", "/apk/sala-privada"):
             import grau_bless
             qs = parse_qs(urlparse(self.path).query)
             q = lambda k, d=None: (qs.get(k) or [d])[0]
             try:
-                if rota == "/apk/garagem":
+                if rota in ("/apk/garagem", "/apk/grau/garagem"):
                     dados = grau_bless.garagem_catalogo(q("nick"), q("veiculo"))
                 elif rota == "/apk/grau/ranking":
                     dados = grau_bless.grau_ranking(q("periodo", "dia"),
                                                     q("limite", 20))
-                elif rota == "/apk/encontros":
+                elif rota in ("/apk/encontros", "/apk/grau/encontros"):
                     dados = grau_bless.encontros_listar(q("limite", 30))
-                elif rota == "/apk/desafios-diarios":
+                elif rota in ("/apk/desafios-diarios", "/apk/grau/desafios"):
                     dados = grau_bless.desafios_diarios(q("nick"))
                 else:
                     dados = grau_bless.sala_info(q("codigo", ""))
@@ -1144,16 +1147,25 @@ class Handler(BaseHTTPRequestHandler):
             auditoria("economia", rota)
             return self.responder(200, resultado)
 
+        # Aliases POST /apk/grau/* do APK v40: garagem/escolher,
+        # encontros/interesse, desafios/progresso, sala/criar|entrar.
         if rota in ("/apk/garagem", "/apk/garagem/pedido",
+                    "/apk/grau/garagem/escolher",
                     "/apk/grau/pontos", "/apk/encontros",
                     "/apk/encontros/entrar",
+                    "/apk/grau/encontros/interesse",
                     "/apk/desafios-diarios/resgatar",
+                    "/apk/grau/desafios/progresso",
                     "/apk/sala-privada", "/apk/sala-privada/criar",
-                    "/apk/sala-privada/entrar"):
+                    "/apk/sala-privada/entrar",
+                    "/apk/grau/sala/criar", "/apk/grau/sala/entrar"):
             import grau_bless
             dados = self.corpo_json()
             try:
-                if rota.startswith("/apk/garagem"):
+                if rota == "/apk/grau/garagem/escolher":
+                    resultado = grau_bless.garagem_escolher(
+                        dados.get("nick"), dados.get("veiculo", ""))
+                elif rota.startswith("/apk/garagem"):
                     resultado = grau_bless.garagem_pedido(
                         dados.get("nick"), dados.get("veiculo", ""),
                         dados.get("itens"))
@@ -1170,10 +1182,19 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/apk/encontros/entrar":
                     resultado = grau_bless.encontro_entrar(
                         dados.get("nick"), dados.get("codigo"))
+                elif rota == "/apk/grau/encontros/interesse":
+                    resultado = grau_bless.encontro_interesse(
+                        dados.get("nick"),
+                        dados.get("encontro") or dados.get("codigo")
+                        or dados.get("titulo", ""))
                 elif rota == "/apk/desafios-diarios/resgatar":
                     resultado = grau_bless.desafio_resgatar(
                         dados.get("nick"), dados.get("desafio"))
-                elif rota == "/apk/sala-privada/entrar":
+                elif rota == "/apk/grau/desafios/progresso":
+                    resultado = grau_bless.desafio_progresso_apk(
+                        dados.get("nick"), dados.get("desafio", ""))
+                elif rota in ("/apk/sala-privada/entrar",
+                              "/apk/grau/sala/entrar"):
                     resultado = grau_bless.sala_entrar(
                         dados.get("nick"), dados.get("codigo"))
                 else:
