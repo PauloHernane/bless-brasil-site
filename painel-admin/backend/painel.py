@@ -658,6 +658,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_manutencao": True,
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
+                "autonomia_monitor": True,
+                "autonomia_recuperacao_segura": True,
                 "apk_manutencao_privado_fundador": True,
                 "lari_ia_maior": True,
                 "lari_somente_paulo": True,
@@ -1051,6 +1053,11 @@ if __name__ == "__main__":
             manutencao_ia.iniciar()
             import corretor_bots
             corretor_bots.iniciar()
+            import autonomia
+            autonomia.OPTIK = optik if OPT_KEY else None
+            autonomia.SAMP_INFO = samp_info
+            autonomia.AUDITAR = auditoria
+            autonomia.iniciar()
             import jornal_bless
             jornal_bless.iniciar(
                 escritor_jogo=optik_write if OPT_KEY else None,
