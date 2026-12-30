@@ -12,11 +12,11 @@
   "cacheSize": 929761368,
   "cacheUrl": "https://drive.usercontent.google.com/download?id=1MLVHH4RM8Fx45TG89ccc8KVsDX2JI8dY&export=download&confirm=t",
   "cacheVersion": 1,
-  "dataSha256": "603abcd579106eb1cec10bc88e7f35b7abadde662ca35943c68bc3690e9ff87e",
-  "dataUrl": "https://drive.usercontent.google.com/download?id=1rJMi89uRtnfDv7a1ESqG39DWDF8YKaHV&export=download&confirm=t",
-  "dataVersion": 2,
+  "dataSha256": "e5c7deb9f3fa201a0cf003e350d23b63159c135e10fc237d4b6db3dbba6e1827",
+  "dataUrl": "https://drive.usercontent.google.com/download?id=1Gf7b8z0pHQHA8JWrULiOrD3ftN2kNyTf&export=download&confirm=t",
+  "dataVersion": 3,
   "mandatory": false,
-  "notes": "Cache e dados da cidade disponiveis para baixar pelo app.",
+  "notes": "Dados da cidade v3: corrige crash ao entrar (arquivos SAMP). Toque em ATUALIZAR no app.",
   "versionCode": 114,
   "versionName": "build_1.0.9"
 }
