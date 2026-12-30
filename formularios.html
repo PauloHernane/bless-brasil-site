@@ -1,27 +1,103 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Formulários Bless Brasil Roleplay</title>
-<style>body{margin:0;font-family:Arial;background:#070b1d;color:#fff}
-main{max-width:820px;margin:auto;padding:24px}.card{background:#111936;border:1px solid #33458f;border-radius:24px;padding:24px;margin:18px 0}
-h1{color:#f5c542}label{display:block;margin:16px 0 6px;font-weight:bold}
-input,select,textarea{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:1px solid #465aa0;background:#0b1026;color:#fff}
-button{width:100%;padding:16px;border:0;border-radius:16px;background:#22c55e;color:#fff;font-weight:bold;font-size:17px}
-small{color:#aab6ff}</style></head><body><main>
-<div class="card"><h1>📝 Formulário de Recrutamento</h1>
-<p>Bless Brasil Roleplay • Todas as organizações e facções</p>
-<p><small>Requisitos: nível 3, idade 16+, saber a Bíblia do RP, código Q e leis internas da organização. Somente líder, vice-líder e admin líder do servidor aprovam ou reprovam. Criador: Dggames</small></p></div>
+<title>Recrutamento por Organização | Bless Brasil</title>
+<meta name="description" content="Formulários de recrutamento das 18 organizações do Bless Brasil (servidor Brasília). Envie pelo Discord de Organizações ou por ticket. Nunca informe senha ou dados pessoais.">
+<style>
+:root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}
+main{max-width:980px;margin:auto;padding:22px}
+.hero{border:1px solid var(--line);border-radius:24px;padding:28px;background:linear-gradient(180deg,rgba(13,6,24,.45),rgba(13,6,24,.95)),url('fotos/bem-vindo-cidadao.jpg') center/cover}
+h1{color:var(--gold);margin:0 0 8px}h2{color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:18px 0}
+small,.mut{color:var(--mut)}
+.orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.org{border:1px solid var(--line);border-radius:16px;padding:16px;background:#140a26}
+.org h3{margin:6px 0}.org p{color:var(--mut);font-size:14px;margin:0 0 12px}
+a.btn,button{display:inline-block;padding:12px 18px;border:0;border-radius:14px;background:var(--ok);color:#fff;font-weight:800;text-decoration:none;cursor:pointer}
+a.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+label{display:block;margin:16px 0 6px;font-weight:700}
+input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:#0b0518;color:#fff}
+.galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.galeria figure{margin:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#140a26}
+.galeria img{width:100%;height:180px;object-fit:cover;display:block}
+.galeria figcaption{padding:10px 14px;color:var(--mut);font-size:14px}
+.aviso{border:1px solid var(--gold);border-radius:14px;padding:14px;color:#ffe9a8}
+</style></head><body><main>
+<div class="hero">
+<h1>📝 Recrutamento Bless Brasil</h1>
+<p>Servidor <b>Brasília</b> · Formulário por organização · 18 organizações</p>
+<p class="mut">Escolha sua organização, responda o formulário e envie no Discord de Organizações (canal de recrutamento da org) ou abra um ticket. Só líder, vice-líder e administração aprovam ou reprovam.</p>
+<p><a class="btn" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
+<a class="btn alt" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>
+<a class="btn alt" href="index.html">Site oficial</a></p>
+</div>
+
+<section class="card" id="organizacoes">
+<h2>Escolha sua organização</h2>
+<p class="mut">Toque em “Quero entrar” — o formulário já abre com a organização escolhida.</p>
+<div class="orgs" id="lista-orgs"></div>
+</section>
+
 <form class="card" id="form">
+<h2>Formulário de recrutamento</h2>
+<p class="aviso">🔐 <b>Nunca informe senha, CPF, endereço, telefone ou qualquer dado pessoal.</b> Só nick do jogo/Discord e respostas de roleplay. A equipe nunca pede senha.</p>
 <label>Organização ou facção</label><select id="org" required></select>
 <div id="perguntas"></div>
-<button type="submit">Enviar formulário</button>
-<p id="resultado"></p></form></main>
+<button type="submit">✅ Gerar formulário para enviar no Discord</button>
+<p id="resultado" aria-live="polite"></p>
+</form>
+
+<section class="card" id="midia">
+<h2>🎬 Mídia da cidade — Brasília</h2>
+<p class="mut">Artes e fotos oficiais já existentes do Bless Brasil. Vídeos e lives nos canais oficiais.</p>
+<div class="galeria">
+<figure><img src="fotos/bem-vindo-cidadao.jpg" alt="Bem-vindo cidadão — arte de Brasília" loading="lazy"><figcaption>Bem-vindo, cidadão</figcaption></figure>
+<figure><img src="fotos/tela-inicial-jogar.jpg" alt="Tela inicial jogar — arte de Brasília" loading="lazy"><figcaption>Tela inicial — JOGAR</figcaption></figure>
+<figure><img src="fotos/carregando-cidade.jpg" alt="Carregando a cidade — arte de Brasília" loading="lazy"><figcaption>Carregando a cidade</figcaption></figure>
+<figure><img src="fotos/organizacoes.webp" alt="Organizações do Bless Brasil" loading="lazy"><figcaption>Organizações</figcaption></figure>
+<figure><img src="fotos/policia.webp" alt="Polícia na cidade" loading="lazy"><figcaption>Forças de segurança</figcaption></figure>
+<figure><img src="fotos/favela.webp" alt="Comunidades e territórios" loading="lazy"><figcaption>Comunidades e territórios</figcaption></figure>
+<figure><img src="fotos/capa-rp-mobile.jpg" alt="Roleplay mobile Bless Brasil" loading="lazy"><figcaption>Roleplay no celular</figcaption></figure>
+<figure><img src="fotos/capa-servidor-1.jpg" alt="Servidor Bless Brasil" loading="lazy"><figcaption>Servidor oficial</figcaption></figure>
+</div>
+<p style="margin-top:18px">
+<a class="btn" href="https://youtube.com/@BLESSBRASILBRASILOFICIAL" target="_blank" rel="noopener">▶️ YouTube oficial</a>
+<a class="btn alt" href="https://www.tiktok.com/@dggamesbrasiloficia" target="_blank" rel="noopener">🎵 TikTok oficial</a>
+<a class="btn alt" href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord Principal</a></p>
+</section>
+<p class="mut" style="text-align:center">Bless Brasil · Servidor Brasília · Recrutamento oficial pelo site e Discord</p>
+</main>
 <script>
-const orgs=["Prefeitura","Polícia Federal","Exército Brasileiro","Hospital","Bless News","Polícia Penal","SMT","Polícia Militar Municipal (PMM)","Bless Linhas Aéreas","Mecânica","Roxos","Verdes","Máfia da Colina","Máfia do Litoral"];
-document.getElementById("org").innerHTML=orgs.map(o=>`<option>${o}</option>`).join("");
+const ORGS=[
+["PREF","🏛️ Prefeitura","Governo da cidade"],
+["PF","🕵️ Polícia Federal","Investigações federais"],
+["EB","🎖️ Exército Brasileiro","Defesa e operações"],
+["HOSP","🏥 Hospital","Saúde e resgate"],
+["NEWS","📰 Bless News","Imprensa e Jornal News"],
+["PP","🚓 Polícia Penal","Custódia prisional"],
+["SMT","🚦 SMT","Trânsito da cidade"],
+["PMM","👮 Polícia Militar Municipal","Patrulhamento"],
+["BLA","✈️ Bless Linhas Aéreas","Aviação da cidade"],
+["MEC","🔧 Mecânica","Oficina oficial"],
+["ROXOS","🟣 Roxos","Facção de território"],
+["VERDES","🟢 Verdes","Facção de território"],
+["COLINA","⛰️ Máfia da Colina","Território e comunidade"],
+["LITORAL","🌊 Máfia do Litoral","Território e comércio"],
+["PCDF","🔎 PCDF","Polícia Civil do DF"],
+["PRF","🛣️ PRF","Rodovias federais"],
+["BOPE","💥 BOPE","Operações especiais"],
+["CBMDF","🚒 Bombeiros (CBMDF)","Resgate e incêndios"]];
+const sel=document.getElementById("org");
+sel.innerHTML=ORGS.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");
+document.getElementById("lista-orgs").innerHTML=ORGS.map(o=>
+`<div class="org"><h3>${o[1]}</h3><p>${o[2]}</p><a class="btn" href="formularios.html?org=${o[0]}#form">Quero entrar</a></div>`).join("");
+const pedida=new URLSearchParams(location.search).get("org");
+if(pedida&&ORGS.some(o=>o[0]===pedida.toUpperCase()))sel.value=pedida.toUpperCase();
 const perguntas=[
-"Qual seu nome comum no Discord e no jogo?",
+"Qual seu nick no jogo e no Discord? (só nick, sem dados pessoais)",
 "Qual nome e sobrenome do seu personagem?",
-"Qual idade do personagem e sua idade real?",
+"Qual a idade do personagem? (idade do personagem, não a sua)",
 "Qual seu nível na cidade e há quanto tempo joga RP?",
 "Quais horários você joga e quantas horas por dia?",
 "O que é Roleplay para você?",
@@ -35,17 +111,22 @@ const perguntas=[
 "O que você faz se um líder mandar quebrar uma lei RP?",
 "Como você age em uma abordagem ou ação da organização?",
 "Você sabe usar rádio, bate-ponto e tablet da organização? Explique.",
-"Você já foi punido ou expulso de alguma organização? Conte a verdade.",
+"Você já foi punido ou expulso de alguma organização no jogo? Conte a verdade.",
 "Como você trata um player novo que errou sem querer?",
 "Qual sua meta dentro da organização em 21 dias de gestão?",
 "Você aceita seguir hierarquia, leis RP, código Q e avaliação da equipe?"];
 document.getElementById("perguntas").innerHTML=perguntas.map((p,i)=>
-`<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}"></textarea>`).join("");
-document.getElementById("form").onsubmit=e=>{e.preventDefault();
+`<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}" maxlength="1500"></textarea>`).join("");
+document.getElementById("form").onsubmit=async e=>{e.preventDefault();
+const org=ORGS.find(o=>o[0]===sel.value);
 const protocolo="BBR-REC-"+Math.random().toString(36).slice(2,8).toUpperCase();
-const respostas=[...new FormData(e.target).entries()].map(([k,v],i)=>`${i+1}. ${v}`).join("\n");
-const texto=`FORMULÁRIO ${document.getElementById("org").value}\nProtocolo: ${protocolo}\n${respostas}`;
-navigator.clipboard&&navigator.clipboard.writeText(texto);
+const respostas=[...new FormData(e.target).entries()].map(([k,v],i)=>`${i+1}. ${perguntas[i]}\n${String(v).trim()}`).join("\n\n");
+const texto=`📝 RECRUTAMENTO ${org[1]} [${org[0]}]\nProtocolo: ${protocolo}\nServidor: Brasília\n\n${respostas}\n\n— Enviado pelo site oficial. Sem senha/dados pessoais.`;
+let copiado=false;
+try{await navigator.clipboard.writeText(texto);copiado=true;}catch(_){}
 document.getElementById("resultado").innerHTML=
-`✅ Formulário pronto. Protocolo <b>${protocolo}</b>. Respostas copiadas: cole no canal recrutar-players da sua organização no DC Organizações. <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH">Abrir DC Organizações</a>`;};
-</script></body></html>
+`✅ Formulário pronto. Protocolo <b>${protocolo}</b> — ${copiado?"respostas <b>copiadas</b>":"copie o texto abaixo"}. Cole no canal de <b>recrutamento da ${org[1]}</b> no <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a> ou abra um ticket no <a style="color:#f5c542" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>.<br><textarea readonly rows="10" style="margin-top:12px">${texto.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea>`;
+document.getElementById("resultado").scrollIntoView({behavior:"smooth"});};
+</script>
+<script src="patroa.js" defer></script>
+</body></html>
