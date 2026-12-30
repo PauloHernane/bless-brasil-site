@@ -658,6 +658,7 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_manutencao": True,
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
+                "doacoes_confirmadas": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -1128,6 +1129,11 @@ if __name__ == "__main__":
         time.sleep(5)
         try:
             import discord_painel
+            try:
+                discord_painel.registrar_comandos_doacoes()
+            except Exception as exc:
+                print(f"AVISO: comandos de doacoes nao registrados: "
+                      f"{type(exc).__name__}", flush=True)
             discord_painel.iniciar_agendador_recrutamento()
             discord_painel.iniciar_sincronizacao_tickets_jogo()
             discord_painel.iniciar_sincronizacao_ponto_jogo()

@@ -40,6 +40,7 @@ import avisos_admin
 import bot_manutencao
 import bate_ponto
 import corretor_bots
+import doacoes
 import ia_discord
 import instrucoes_ia
 import ia_hub
@@ -4177,6 +4178,46 @@ def tratar_comando(interacao):
         return resposta(lari.executar_ordem(
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
+    if nome in ("doacao-registrar", "doacao-confirmar", "doacao-meta",
+                "doacoes"):
+        # Doacoes: registrar fica pendente (nada anunciado); so a
+        # confirmacao da staff, apos conferir o recebimento, anuncia
+        # no canal de doacoes. Nunca CPF/comprovante/dado pessoal.
+        if nome == "doacoes":
+            return resposta("💜 **DOACOES — BLESS BRASIL**\n"
+                            + doacoes.texto_total_ranking(),
+                            ephemeral=False)
+        if not pode_varredura(interacao):
+            return resposta("🔒 Doacoes sao registradas/confirmadas "
+                            "somente pelo FUNDADOR/equipe admin.")
+        try:
+            if nome == "doacao-registrar":
+                d = doacoes.registrar(
+                    opts.get("nick"), opts.get("valor"),
+                    bool(opts.get("anonima")), ator)
+                auditar(ator, "doacao_registrar", d["codigo"])
+                return resposta(
+                    f"🧾 Doacao registrada como **pendente**: "
+                    f"`{d['codigo']}` — {d['nick']} — "
+                    f"{doacoes.formatar_reais(d['valor_centavos'])}"
+                    f"{' (anonima)' if d['anonima'] else ''}.\n"
+                    "Confira o recebimento e use "
+                    f"`/doacao-confirmar codigo:{d['codigo']}` "
+                    "para anunciar no canal de doacoes.")
+            if nome == "doacao-confirmar":
+                r = doacoes.confirmar(opts.get("codigo"), ator)
+                auditar(ator, "doacao_confirmar", r["codigo"])
+                if r["ja_confirmada"]:
+                    return resposta(f"ℹ️ `{r['codigo']}` ja estava "
+                                    "confirmada; nao anunciei de novo.")
+                return resposta(f"✅ Doacao `{r['codigo']}` confirmada "
+                                "e anunciada no canal 💜・doacoes.")
+            meta = doacoes.definir_meta(opts.get("valor"))
+            auditar(ator, "doacao_meta", str(meta))
+            return resposta("🎯 Meta de doacoes definida: "
+                            + doacoes.formatar_reais(meta))
+        except (ValueError, RuntimeError) as exc:
+            return resposta(f"⚠️ {exc}")
     if nome == "manutencao":
         if not pode_varredura(interacao):
             return resposta("🔒 A varredura é do FUNDADOR/equipe admin.")
@@ -5020,6 +5061,46 @@ def processar_anuncios_recrutamento(agora=None, poster=None):
 
 
 _AGENDADOR_INICIADO = False
+
+
+def registrar_comandos_doacoes():
+    """Registra /doacao-* e /doacoes na guild principal, sem apagar
+    comandos existentes (POST individual so dos que faltam)."""
+    def opt(nome, desc, tipo=3, obrig=True):
+        return {"name": nome, "description": desc[:100], "type": tipo,
+                "required": obrig}
+
+    comandos = [
+        {"name": "doacao-registrar", "type": 1, "dm_permission": False,
+         "default_member_permissions": "32",
+         "description": "Staff: registra doacao pendente (nao anuncia)",
+         "options": [opt("nick", "Nick do doador"),
+                     opt("valor", "Valor em reais", tipo=10),
+                     opt("anonima", "Anunciar sem nick", tipo=5,
+                         obrig=False)]},
+        {"name": "doacao-confirmar", "type": 1, "dm_permission": False,
+         "default_member_permissions": "32",
+         "description": "Staff: confirma recebimento e anuncia a doacao",
+         "options": [opt("codigo", "Codigo BBR-DOA-XXXXXX")]},
+        {"name": "doacao-meta", "type": 1, "dm_permission": False,
+         "default_member_permissions": "32",
+         "description": "Staff: define a meta de doacoes em reais",
+         "options": [opt("valor", "Meta em reais (0 apaga)", tipo=10)]},
+        {"name": "doacoes", "type": 1, "dm_permission": False,
+         "description": "Total, meta e ranking de doacoes confirmadas"},
+    ]
+    existentes = _discord_rest(
+        "GET", f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
+        None, "Doacoes: listar comandos") or []
+    nomes = {str(c.get("name")) for c in existentes}
+    for comando in comandos:
+        if comando["name"] not in nomes and len(nomes) < 100:
+            _discord_rest(
+                "POST",
+                f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
+                comando, "Doacoes: registrar comando")
+            nomes.add(comando["name"])
+    return sorted(nomes & {c["name"] for c in comandos})
 
 
 def iniciar_agendador_recrutamento():
