@@ -2,7 +2,7 @@
 
 Taxa: R$ 1 = 10 diamantes (`DIAMANTES_POR_REAL`). Doação confirmada
 credita automático na carteira do nick (servidor brasilia).
-Troca: 10 diamantes = R$ 10.000 do jogo.
+Troca: 10 diamantes = R$ 5.000 do jogo.
 
 Loja (diamantes): VIP Bronze 30d 100 · VIP Ouro 30d 200 · Skin 80 ·
 Carro esportivo 300 · Moto 150 · Kit arma 120 · Troca dinheiro 10.

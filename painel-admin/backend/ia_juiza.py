@@ -46,21 +46,21 @@ NUMERO_OK = re.compile(r"^BBR-PROC-\d{4}-[A-Z0-9]{6}$")
 # Leis conhecidas (sugestao): palavra-chave -> (crime, pena_min, multa).
 # Sobrescreva com IA_JUIZA_LEIS_JSON='{"chave":["Crime",30,10000]}'.
 LEIS_PADRAO = {
-    "rdm": ("RDM (matar sem motivo RP)", 60, 50000),
-    "matou sem motivo": ("RDM (matar sem motivo RP)", 60, 50000),
-    "homicidio": ("Homicidio", 60, 50000),
-    "assalto": ("Assalto", 45, 30000),
-    "roubou": ("Roubo", 45, 30000),
-    "furto": ("Furto", 30, 15000),
-    "anti-rp": ("Anti-RP", 30, 20000),
-    "anti rp": ("Anti-RP", 30, 20000),
-    "vdm": ("VDM (atropelar de proposito)", 45, 30000),
-    "atropelou": ("VDM (atropelar de proposito)", 45, 30000),
-    "cheat": ("Uso de cheat/hack", 180, 100000),
-    "hack": ("Uso de cheat/hack", 180, 100000),
-    "bug abuse": ("Abuso de bug", 60, 50000),
-    "ofensa": ("Ofensa/xingamento", 15, 5000),
-    "xingou": ("Ofensa/xingamento", 15, 5000),
+    "rdm": ("RDM (matar sem motivo RP)", 45, 5000),
+    "matou sem motivo": ("RDM (matar sem motivo RP)", 45, 5000),
+    "homicidio": ("Homicidio", 45, 5000),
+    "assalto": ("Assalto", 30, 3000),
+    "roubou": ("Roubo", 30, 3000),
+    "furto": ("Furto", 15, 1000),
+    "anti-rp": ("Anti-RP", 20, 1500),
+    "anti rp": ("Anti-RP", 20, 1500),
+    "vdm": ("VDM (atropelar de proposito)", 30, 2500),
+    "atropelou": ("VDM (atropelar de proposito)", 30, 2500),
+    "cheat": ("Uso de cheat/hack", 180, 10000),
+    "hack": ("Uso de cheat/hack", 180, 10000),
+    "bug abuse": ("Abuso de bug", 60, 5000),
+    "ofensa": ("Ofensa/xingamento", 10, 500),
+    "xingou": ("Ofensa/xingamento", 10, 500),
 }
 
 

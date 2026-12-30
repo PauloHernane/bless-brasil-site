@@ -3,7 +3,7 @@
 
 Taxa padrao (configuravel por DIAMANTES_POR_REAL): R$ 1 = 10 diamantes.
 Meta R$100 = 1.000 diamantes distribuidos. Troca padrao: 10 diamantes
-= R$ 10.000 do jogo (DIAMANTE_DINHEIRO_JOGO por diamante = 1000).
+= R$ 5.000 do jogo (1 diamante = R$500, auditoria economia).
 Ledger append-only por nick+servidor; saldo = soma. Pedidos de loja
 debitam na hora e ficam PENDENTE_ENTREGA ate gamemode/staff entregar.
 """
@@ -22,7 +22,7 @@ LOJA = {
     "carro_esportivo": ("Carro esportivo", 300),
     "moto": ("Moto", 150),
     "kit_arma": ("Kit arma (licenca)", 120),
-    "troca_dinheiro": ("Trocar 10 diamantes por R$ 10.000 do jogo", 10),
+    "troca_dinheiro": ("Trocar 10 diamantes por R$ 5.000 do jogo", 10),
 }
 
 def taxa():
