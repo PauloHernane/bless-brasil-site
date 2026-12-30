@@ -657,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
                 "bot_manutencao": True,
                 "bot_somente_paulo": True,
-                "apk_manutencao": True,
+                "apk_manutencao": True, "apk_erros_discord": True,
                 "apk_manutencao_privado_fundador": True,
                 "lari_ia_maior": True,
                 "lari_somente_paulo": True,
@@ -827,6 +827,18 @@ class Handler(BaseHTTPRequestHandler):
                   f"{resultado.get('status', resultado.get('ignorado', ''))}",
                   flush=True)
             return self.responder(200, resultado)
+        if rota == "/apk/erro":
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 32768:
+                return self.responder(400, {"erro": "corpo invalido"})
+            try:
+                dados_erro = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:
+                return self.responder(400, {"erro": "json invalido"})
+            import apk_erros
+            codigo, resp = apk_erros.tratar(
+                dados_erro, self.client_address[0])
+            return self.responder(codigo, resp)
         if rota == "/discord/interactions":
             n = int(self.headers.get("Content-Length", 0))
             if n <= 0 or n > 65536:
