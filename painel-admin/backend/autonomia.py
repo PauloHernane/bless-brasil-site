@@ -225,7 +225,9 @@ def checar_jogo():
             estado = str((r.get("attributes") or {}).get(
                 "current_state") or "")
         except Exception as exc:
-            return False, f"OptikLink nao respondeu ({type(exc).__name__})", ""
+            codigo = getattr(exc, "code", "")
+            return False, (f"OptikLink nao respondeu "
+                           f"({type(exc).__name__} {codigo})").strip(), ""
     samp_ok = None
     if SAMP_INFO:
         try:
@@ -282,7 +284,9 @@ def tentar_restart_jogo(estado, agora=None):
         OPTIK("POST", f"/api/client/servers/{OPT_SERVER}/power",
               {"signal": "restart"})
     except Exception as exc:
-        return f"tentou reiniciar e a OptikLink recusou ({type(exc).__name__})"
+        codigo = getattr(exc, "code", "")
+        return (f"tentou reiniciar e a OptikLink recusou "
+                f"({type(exc).__name__} {codigo})").strip()
     tentativas.append(agora)
     estado["restart_tentativas"] = tentativas
     _auditar("autonomia_restart_jogo", f"tentativa {len(tentativas)}")

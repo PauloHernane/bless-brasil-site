@@ -665,6 +665,24 @@ def eh_fundador(interacao):
     return eh_paulo(interacao)
 
 
+def pode_varredura(interacao):
+    """Varredura (somente leitura): Paulo, cargo FUNDADOR ou Administrator.
+
+    Antes a varredura do APK exigia so o ID do dono; a conta com o
+    cargo FUNDADOR [DGGAMES] recebia "faltam permissoes". Acoes
+    destrutivas continuam somente pelo ID do Paulo (eh_fundador).
+    """
+    if eh_paulo(interacao):
+        return True
+    member = interacao.get("member") or {}
+    if str(FOUNDER_ROLE_ID) in [str(r) for r in member.get("roles") or []]:
+        return True
+    try:
+        return bool(int(member.get("permissions") or 0) & 0x8)
+    except (TypeError, ValueError):
+        return False
+
+
 def no_canal_painel(interacao):
     return str(interacao.get("channel_id")) == PANEL_CHANNEL_ID
 
@@ -4160,8 +4178,17 @@ def tratar_comando(interacao):
             ordem, origem="discord", identidade=str(user.get("id")),
             ator=ator), components=lari.componentes())
     if nome == "manutencao":
-        return resposta(ia_discord.varrer_bugs_manutencao(
-            quem=f"IA Manutenção (pedido de {user.get('username')})"))
+        if not pode_varredura(interacao):
+            return resposta("🔒 A varredura é do FUNDADOR/equipe admin.")
+        # Varredura completa: APK (update.json/download), site/sons,
+        # log do servidor, comandos e canais dos 3 Discords.
+        try:
+            r = manutencao_ia.varredura()
+            cabecalho = "🔎 " + r["resumo"] + "\n" + manutencao_ia.texto_bugs() + "\n\n"
+        except Exception as exc:
+            cabecalho = f"⚠️ Varredura do APK falhou: {type(exc).__name__}\n\n"
+        return resposta((cabecalho + ia_discord.varrer_bugs_manutencao(
+            quem=f"IA Manutenção (pedido de {user.get('username')})"))[:1900])
     if nome in ("moderadora", "atendimento",
                 "organizacoes", "bless-news", "ia-loja"):
         nomes_ia = {"moderadora": "IA Moderadora",
@@ -5957,10 +5984,16 @@ def tratar_componente(interacao):
                 return resposta("⚠️ " + str(exc))
         return resposta("Botao nao reconhecido.")
     if custom.startswith("apkmanut:"):
-        if not eh_fundador(interacao):
+        acao_a = custom.split(":", 1)[1]
+        # Leitura/varredura: cargo FUNDADOR tambem pode. O resto
+        # (promover, rollback, registrar) continua so o Paulo.
+        if acao_a in ("varredura", "status", "bugs", "correcoes",
+                      "tarefas", "historico", "sistemas"):
+            if not pode_varredura(interacao):
+                return resposta("🔒 A varredura do APK é do FUNDADOR.")
+        elif not eh_fundador(interacao):
             return resposta("🔒 A MANUTENÇÃO DO APK É SOMENTE DO "
                             "FUNDADOR (PAULO).")
-        acao_a = custom.split(":", 1)[1]
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         ator = f"discord:{user.get('id')}"
