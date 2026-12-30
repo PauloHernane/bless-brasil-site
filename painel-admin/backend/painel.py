@@ -659,7 +659,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
                 "doacoes_confirmadas": True,
-                "diamantes": True,
+                "diamantes": True, "mecanica": True,
+                "lojas_postos": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -738,6 +739,12 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(png)
             return
 
+        if rota in ("/apk/lojas", "/apk/postos", "/lojas", "/postos"):
+            import lojas_postos
+            tipo = "posto" if rota.endswith("postos") else "loja"
+            return self.responder(200, lojas_postos.listar(tipo), extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "public, max-age=60"})
         if rota == "/apk/diamantes":
             import diamantes
             qs = parse_qs(urlparse(self.path).query)
@@ -747,6 +754,11 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self.responder(400, {"erro": str(exc)})
             return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
+        if rota == "/apk/mecanica":
+            import mecanica
+            return self.responder(200, mecanica.catalogo(), extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
         if (rota.startswith("/processo/") or rota == "/processo"
@@ -868,6 +880,50 @@ class Handler(BaseHTTPRequestHandler):
                 auditoria("ia_hub_erro", type(exc).__name__)
                 return self.responder(502, {"erro": "falha no hub da IA"})
 
+        if rota in ("/gamemode/lojas/venda", "/gamemode/postos/abastecer",
+                    "/gamemode/postos/entrega-abrir",
+                    "/gamemode/postos/entrega-concluir",
+                    "/staff/lojas/dono", "/staff/lojas/preco",
+                    "/staff/lojas/sacar-caixa"):
+            import lojas_postos, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/venda"):
+                    resultado = lojas_postos.vender(
+                        dados.get("negocio"), dados.get("comprador"),
+                        dados.get("item"), dados.get("quantidade", 1),
+                        dados.get("chave"))
+                elif rota.endswith("/abastecer"):
+                    resultado = lojas_postos.abastecer(
+                        dados.get("posto") or dados.get("negocio"),
+                        dados.get("comprador"), dados.get("litros"),
+                        dados.get("chave"))
+                elif rota.endswith("/entrega-abrir"):
+                    resultado = lojas_postos.entrega_abrir(
+                        dados.get("posto") or dados.get("negocio"))
+                elif rota.endswith("/entrega-concluir"):
+                    resultado = lojas_postos.entrega_concluir(
+                        dados.get("protocolo"), dados.get("caminhoneiro"))
+                elif rota.endswith("/dono"):
+                    resultado = lojas_postos.definir_dono(
+                        dados.get("negocio"), dados.get("dono"))
+                elif rota.endswith("/preco"):
+                    resultado = lojas_postos.definir_preco(
+                        dados.get("negocio"), dados.get("item"),
+                        dados.get("preco"), dados.get("promocao_pct"),
+                        dados.get("quantidade"))
+                else:
+                    resultado = lojas_postos.sacar_caixa(
+                        dados.get("negocio"), dados.get("dono"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("lojas_postos", rota)
+            return self.responder(200, resultado)
         if rota == "/apk/diamantes/pedido":
             import diamantes
             dados = self.corpo_json()
@@ -898,6 +954,43 @@ class Handler(BaseHTTPRequestHandler):
                         dados.get("protocolo"))}
                 else:
                     resultado = {"pedidos": diamantes.pedidos_pendentes()}
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, resultado)
+        if rota == "/apk/mecanica/pedido":
+            import mecanica
+            dados = self.corpo_json()
+            try:
+                resultado = mecanica.pedido(dados.get("nick"),
+                    dados.get("servico"), dados.get("veiculo", ""),
+                    dados.get("local", ""), dados.get("oficina",
+                    "Oficina Central Bless"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("mecanica_pedido", resultado["protocolo"])
+            return self.responder(200, resultado)
+        if rota in ("/staff/mecanica/atualizar", "/staff/mecanica/estoque",
+                    "/staff/mecanica/dono", "/gamemode/mecanica/fila"):
+            import mecanica, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/atualizar"):
+                    resultado = mecanica.atualizar(dados.get("protocolo"),
+                        dados.get("status"), dados.get("mecanico", ""),
+                        dados.get("patente", 1))
+                elif rota.endswith("/estoque"):
+                    resultado = {"estoque": mecanica.repor_estoque(
+                        dados.get("peca"), dados.get("quantidade"))}
+                elif rota.endswith("/dono"):
+                    resultado = {"oficinas": mecanica.definir_dono(
+                        dados.get("oficina"), dados.get("dono"))}
+                else:
+                    resultado = {"pedidos": mecanica.fila(dados.get("status"))}
             except (ValueError, TypeError) as exc:
                 return self.responder(400, {"erro": str(exc)})
             return self.responder(200, resultado)
