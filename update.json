@@ -12,11 +12,11 @@
   "cacheSize": 929761368,
   "cacheUrl": "https://drive.usercontent.google.com/download?id=1MLVHH4RM8Fx45TG89ccc8KVsDX2JI8dY&export=download&confirm=t",
   "cacheVersion": 1,
-  "dataSha256": "e5c7deb9f3fa201a0cf003e350d23b63159c135e10fc237d4b6db3dbba6e1827",
-  "dataUrl": "https://drive.usercontent.google.com/download?id=1Gf7b8z0pHQHA8JWrULiOrD3ftN2kNyTf&export=download&confirm=t",
-  "dataVersion": 3,
+  "dataSha256": "bf6dd3da5ae3ddeb391fa82543b6fbd0ece27bd96df104a2953eea1658792684",
+  "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
+  "dataVersion": 4,
   "mandatory": false,
-  "notes": "Dados da cidade v3: corrige crash ao entrar (arquivos SAMP). Toque em ATUALIZAR no app.",
+  "notes": "Dados da cidade v4: arquivos faltantes cutscene/script/anim. Toque em ATUALIZAR no app.",
   "versionCode": 114,
   "versionName": "build_1.0.9"
 }
