@@ -648,6 +648,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bless_news_ia": True, "musica_spotify": True,
                 "bless_news_site_discord_cidade": True,
                 "jornal_bless_brasil": True, "menu_clicavel": True,
+                "bless_news_materias": True,
+                "bless_news_aprovacao_obrigatoria": True,
                 "redacao_midia": True, "bless_guardia": True,
                 "guardia_aviso_seg": 30,
                 "guardia_relatorio_automatico": True,
@@ -731,6 +733,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(
                 200, jornal_bless.html_jornal().encode(), "text/html",
                 extras={"Cache-Control": "public, max-age=300"})
+        if rota in ("/jornal/materias.json", "/bless-news/materias.json"):
+            import jornal_materias
+            qs = parse_qs(urlparse(self.path).query)
+            q = lambda k, d="": (qs.get(k) or [d])[0]
+            return self.responder(200, jornal_materias.feed_publico(
+                q=q("q"), categoria=q("categoria"), data=q("data"),
+                limite=q("limite", 30)), extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "public, max-age=60"})
+        if rota == "/jornal/materias.html":
+            import jornal_materias
+            qs = parse_qs(urlparse(self.path).query)
+            q = lambda k, d="": (qs.get(k) or [d])[0]
+            return self.responder(
+                200, jornal_materias.html_arquivo(
+                    q=q("q"), categoria=q("categoria")).encode(),
+                "text/html", extras={"Cache-Control": "public, max-age=60"})
+        if rota.startswith("/jornal/materia/"):
+            import jornal_materias
+            materia = jornal_materias.obter(rota[len("/jornal/materia/"):])
+            if not materia or materia["status"] != "publicada":
+                return self.responder(404, {"erro": "materia nao encontrada"})
+            return self.responder(
+                200, jornal_materias.html_materia(materia).encode(),
+                "text/html", extras={"Cache-Control": "public, max-age=300"})
         if rota.startswith("/pix/qr/") and rota.endswith(".png"):
             try:
                 import discord_painel
@@ -1077,6 +1104,50 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(status, corpo.encode(),
                                       "text/plain; charset=utf-8")
             return self.responder(status, corpo)
+        if rota in ("/staff/jornal/materia", "/staff/jornal/pendentes",
+                    "/staff/jornal/aprovar", "/staff/jornal/publicar",
+                    "/staff/jornal/recusar"):
+            # Jornal Bless News: materia nova SO com fonte real e
+            # aprovacao staff; publicar sem aprovar e recusado.
+            import jornal_materias, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/materia"):
+                    resultado = jornal_materias.criar_rascunho(
+                        dados.get("manchete"), dados.get("texto"),
+                        dados.get("categoria"), dados.get("fonte_tipo"),
+                        dados.get("fonte_ref"),
+                        subtitulo=dados.get("subtitulo", ""),
+                        foto_url=dados.get("foto_url", ""),
+                        legenda_foto=dados.get("legenda_foto", ""),
+                        criado_por=dados.get("criado_por", "redacao"))
+                    resultado["staff_avisada"] = \
+                        jornal_materias.avisar_staff(resultado)
+                elif rota.endswith("/pendentes"):
+                    resultado = {"pendentes": jornal_materias.pendentes(),
+                                 "status": jornal_materias.status()}
+                elif rota.endswith("/aprovar"):
+                    resultado = jornal_materias.aprovar(
+                        dados.get("id") or dados.get("protocolo"),
+                        dados.get("aprovado_por", "staff"))
+                    if dados.get("publicar"):
+                        resultado = jornal_materias.publicar(resultado["id"])
+                elif rota.endswith("/publicar"):
+                    resultado = jornal_materias.publicar(
+                        dados.get("id") or dados.get("protocolo"))
+                else:
+                    resultado = jornal_materias.recusar(
+                        dados.get("id") or dados.get("protocolo"),
+                        dados.get("motivo", ""))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("jornal_materias", rota)
+            return self.responder(200, resultado)
         if rota == "/apk/diamantes/pedido":
             import diamantes
             dados = self.corpo_json()

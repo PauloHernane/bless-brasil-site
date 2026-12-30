@@ -121,6 +121,14 @@ footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
 <article class="card"><span class="tag">Jornal News</span><h3>🗞️ O jornal da cidade</h3><p>Edições com notícias, comunicados oficiais e reportagens do Bless Brasil, também publicadas no Discord.</p><p style="margin-top:12px"><a class="btn small alt" href="https://bless-brasil-painel-admin.onrender.com/jornal.html" target="_blank" rel="noopener">Ler o jornal</a></p></article>
 <article class="card"><span class="tag">Comunidade</span><h3>📣 Avisos oficiais</h3><p>Atualizações do APK, manutenção, eventos e abertura de vagas saem primeiro no Discord Principal e no fórum oficial.</p><p style="margin-top:12px"><a class="btn small alt" href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Abrir o fórum</a></p></article>
 </div>
+<h3 style="margin-top:28px">🗞️ Arquivo Bless News</h3>
+<p class="sub">Matérias publicadas, com protocolo BBR-NEWS e assinatura do repórter. Só entra atualização real, aprovada pela equipe.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+<input id="news-q" type="search" placeholder="Buscar no arquivo do jornal..." style="flex:1;min-width:200px;padding:12px;border-radius:10px;border:1px solid #444">
+<select id="news-cat" style="padding:12px;border-radius:10px"><option value="">Todas as categorias</option></select>
+<button id="news-buscar" class="btn small" type="button">Buscar</button>
+</div>
+<div id="news-lista" class="grid3"><article class="card"><p>Carregando matérias...</p></article></div>
 </div></section>
 
 <section><div class="wrap">
@@ -196,5 +204,30 @@ footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
 </div>
 <p class="copy">© Bless Brasil. Servidor: Brasília. Projeto de fãs, sem afiliação com Rockstar Games ou Take-Two. Baixe o APK somente desta página oficial.</p>
 </div></footer>
+<script>
+(function(){
+  var API='https://bless-brasil-painel-admin.onrender.com/jornal/materias.json';
+  var lista=document.getElementById('news-lista'),sel=document.getElementById('news-cat'),q=document.getElementById('news-q');
+  function esc(s){var d=document.createElement('div');d.textContent=s||'';return d.innerHTML;}
+  function carregar(){
+    var url=API+'?limite=12&q='+encodeURIComponent(q.value)+'&categoria='+encodeURIComponent(sel.value);
+    fetch(url).then(function(r){return r.json();}).then(function(d){
+      if(sel.options.length<2&&d.categorias){Object.keys(d.categorias).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=d.categorias[k];sel.appendChild(o);});}
+      if(!d.materias||!d.materias.length){lista.innerHTML='<article class="card"><p>Nenhuma matéria publicada ainda. A primeira sai quando houver atualização real aprovada.</p></article>';return;}
+      lista.innerHTML=d.materias.map(function(m){
+        return '<article class="card"><span class="tag">'+esc(m.categoria_rotulo)+'</span>'
+        +(m.foto_url?'<img src="'+esc(m.foto_url)+'" alt="'+esc(m.legenda_foto||m.manchete)+'" style="width:100%;border-radius:10px;margin:10px 0" loading="lazy">':'')
+        +'<h3>'+esc(m.manchete)+'</h3><p>'+esc((m.texto||'').slice(0,220))+'…</p>'
+        +'<p style="margin-top:10px;font-size:14px">'+esc(m.protocolo)+' • Notícia do dia Nº '+esc(m.numero_dia)+'<br>Por '+esc(m.assinatura)+'</p>'
+        +'<p style="margin-top:10px"><a class="btn small alt" href="'+esc(m.url)+'" target="_blank" rel="noopener">Ler matéria</a></p></article>';
+      }).join('');
+    }).catch(function(){lista.innerHTML='<article class="card"><p>Arquivo do jornal temporariamente indisponível. Leia no Discord, no canal Jornal News.</p></article>';});
+  }
+  document.getElementById('news-buscar').addEventListener('click',carregar);
+  q.addEventListener('keydown',function(e){if(e.key==='Enter')carregar();});
+  sel.addEventListener('change',carregar);
+  carregar();
+})();
+</script>
 </body>
 </html>
