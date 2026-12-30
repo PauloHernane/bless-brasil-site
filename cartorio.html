@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartório da Cidade — Bless Brasil</title>
+<meta name="description" content="Cartório da Cidade Bless Brasil: documentação fictícia do personagem, protocolo apresentado ao prefeito e validação de documento.">
+<style>
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:#14092b;color:#f5efff}
+header,main{max-width:960px;margin:auto;padding:24px}
+h1{color:#ffd76a}h2{color:#c9a7ff}a{color:#ffd76a}
+.card{background:#221046;border:1px solid #5b3aa8;border-radius:16px;padding:18px;margin:16px 0}
+.badge{display:inline-block;background:#ffd76a;color:#221046;font-weight:700;border-radius:999px;padding:4px 12px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #5b3aa8;background:#14092b;color:#fff}
+button{margin-top:10px;padding:12px 18px;border:0;border-radius:10px;background:#ffd76a;color:#221046;font-weight:700;cursor:pointer}
+pre{white-space:pre-wrap;background:#14092b;border-radius:10px;padding:12px}
+</style>
+</head>
+<body>
+<header>
+<p><a href="./">← Bless Brasil</a> · <a href="conta.html">👤 Minha conta</a></p>
+<h1>🏛️ Cartório da Cidade</h1>
+<p><span class="badge">ATIVO</span></p>
+<p>Documentação <strong>fictícia do personagem</strong> — nunca documento real, CPF real ou dado pessoal. Toda compra, venda e documento passa pelo cartório, com protocolo, e é apresentado ao prefeito. Transferência só vale depois do registro aprovado.</p>
+</header>
+<main>
+<section class="card"><h2>🪪 Carteira completa do personagem</h2>
+<ul>
+<li>CPF e RG fictícios do personagem</li>
+<li>CNH fictícia da cidade</li>
+<li>Carteira de trabalho fictícia</li>
+<li>Comprovante de residência da cidade</li>
+<li>Certidão e título de cidadão Bless Brasil</li>
+<li>Diploma de cidadão documentado</li>
+<li>Termo de posse para prefeito/fundador</li>
+</ul>
+<p>Veja os seus documentos em <a href="conta.html">Minha conta</a>, no Bless Phone/tablet, no Discord do cartório e no jogo com <b>/cartorio</b> e <b>/documentos</b>. Números completos só para o dono logado e na lista privada; nas páginas públicas vão mascarados.</p></section>
+<section class="card"><h2>✅ Validar documento</h2>
+<label for="codigo">Protocolo do documento</label>
+<input id="codigo" placeholder="Ex.: DOC-ABCD1234" autocomplete="off">
+<button id="validar" type="button">Validar no cartório</button>
+<pre id="resultado">Informe o protocolo para conferir validade e assinatura da cidade.</pre>
+</section>
+<section class="card"><h2>👑 Protocolo do prefeito</h2>
+<p>Cada cidadão tem um protocolo único de apresentação da documentação ao prefeito, no formato <b>BBR-CART-XXXXXXXX</b>. A lista completa de cidadãos é privada da administração.</p></section>
+</main>
+<script>
+const API="https://bless-brasil-painel-admin.onrender.com";
+document.getElementById("validar").onclick=async()=>{
+  const codigo=document.getElementById("codigo").value.trim();
+  const saida=document.getElementById("resultado");
+  if(!codigo){saida.textContent="Informe o protocolo.";return}
+  saida.textContent="Consultando o cartório…";
+  try{
+    const r=await fetch(API+"/cartorio/validar?codigo="+encodeURIComponent(codigo));
+    const d=await r.json();
+    saida.textContent=d.resultado||"Documento não encontrado.";
+  }catch(e){saida.textContent="Cartório acordando no servidor. Tente de novo em instantes."}
+};
+</script>
+<script src="patroa.js"></script>
+</body>
+</html>

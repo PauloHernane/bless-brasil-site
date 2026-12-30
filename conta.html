@@ -390,6 +390,10 @@ function renderPerfil(dados){
       (x.protocolo_texto||x.id)+" · "+(x.status||""),
       (x.tipo||"ticket")+" · prioridade "+(x.prioridade||"—")+" · "+dataHora(x.criado_em))).join("")
       || itemLista("Nenhum ticket","Nada encontrado para este nick.");
+    const documentos=(p.cartorio?.documentos||[]).map(x=>itemLista(
+      "🪪 "+x.tipo+" · "+x.numero,
+      (x.detalhe||"Documento fictício do personagem")+" · protocolo "+x.protocolo)).join("")
+      || itemLista("Sem documentos ainda","A documentação nasce no cadastro/cartório da cidade.");
     const historico=(p.diamantes?.historico||[]).map(x=>itemLista(
       (x.delta>0?"+":"")+x.delta+" diamantes",
       (x.motivo||"movimento")+" · "+dataHora(x.criado_em))).join("")
@@ -402,6 +406,8 @@ function renderPerfil(dados){
         <div><h3>💎 Diamantes</h3><div class="lista">${historico}</div></div>
         <div><h3>⚖️ Processos</h3><div class="lista">${processos}</div></div>
         <div><h3>🎫 Tickets</h3><div class="lista">${tickets}</div></div>
+        <div><h3>🏛️ Cartório — documentos fictícios</h3><div class="lista">${documentos}</div>
+        <p><a href="cartorio.html">Abrir o Cartório da Cidade</a></p></div>
       </div></section>`;
   }).join("");
 }

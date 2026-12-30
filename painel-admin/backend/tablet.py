@@ -33,6 +33,11 @@ GUIAS = [
      "texto": "Prova enviada gera numero de processo BBR-PROC; "
               "acompanhe pelo tablet/aplicativo e recorra no ticket "
               "com o numero."},
+    {"id": "cartorio", "titulo": "Cartorio e documentos",
+     "texto": "Documentos ficticios do personagem (CPF/RG/CNH/carteira/"
+              "residencia/certidao) ficam no cartorio, com protocolo "
+              "apresentado ao prefeito. Veja os seus no Bless Phone, "
+              "em Minha conta e no Discord do cartorio."},
     {"id": "organizacoes", "titulo": "Organizacoes",
      "texto": "Policia, hospital, prefeitura, Bless News, empresas e "
               "faccoes recrutam pelo Discord; veja os requisitos "
@@ -42,7 +47,7 @@ GUIAS = [
 
 def montar(nick="", servidor="brasilia", banker=None, diamantes=None,
            noticias=None, organizacoes=None, empregos=None, leis=None,
-           territorios=None, processos=None):
+           territorios=None, processos=None, cartorio=None):
     """Monta o payload do tablet a partir das fontes existentes."""
     return {
         "nick": nick or None,
@@ -60,4 +65,5 @@ def montar(nick="", servidor="brasilia", banker=None, diamantes=None,
         "diamantes": diamantes,
         "banker": banker,
         "processos": processos or [],
+        "cartorio": cartorio or {"registrado": False, "documentos": []},
     }

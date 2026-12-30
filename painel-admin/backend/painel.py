@@ -459,6 +459,8 @@ CATEGORIAS = [
      "descricao": "Soltar/fechar recrutamento de lider por org/faccao e anuncio no Discord a cada 30 minutos."},
     {"id": "cidade", "nome": "Cidade & Governo", "icone": "👑",
      "descricao": "Anuncio para todos, teleportar jogador, respawn de veiculos."},
+    {"id": "cartorio", "nome": "Cartório da Cidade", "icone": "🏛️",
+     "descricao": "Documentação fictícia completa, protocolo do prefeito e lista privada de cidadãos."},
     {"id": "justica", "nome": "Justica & Relatorios", "icone": "⚖️",
      "descricao": "Relatorios /muse, banidos e protocolos da cidade."},
     {"id": "servidor", "nome": "Servidor", "icone": "🖥️",
@@ -775,7 +777,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
                 "manutencao": True})
-        if rota in ("/conta/sessao", "/conta/perfil", "/conta/apk/sessao") \
+        if rota in ("/conta/sessao", "/conta/perfil", "/conta/cartorio",
+                    "/conta/apk/sessao") \
                 or rota.startswith("/conta/forum/"):
             import contas_jogador
             try:
@@ -784,6 +787,13 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/perfil":
                     auth = contas_jogador.autenticar(self._conta_token())
                     resultado = contas_jogador.perfil(auth["conta_id"])
+                elif rota == "/conta/cartorio":
+                    # Dono logado ve a propria carteira completa ficticia.
+                    auth = contas_jogador.autenticar(self._conta_token())
+                    perfil = contas_jogador.perfil(auth["conta_id"])
+                    import cartorio_justica
+                    resultado = cartorio_justica.documentacao(
+                        perfil["conta"]["nick"], completo=True)
                 elif rota.startswith("/conta/forum/"):
                     # Forum: visitante le o publico; sessao web valida
                     # (se houver) libera denuncias proprias/moderacao.
@@ -857,6 +867,10 @@ class Handler(BaseHTTPRequestHandler):
                 "guardia_relatorio_automatico": True,
                 "central_avisos_admin": True,
                 "cartorio_justica": True,
+                "cartorio_documentacao_completa": True,
+                "cartorio_protocolo_prefeito": True,
+                "cartorio_lista_privada": True,
+                "cartorio_conta_phone_site": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
                 "bot_manutencao": True,
@@ -1034,6 +1048,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(status, corpo, extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
+        if rota in ("/cartorio/validar", "/apk/cartorio"):
+            import cartorio_justica
+            qs = parse_qs(urlparse(self.path).query)
+            if rota == "/cartorio/validar":
+                return self.responder(200, {
+                    "resultado": cartorio_justica.validar_documento(
+                        (qs.get("codigo") or [""])[0]),
+                    "ficticio": True}, extras={
+                    "Access-Control-Allow-Origin": "*",
+                    "Cache-Control": "no-store"})
+            nick = (qs.get("nick") or [""])[0]
+            return self.responder(
+                200, cartorio_justica.documentacao(nick), extras={
+                    "Access-Control-Allow-Origin": "*",
+                    "Cache-Control": "no-store"})
         if rota == "/apk/tablet":
             import tablet, banker, diamantes, ia_juiza
             qs = parse_qs(urlparse(self.path).query)
@@ -1062,7 +1091,9 @@ class Handler(BaseHTTPRequestHandler):
                 diamantes=_seguro(lambda: diamantes.saldo(nick, servidor))
                 if nick else None,
                 noticias=noticias, organizacoes=orgs,
-                leis=_seguro(lambda: ia_juiza.leis()) or [])
+                leis=_seguro(lambda: ia_juiza.leis()) or [],
+                cartorio=_seguro(lambda: __import__(
+                    "cartorio_justica").documentacao(nick)) if nick else None)
             return self.responder(200, dados, extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
@@ -1272,6 +1303,13 @@ class Handler(BaseHTTPRequestHandler):
                 "pedidos": admin_contas.listar_pedidos(),
                 "pedidos_discord": pedidos_discord,
                 "auditoria": admin_contas.auditoria(50)},
+                extras={"Cache-Control": "no-store"})
+        if rota == "/api/cartorio/lista":
+            if not self._pode(s, "contas.ver"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import cartorio_justica
+            return self.responder(
+                200, cartorio_justica.lista_privada(),
                 extras={"Cache-Control": "no-store"})
         if rota == "/api/recrutamento/candidaturas":
             if not self._pode(s, "recrutamento.gerenciar"):
@@ -2426,6 +2464,31 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(exc.status,
                                       {"erro": exc.mensagem})
             return self.responder(404, {"erro": "nao encontrado"})
+        if rota == "/api/cartorio/emitir":
+            if not self._pode(s, "contas.gerenciar"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import cartorio_justica
+            prefeito = bool(dados.get("prefeito"))
+            if prefeito and s.get("papel") != "fundador":
+                return self.responder(403, {
+                    "erro": "termo de prefeito so o fundador emite"})
+            try:
+                resultado = cartorio_justica.emitir_documentacao_completa(
+                    str(dados.get("nick") or "").strip(),
+                    str(dados.get("discord_user_id") or ""),
+                    prefeito=prefeito)
+            except ValueError as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("cartorio_emitir",
+                      f"{s['usuario']}->{resultado['nick']}:"
+                      f"{resultado['protocolo_prefeito']}")
+            try:
+                import persistencia
+                persistencia.agendar_backup("cartorio")
+            except Exception:
+                pass
+            return self.responder(200, {"ok": True, "cartorio": resultado},
+                                  extras={"Cache-Control": "no-store"})
         if rota.startswith("/api/recrutamento/candidaturas/"):
             if not self._pode(s, "recrutamento.gerenciar"):
                 return self.responder(403, {"erro": "sem permissao"})
@@ -2595,6 +2658,15 @@ if __name__ == "__main__":
             discord_painel.iniciar_sincronizacao_ponto_jogo()
             discord_painel.iniciar_sincronizacao_avisos_admin()
             discord_painel.iniciar_sincronizacao_cartorio()
+            try:
+                import cartorio_justica
+                cartorio_justica.emitir_documentacao_completa(
+                    "Dg_Games", prefeito=True)
+                import persistencia
+                persistencia.agendar_backup("cartorio-dg-games")
+            except Exception as exc:
+                print(f"AVISO: documentacao Dg_Games nao emitida: "
+                      f"{type(exc).__name__}", flush=True)
             discord_painel.iniciar_sincronizacao_lari()
             import ia_discord
             ia_discord.iniciar_ia()

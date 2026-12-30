@@ -119,7 +119,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='monitor', RECRUT=null, CAND=null, CAND_FILTRO='', STREAM=null, PONTO=null, PONTO_PERIODO='semana';
+let CSRF=null, D=null, ABA='monitor', RECRUT=null, CAND=null, CAND_FILTRO='', STREAM=null, PONTO=null, PONTO_PERIODO='semana', CART=null;
 let EU=null, MON=null, ADM=null, CONTAS=null, CONTA_FILTRO='', CONTA_BUSCA='';
 function pode(p){const ps=(EU&&EU.permissoes)||[];return ps.includes('*')||ps.includes(p)}
 const $=id=>document.getElementById(id);
@@ -172,6 +172,7 @@ async function carregar(){
     CAND=pode('recrutamento.gerenciar')?await api('/api/recrutamento/candidaturas'+(CAND_FILTRO?'?status='+CAND_FILTRO:'')).catch(()=>null):null;
     STREAM=await api('/api/streamers').catch(()=>null);
     PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);
+    CART=pode('contas.ver')?await api('/api/cartorio/lista').catch(()=>null):null;
     montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
@@ -370,6 +371,19 @@ function render(){
       <div class="card"><div class="num">${q.registros??'—'}</div>registros no banco</div></div>
       <p class="mut">Valores da cidade e impostos continuam no /prefeito dentro do jogo nesta fase; entram no painel na fase 2, com o mesmo cuidado.</p></div>`;
   }
+  if(ABA==='cartorio'){
+    const lista=(CART&&CART.cidadaos)||[];
+    h=`<h2>🏛️ Cartório da Cidade — lista privada</h2>
+    <div class="card"><p>Documentação <b>fictícia do personagem</b>, com protocolo apresentado ao prefeito.
+    Números completos só na conta do dono e na lista privada do Discord; aqui vão mascarados.</p>
+    <div class="linha"><input id="cart-nick" placeholder="Nick do personagem">
+    <button class="acao" onclick="emitirCartorio()">EMITIR DOCUMENTAÇÃO COMPLETA</button></div></div>
+    <div class="card"><h3>🔐 Cidadãos registrados (${lista.length})</h3>
+    ${lista.map(c=>`<p><b>${esc(c.nick)}</b> — ${esc(c.status)} · ${c.total_documentos} documento(s) ·
+      completa: ${c.completa?'✅':'⏳'}<br><span class="mut">Protocolo prefeito <b>${esc(c.protocolo_prefeito)}</b> ·
+      ${c.documentos.map(d=>esc(d.tipo)+' '+esc(d.numero)).join(' · ')}</span></p>`).join('')||'<p class="mut">Nenhum cidadão registrado ainda.</p>'}
+    </div>`;
+  }
   if(ABA==='justica'){
     h=`<h2>⚖️ Justiça & Relatórios</h2>
     <div class="card"><h3>🐛 Relatórios dos jogadores (/muse)</h3>
@@ -410,6 +424,12 @@ function render(){
     <pre id="auditoria"></pre></div>`;
   }
   $('conteudo').innerHTML=h;
+}
+async function emitirCartorio(){
+  const nick=$('cart-nick').value.trim(); if(!nick)return aviso('Informe o nick.');
+  try{const r=await api('/api/cartorio/emitir','POST',{nick});
+    aviso('🏛️ Documentação emitida: '+r.cartorio.protocolo_prefeito);setTimeout(carregar,600)}
+  catch(e){aviso('⚠️ '+e.message)}
 }
 async function pagarComissao(id){
   if(!confirm('Você já pagou esta comissão ao streamer?'))return;

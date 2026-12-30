@@ -689,6 +689,31 @@ def _processos_do_nick(nick):
         (nick,))
 
 
+def _cartorio_do_nick(nick):
+    caminho = Path(os.environ.get(
+        "CARTORIO_DB", STATE / "cartorio-justica.db"))
+    cidadao = _ler_sqlite_externo(
+        caminho,
+        "SELECT nick,status,cargo_justica FROM cidadaos "
+        "WHERE nick=? COLLATE NOCASE", (nick,))
+    if not cidadao:
+        return {"registrado": False, "documentos": [],
+                "aviso": "Documentação nasce no cadastro/cartório da cidade."}
+    docs = _ler_sqlite_externo(
+        caminho,
+        "SELECT tipo,numero,detalhe,protocolo,emitido_em,validade_em,"
+        "assinatura,status FROM documentos WHERE nick=? COLLATE NOCASE "
+        "ORDER BY tipo", (nick,))
+    for d in docs:
+        numero = str(d.get("numero") or "")
+        digitos = "".join(ch for ch in numero if ch.isdigit())
+        d["numero"] = ("***" + digitos[-4:]) if len(digitos) > 4 else "***"
+        d["valido"] = d.get("status") == "VALIDO"
+    return {"registrado": True, "status": cidadao[0]["status"],
+            "documentos": docs, "total_documentos": len(docs),
+            "ficticio": True}
+
+
 def _tickets_do_nick(nick):
     caminho = Path(os.environ.get(
         "DISCORD_PAINEL_DB", STATE / "discord-painel.db"))
@@ -731,6 +756,7 @@ def perfil(conta_id):
             "AND apagado_em IS NULL", (conta_id,)).fetchone()["n"]
     for item in perfis:
         item["diamantes"] = _diamantes_perfil(item["nick"], item["servidor"])
+        item["cartorio"] = _cartorio_do_nick(item["nick"])
         item["processos"] = _processos_do_nick(item["nick"])
         item["tickets"] = _tickets_do_nick(item["nick"])
     return {

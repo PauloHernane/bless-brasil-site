@@ -35,7 +35,19 @@ CANAIS = CONFIG.get("canais", {})
 NICK_OK = re.compile(r"^[A-Za-z0-9_.\[\]]{3,24}$")
 BR = timezone(timedelta(hours=-3))
 VALIDADE_DIAS = {"CPF": 36500, "RG": 3650, "CNH": 1825, "CRLV": 365,
-                 "ALVARA": 365, "DIPLOMA": 3650}
+                 "ALVARA": 365, "DIPLOMA": 3650, "CTPS": 36500,
+                 "RESIDENCIA": 365, "CERTIDAO": 3650,
+                 "TERMO_POSSE": 3650, "TITULO": 3650}
+ROTULOS_DOCUMENTO = {
+    "CPF": "CPF fictício do personagem", "RG": "RG fictício do personagem",
+    "CNH": "CNH fictícia da cidade", "CTPS": "Carteira de trabalho fictícia",
+    "RESIDENCIA": "Comprovante de residência da cidade",
+    "CERTIDAO": "Certidão de cidadão Bless Brasil",
+    "DIPLOMA": "Diploma de cidadão documentado",
+    "TERMO_POSSE": "Termo de posse do prefeito/fundador",
+    "TITULO": "Título de cidadão Bless Brasil",
+    "CRLV": "Documento do veículo", "ALVARA": "Alvará da cidade",
+}
 ASSINATURA_CIDADE = "Prefeitura e Cartório Bless Brasil — Dg_Games, Prefeito/Fundador"
 
 
@@ -162,6 +174,121 @@ def registrar_cidadao(nick, discord_user_id=""):
     enfileirar_ordem("documentos", nick, f"{cpf}|{rg}",
                      "CPF/RG do cadastro Discord")
     return cidadao(nick)
+
+
+def _numero_ficticio(nick, tipo, prefixo, digitos=9):
+    h = hashlib.sha256(f"BLESS-{tipo}:{nick.lower()}".encode()).hexdigest()
+    n = "".join(str(int(c, 16) % 10) for c in h[:digitos])
+    return f"{prefixo}-{n}"
+
+
+def protocolo_prefeito(nick):
+    """Protocolo único de apresentação da documentação ao prefeito."""
+    return _protocolo("BBR-CART", f"prefeito:{nick.lower()}")
+
+
+def emitir_documentacao_completa(nick, discord_user_id="", prefeito=False):
+    """Emite a carteira completa fictícia do personagem (idempotente).
+
+    CPF/RG/diploma nascem no cadastro; aqui entram CNH, carteira de
+    trabalho, residência, certidão e título. Prefeito/fundador recebe
+    também o termo de posse. Nenhum número é documento real.
+    """
+    registrar_cidadao(nick, discord_user_id)
+    emitir_documento(nick, "CNH", _numero_ficticio(nick, "CNH", "CNH-BBR", 11),
+                     "Habilitação fictícia Bless Brasil — categorias A/B do jogo")
+    emitir_documento(nick, "CTPS", _numero_ficticio(nick, "CTPS", "CTPS-BBR"),
+                     "Carteira de trabalho fictícia do personagem")
+    emitir_documento(nick, "RESIDENCIA",
+                     _numero_ficticio(nick, "RESIDENCIA", "RES-BBR"),
+                     "Residência registrada na cidade Bless Brasil")
+    emitir_documento(nick, "CERTIDAO",
+                     _numero_ficticio(nick, "CERTIDAO", "CERT-BBR"),
+                     "Certidão de cidadão Bless Brasil")
+    emitir_documento(nick, "TITULO", _numero_ficticio(nick, "TITULO", "TIT-BBR", 12),
+                     "Título de cidadão Bless Brasil")
+    if prefeito:
+        emitir_documento(
+            nick, "TERMO_POSSE",
+            _numero_ficticio(nick, "TERMO_POSSE", "POSSE-BBR"),
+            "Prefeito/fundador da cidade Bless Brasil — ciência do cartório")
+    registrar_historico(
+        nick, "documentacao_completa",
+        "Documentação completa fictícia emitida pelo Cartório da Cidade",
+        protocolo_prefeito(nick))
+    return documentacao(nick, completo=True)
+
+
+def documentacao(nick, completo=False):
+    """Carteira do personagem p/ conta, Phone, site e administração.
+
+    completo=True só para o dono logado, lista privada e administração;
+    nas superfícies públicas os números vão mascarados.
+    """
+    c = cidadao(nick)
+    if not c:
+        return {"nick": nick, "registrado": False, "documentos": [],
+                "protocolo_prefeito": protocolo_prefeito(nick),
+                "aviso": "Sem cadastro no cartório ainda."}
+    agora = int(time.time())
+    docs = []
+    for d in documentos(nick):
+        docs.append({
+            "tipo": d["tipo"],
+            "rotulo": ROTULOS_DOCUMENTO.get(d["tipo"], d["tipo"]),
+            "numero": d["numero"] if completo else mascarar(d["numero"]),
+            "detalhe": d["detalhe"], "protocolo": d["protocolo"],
+            "emitido_em": d["emitido_em"], "validade_em": d["validade_em"],
+            "emitido": _data(d["emitido_em"]),
+            "validade": _data(d["validade_em"]),
+            "valido": d["validade_em"] >= agora and d["status"] == "VALIDO",
+            "assinatura": d["assinatura"],
+        })
+    return {
+        "nick": c["nick"], "registrado": True, "status": c["status"],
+        "cargo_justica": c["cargo_justica"],
+        "protocolo_prefeito": protocolo_prefeito(nick),
+        "documentos": docs,
+        "total_documentos": len(docs),
+        "completa": {"CPF", "RG", "CNH", "CTPS", "RESIDENCIA",
+                     "CERTIDAO", "DIPLOMA"}.issubset(
+                         {d["tipo"] for d in docs}),
+        "assinatura_cidade": ASSINATURA_CIDADE,
+        "ficticio": True,
+    }
+
+
+def lista_privada(limite=200):
+    """Lista privada do cartório (administração): cidadãos e documentos
+    mascarados, com protocolo do prefeito de cada um."""
+    with db() as con:
+        cidadaos = [dict(r) for r in con.execute(
+            "SELECT nick,status,cargo_justica,criado_em,atualizado_em "
+            "FROM cidadaos ORDER BY nick COLLATE NOCASE LIMIT ?",
+            (max(1, min(int(limite or 200), 1000)),))]
+    itens = []
+    for c in cidadaos:
+        doc = documentacao(c["nick"], completo=False)
+        itens.append({**c, "protocolo_prefeito": doc["protocolo_prefeito"],
+                      "total_documentos": doc["total_documentos"],
+                      "completa": doc["completa"],
+                      "documentos": doc["documentos"]})
+    return {"total": len(itens), "cidadaos": itens, "privada": True}
+
+
+def texto_apresentacao_prefeito(nick):
+    """Apresentação formal da documentação ao prefeito (Discord)."""
+    doc = documentacao(nick, completo=False)
+    tipos = ", ".join(d["tipo"] for d in doc["documentos"]) or "nenhum"
+    return (
+        f"👑 **APRESENTAÇÃO AO PREFEITO — CARTÓRIO BLESS BRASIL**\n"
+        f"Protocolo `{doc['protocolo_prefeito']}` · cidadão **{nick}**\n"
+        f"Documentação fictícia do personagem registrada: **{tipos}** "
+        f"({doc['total_documentos']} documentos, completa: "
+        f"{'sim' if doc['completa'] else 'não'}).\n"
+        "Números completos só na lista privada do cartório e na conta do "
+        "dono; aqui vão mascarados. Nenhum documento real.\n"
+        f"✍️ {ASSINATURA_CIDADE}")[:1900]
 
 
 def cidadao(nick):
