@@ -194,8 +194,8 @@ def _validar_email(email):
 
 def _validar_senha(senha):
     senha = str(senha or "")
-    if len(senha) < 10 or len(senha) > 128:
-        raise ErroConta(400, "a senha precisa ter de 10 a 128 caracteres")
+    if len(senha) < 6 or len(senha) > 128:
+        raise ErroConta(400, "a senha precisa ter de 6 a 128 caracteres")
     return senha
 
 

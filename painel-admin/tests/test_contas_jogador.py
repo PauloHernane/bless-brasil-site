@@ -50,6 +50,32 @@ class TestContasJogador(unittest.TestCase):
         with self.assertRaises(contas.ErroConta):
             contas.login("Dg_Games", "senha-errada-123", "10.0.0.2")
 
+    def test_senha_minimo_6_cadastro_troca_e_recuperacao(self):
+        with self.assertRaises(contas.ErroConta) as erro:
+            contas.registrar(
+                "Curta", "curta@example.com", "12345",
+                "brasilia", "10.0.1.1")
+        self.assertIn("6 a 128", erro.exception.mensagem)
+
+        criado = contas.registrar(
+            "Seis", "seis@example.com", "123456",
+            "brasilia", "10.0.1.2")
+        conta_id = criado["perfil"]["conta"]["id"]
+        contas.login("Seis", "123456", "10.0.1.2")
+
+        with self.assertRaises(contas.ErroConta):
+            contas.trocar_senha(conta_id, "123456", "12345")
+        contas.trocar_senha(conta_id, "123456", "654321")
+        contas.login("seis@example.com", "654321", "10.0.1.3")
+
+        codigo = criado["codigos_recuperacao"][0]
+        with self.assertRaises(contas.ErroConta):
+            contas.recuperar_com_codigo(
+                "seis@example.com", codigo, "12345", "10.0.1.4")
+        contas.recuperar_com_codigo(
+            "seis@example.com", codigo, "abcdef", "10.0.1.4")
+        contas.login("Seis", "abcdef", "10.0.1.4")
+
     def test_pareamento_apk_uso_unico_e_renovacao(self):
         criado = self.cadastrar()
         conta_id = criado["perfil"]["conta"]["id"]

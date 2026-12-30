@@ -45,7 +45,7 @@ persistente no Render ou banco externo; aí basta apontar
 ## Segurança
 
 - Senha: PBKDF2-HMAC-SHA256, 310 mil iterações, salt aleatório,
-  mínimo de 10 caracteres. Nunca em texto puro.
+  mínimo de 6 caracteres. Nunca em texto puro.
 - Site: cookie `conta_sessao` HttpOnly + Secure + SameSite=None
   (o site fica no GitHub Pages e a API no Render), CSRF obrigatório
   nas ações, CORS somente para a origem oficial e localhost de teste.

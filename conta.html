@@ -46,8 +46,8 @@ footer{color:var(--mut);text-align:center;padding:28px}.aviso{border-left:4px so
         <option value="brasilia">Brasília — SA-MP</option>
         <option value="rj">RJ — jogo próprio / Render</option>
       </select>
-      <label for="cad-senha">Senha (mínimo 10 caracteres)</label>
-      <input id="cad-senha" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
+      <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
       <button type="submit">Criar minha conta</button>
       <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular.</p>
     </form>
@@ -65,8 +65,8 @@ footer{color:var(--mut);text-align:center;padding:28px}.aviso{border-left:4px so
       <input id="rec-email" type="email" autocomplete="email">
       <label for="rec-codigo">Código de recuperação</label>
       <input id="rec-codigo" autocomplete="one-time-code" placeholder="BBR-REC-XXXX-XXXX">
-      <label for="rec-nova">Nova senha</label>
-      <input id="rec-nova" type="password" autocomplete="new-password" minlength="10" maxlength="128">
+      <label for="rec-nova">Nova senha (mínimo 6 caracteres)</label>
+      <input id="rec-nova" type="password" autocomplete="new-password" minlength="6" maxlength="128">
       <button type="button" class="alt" id="btn-recuperar">Redefinir com código</button>
       <button type="button" class="alt" id="btn-solicitar">Solicitar ajuda da staff</button>
     </form>
@@ -113,8 +113,8 @@ footer{color:var(--mut);text-align:center;padding:28px}.aviso{border-left:4px so
         <h2>Trocar senha</h2>
         <label for="senha-atual">Senha atual</label>
         <input id="senha-atual" type="password" autocomplete="current-password" required>
-        <label for="senha-nova">Nova senha</label>
-        <input id="senha-nova" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+        <label for="senha-nova">Nova senha (mínimo 6 caracteres)</label>
+        <input id="senha-nova" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
         <button type="submit">Trocar senha</button>
         <p class="sub">As outras sessões e APKs conectados serão desconectados.</p>
         <button type="button" class="alt" id="btn-novos-codigos">Gerar novos códigos de recuperação</button>
