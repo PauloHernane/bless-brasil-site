@@ -41,6 +41,7 @@ import bot_manutencao
 import bate_ponto
 import corretor_bots
 import doacoes
+import economia
 import ia_discord
 import instrucoes_ia
 import ia_hub
@@ -4219,6 +4220,9 @@ def tratar_comando(interacao):
                             + doacoes.formatar_reais(meta))
         except (ValueError, RuntimeError) as exc:
             return resposta(f"⚠️ {exc}")
+    if nome == "economia-cidade" or (
+            nome == "economia" and not opts.get("tipo")):
+        return resposta(economia.texto_discord(), ephemeral=False)
     if nome in ("lojas", "postos", "preco-combustivel"):
         tipo = "posto" if nome in ("postos", "preco-combustivel") else "loja"
         return resposta(lojas_postos.texto_discord(tipo), ephemeral=False)
@@ -5096,6 +5100,8 @@ def registrar_comandos_doacoes():
          "description": "Postos: preco do litro, lavagem e donos"},
         {"name": "preco-combustivel", "type": 1, "dm_permission": False,
          "description": "Preco atual do combustivel nos postos"},
+        {"name": "economia-cidade", "type": 1, "dm_permission": False,
+         "description": "Economia da cidade: moeda, circulacao e cambio"},
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
@@ -5103,14 +5109,27 @@ def registrar_comandos_doacoes():
         "GET", f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
         None, "Doacoes: listar comandos") or []
     nomes = {str(c.get("name")) for c in existentes}
+    globais = _discord_rest(
+        "GET", f"/applications/{APP_ID}/commands",
+        None, "Doacoes: listar comandos globais") or []
+    nomes_globais = {str(c.get("name")) for c in globais}
     for comando in comandos:
-        if comando["name"] not in nomes and len(nomes) < 100:
+        if comando["name"] in nomes or comando["name"] in nomes_globais:
+            continue
+        if len(nomes) < 100:
             _discord_rest(
                 "POST",
                 f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
                 comando, "Doacoes: registrar comando")
             nomes.add(comando["name"])
-    return sorted(nomes & {c["name"] for c in comandos})
+        elif len(nomes_globais) < 100:
+            # Guild no teto de 100 comandos: registra global (vale nos
+            # 3 Discords, mesmo endpoint de interacoes).
+            _discord_rest(
+                "POST", f"/applications/{APP_ID}/commands",
+                comando, "Doacoes: registrar comando global")
+            nomes_globais.add(comando["name"])
+    return sorted((nomes | nomes_globais) & {c["name"] for c in comandos})
 
 
 def iniciar_agendador_recrutamento():
