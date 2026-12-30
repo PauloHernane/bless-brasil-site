@@ -664,6 +664,9 @@ class Handler(BaseHTTPRequestHandler):
                 "tablet": True, "ticket_categorias": True,
                 "ticket_avaliacao": True,
                 "lojas_postos": True, "economia": True,
+                "grau_bless": True, "garagem_bless": True,
+                "encontros": True, "desafios_diarios": True,
+                "sala_privada": True,
                 "moeda_bless": "Real Bless (R$ jogo)",
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
@@ -823,6 +826,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, mecanica.catalogo(), extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
+        if rota in ("/apk/garagem", "/apk/grau/ranking", "/apk/encontros",
+                    "/apk/desafios-diarios", "/apk/sala-privada"):
+            import grau_bless
+            qs = parse_qs(urlparse(self.path).query)
+            q = lambda k, d=None: (qs.get(k) or [d])[0]
+            try:
+                if rota == "/apk/garagem":
+                    dados = grau_bless.garagem_catalogo(q("nick"), q("veiculo"))
+                elif rota == "/apk/grau/ranking":
+                    dados = grau_bless.grau_ranking(q("periodo", "dia"),
+                                                    q("limite", 20))
+                elif rota == "/apk/encontros":
+                    dados = grau_bless.encontros_listar(q("limite", 30))
+                elif rota == "/apk/desafios-diarios":
+                    dados = grau_bless.desafios_diarios(q("nick"))
+                else:
+                    dados = grau_bless.sala_info(q("codigo", ""))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
+
         if (rota.startswith("/processo/") or rota == "/processo"
                 or rota.startswith("/apk/processo/")
                 or rota == "/apk/processo"):
@@ -1116,6 +1142,71 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, TypeError) as exc:
                 return self.responder(400, {"erro": str(exc)})
             auditoria("economia", rota)
+            return self.responder(200, resultado)
+
+        if rota in ("/apk/garagem", "/apk/garagem/pedido",
+                    "/apk/grau/pontos", "/apk/encontros",
+                    "/apk/encontros/entrar",
+                    "/apk/desafios-diarios/resgatar",
+                    "/apk/sala-privada", "/apk/sala-privada/criar",
+                    "/apk/sala-privada/entrar"):
+            import grau_bless
+            dados = self.corpo_json()
+            try:
+                if rota.startswith("/apk/garagem"):
+                    resultado = grau_bless.garagem_pedido(
+                        dados.get("nick"), dados.get("veiculo", ""),
+                        dados.get("itens"))
+                elif rota == "/apk/grau/pontos":
+                    resultado = grau_bless.grau_registrar_pontos(
+                        dados.get("nick"), dados.get("pontos"),
+                        dados.get("duracao_seg"), dados.get("angulo"),
+                        dados.get("velocidade"), dados.get("chave"))
+                elif rota == "/apk/encontros":
+                    resultado = grau_bless.encontro_criar(
+                        dados.get("nick"), dados.get("titulo"),
+                        dados.get("local", ""), dados.get("descricao", ""),
+                        dados.get("foto_url", ""), dados.get("quando"))
+                elif rota == "/apk/encontros/entrar":
+                    resultado = grau_bless.encontro_entrar(
+                        dados.get("nick"), dados.get("codigo"))
+                elif rota == "/apk/desafios-diarios/resgatar":
+                    resultado = grau_bless.desafio_resgatar(
+                        dados.get("nick"), dados.get("desafio"))
+                elif rota == "/apk/sala-privada/entrar":
+                    resultado = grau_bless.sala_entrar(
+                        dados.get("nick"), dados.get("codigo"))
+                else:
+                    resultado = grau_bless.sala_criar(
+                        dados.get("nick"), dados.get("nome", ""),
+                        dados.get("capacidade", 10),
+                        dados.get("expira_min"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("grau_bless", rota)
+            return self.responder(200, resultado, extras={
+                "Access-Control-Allow-Origin": "*"})
+        if rota in ("/gamemode/grau/fila", "/staff/grau/recompensa/entregue",
+                    "/staff/garagem/aplicado"):
+            import grau_bless, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/fila"):
+                    resultado = {"garagem": grau_bless.garagem_fila(),
+                                 "recompensas": grau_bless.recompensas_fila()}
+                elif rota.endswith("/entregue"):
+                    resultado = {"ok": grau_bless.recompensa_marcar_entregue(
+                        dados.get("protocolo"))}
+                else:
+                    resultado = {"ok": grau_bless.garagem_marcar_aplicado(
+                        dados.get("protocolo"))}
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
             return self.responder(200, resultado)
         if rota == "/apk/mecanica/pedido":
             import mecanica
