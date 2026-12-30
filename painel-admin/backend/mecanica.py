@@ -139,6 +139,22 @@ def atualizar(protocolo, status, mecanico="", patente=1):
                      patente, comissao, int(time.time()), str(protocolo).upper()))
         r = con.execute("SELECT * FROM mecanica_pedidos WHERE protocolo=?",
                         (str(protocolo).upper(),)).fetchone()
+    if status == "ENTREGUE":
+        # Ledger: ralo mecanica do cliente + fonte emprego (comissao).
+        try:
+            import economia
+            economia.registrar_seguro(
+                "mecanica", r["preco"], nick=r["nick"],
+                motivo=f"servico {r['servico']}", referencia=r["protocolo"],
+                origem="mecanica", chave=f"mecanica:{r['protocolo']}")
+            if r["comissao"] > 0 and r["mecanico"]:
+                economia.registrar_seguro(
+                    "emprego", r["comissao"], nick=r["mecanico"],
+                    motivo="comissao mecanico", referencia=r["protocolo"],
+                    origem="mecanica",
+                    chave=f"mecanica-comissao:{r['protocolo']}")
+        except Exception:
+            pass
     return dict(r)
 
 def fila(status=None):

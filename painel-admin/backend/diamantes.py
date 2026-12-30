@@ -118,6 +118,17 @@ def pedido(nick, item, servidor="brasilia"):
         con.execute("INSERT INTO diamantes_pedidos(protocolo,nick,servidor,"
                     "item,preco,criado_em) VALUES(?,?,?,?,?,?)",
                     (protocolo, nick, servidor, item, preco, int(time.time())))
+    if item == "troca_dinheiro":
+        # 10 diamantes = R$5.000 do jogo: fonte no ledger economico.
+        try:
+            import economia
+            reais = economia.converter(diamantes=preco)["reais_jogo"]
+            economia.registrar_seguro(
+                "diamante_troca", reais, nick=nick, servidor=servidor,
+                motivo="troca de diamantes", referencia=protocolo,
+                origem="diamantes", chave=f"diamante-troca:{protocolo}")
+        except Exception:
+            pass
     return {"protocolo": protocolo, "item": item, "nome": nome,
             "preco_diamantes": preco, "status": "PENDENTE_ENTREGA",
             "aviso": "Entrega dentro do jogo pela staff/gamemode com este protocolo."}

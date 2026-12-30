@@ -345,16 +345,32 @@ def marcar_aplicada(identificador):
     """identificador: id numerico ou numero do processo."""
     with db() as con:
         if str(identificador).isdigit():
-            cur = con.execute(
-                "UPDATE sentencas SET status='APLICADA',aplicada_em=? "
-                "WHERE id=? AND status='PENDENTE'",
-                (int(time.time()), int(identificador)))
+            linha = con.execute(
+                "SELECT * FROM sentencas WHERE id=? AND status='PENDENTE'",
+                (int(identificador),)).fetchone()
         else:
-            cur = con.execute(
-                "UPDATE sentencas SET status='APLICADA',aplicada_em=? "
-                "WHERE numero=? AND status='PENDENTE'",
-                (int(time.time()), str(identificador).strip().upper()))
-        return cur.rowcount > 0
+            linha = con.execute(
+                "SELECT * FROM sentencas WHERE numero=? "
+                "AND status='PENDENTE'",
+                (str(identificador).strip().upper(),)).fetchone()
+        if not linha:
+            return False
+        con.execute(
+            "UPDATE sentencas SET status='APLICADA',aplicada_em=? "
+            "WHERE id=? AND status='PENDENTE'",
+            (int(time.time()), linha["id"]))
+    if linha["multa"]:
+        # Ralo multa no ledger economico (idempotente pelo processo).
+        try:
+            import economia
+            economia.registrar_seguro(
+                "multa", linha["multa"], nick=linha["nick"],
+                motivo=str(linha["crime"] or "multa")[:120],
+                referencia=linha["numero"], origem="ia_juiza",
+                chave=f"multa:{linha['numero']}")
+        except Exception:
+            pass
+    return True
 
 
 def autorizar(cabecalho, token_header="", token_query=""):

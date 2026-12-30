@@ -660,7 +660,8 @@ class Handler(BaseHTTPRequestHandler):
                 "apk_manutencao": True, "apk_erros_discord": True,
                 "doacoes_confirmadas": True,
                 "diamantes": True, "mecanica": True,
-                "lojas_postos": True,
+                "lojas_postos": True, "economia": True,
+                "moeda_bless": "Real Bless (R$ jogo)",
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -756,6 +757,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, dados, extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
+        if rota in ("/apk/economia", "/economia"):
+            import economia
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                dados = economia.resumo_publico(
+                    nick=(qs.get("nick") or [None])[0],
+                    servidor=(qs.get("servidor") or ["brasilia"])[0])
+            except ValueError as exc:
+                return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "public, max-age=60"})
         if rota == "/apk/mecanica":
             import mecanica
             return self.responder(200, mecanica.catalogo(), extras={
@@ -956,6 +969,42 @@ class Handler(BaseHTTPRequestHandler):
                     resultado = {"pedidos": diamantes.pedidos_pendentes()}
             except (ValueError, TypeError) as exc:
                 return self.responder(400, {"erro": str(exc)})
+            return self.responder(200, resultado)
+        if rota in ("/staff/economia/movimento",
+                    "/gamemode/economia/movimento",
+                    "/gamemode/economia/lote",
+                    "/staff/economia/metas",
+                    "/staff/economia/relatorio"):
+            import economia, ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""), dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota.endswith("/lote"):
+                    resultado = economia.registrar_lote(
+                        dados.get("movimentos"))
+                elif rota.endswith("/metas"):
+                    resultado = economia.definir_metas(dados.get("metas"))
+                elif rota.endswith("/relatorio"):
+                    resultado = economia.relatorio(
+                        servidor=dados.get("servidor"),
+                        ultimos=dados.get("ultimos", 20))
+                else:
+                    resultado = economia.registrar(
+                        dados.get("categoria"), dados.get("valor"),
+                        nick=dados.get("nick"),
+                        servidor=dados.get("servidor", "brasilia"),
+                        motivo=dados.get("motivo", ""),
+                        referencia=dados.get("referencia", ""),
+                        origem=("gamemode" if rota.startswith("/gamemode")
+                                else "staff"),
+                        chave=dados.get("chave"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("economia", rota)
             return self.responder(200, resultado)
         if rota == "/apk/mecanica/pedido":
             import mecanica

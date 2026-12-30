@@ -263,6 +263,8 @@ def vender(negocio_id, comprador, item, quantidade=1, chave=None):
         con.execute("INSERT INTO vendas VALUES(?,?,?,?,?,?,?,?)",
                     (protocolo, negocio_id, comprador, item, qtd, total,
                      chave, int(time.time())))
+    _hook_economia_venda(protocolo, comprador, total, parte_dono,
+                         n["dono"], "loja", f"{negocio_id}:{item}")
     return {"protocolo": protocolo, "negocio": negocio_id,
             "comprador": comprador, "item": item, "quantidade": qtd,
             "total": total, "parte_dono": parte_dono,
@@ -324,6 +326,8 @@ def abastecer(posto_id, comprador, litros, chave=None):
         con.execute("INSERT INTO vendas VALUES(?,?,?,?,?,?,?,?)",
                     (protocolo, posto_id, comprador, "combustivel",
                      int(litros), total, chave, int(time.time())))
+    _hook_economia_venda(protocolo, comprador, total, parte_dono,
+                         n["dono"], "posto", posto_id)
     return {"protocolo": protocolo, "posto": posto_id,
             "comprador": comprador, "litros": litros,
             "preco_litro": info["preco_litro"], "total": total,
@@ -366,10 +370,38 @@ def entrega_concluir(protocolo, caminhoneiro):
         con.execute("UPDATE negocios SET combustivel_litros=MIN(?,"
                     "combustivel_litros+?) WHERE id=?",
                     (TANQUE_POSTO_LITROS, e["litros"], e["posto"]))
+    try:
+        import economia
+        economia.registrar_seguro(
+            "emprego", e["pagamento"], nick=caminhoneiro,
+            motivo="entrega de combustivel", referencia=e["protocolo"],
+            origem="lojas_postos", chave=f"entrega:{e['protocolo']}")
+    except Exception:
+        pass
     return {"protocolo": e["protocolo"], "posto": e["posto"],
             "caminhoneiro": caminhoneiro, "litros": e["litros"],
             "pagamento": e["pagamento"], "status": "ENTREGUE",
             "duplicada": False}
+
+
+def _hook_economia_venda(protocolo, comprador, total, parte_dono, dono,
+                         categoria, referencia):
+    """Ledger economico: ralo do comprador + fonte venda do dono;
+    o liquido retirado e o imposto da Prefeitura. Nunca quebra."""
+    try:
+        import economia
+        economia.registrar_seguro(
+            categoria, total, nick=comprador, motivo="compra",
+            referencia=protocolo, origem="lojas_postos",
+            chave=f"{categoria}:{protocolo}")
+        if parte_dono > 0 and dono:
+            economia.registrar_seguro(
+                "venda", parte_dono, nick=dono,
+                motivo=f"parte do dono ({referencia})",
+                referencia=protocolo, origem="lojas_postos",
+                chave=f"venda:{protocolo}")
+    except Exception:
+        pass
 
 
 def texto_discord(tipo=None):
