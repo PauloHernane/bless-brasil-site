@@ -902,6 +902,9 @@ class Handler(BaseHTTPRequestHandler):
                 "encontros": True, "desafios_diarios": True,
                 "sala_privada": True,
                 "moeda_bless": "Real Bless (R$ jogo)",
+                "tila_ia_construtora": True,
+                "tila_comando": "/tila",
+                "tila_so_admin_alto": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(

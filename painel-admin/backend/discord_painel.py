@@ -57,6 +57,7 @@ import midia_publicacao
 import pix_direto
 import sala_comando
 import stone_pix
+import tila
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
@@ -3591,6 +3592,7 @@ lari.GUARDIA = manutencao_ia
 lari.APK_MANUTENCAO = apk_manutencao
 lari.CORRETOR_BOTS = corretor_bots
 lari.AUDITAR = auditar
+tila.AUDITAR = auditar
 
 
 def _lari_log_escritorio(texto):
@@ -4233,6 +4235,16 @@ def tratar_comando(interacao):
         auditar(ator, "conecte", "todos os sistemas")
         return resposta(ia_hub.texto_conecte(
             painel.contexto_ia_hub(), forcar=True))
+    if nome == "tila":
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
+                            "ALTA (PAULO).")
+        return resposta(tila.executar(
+            str(opts.get("acao") or "ajuda"),
+            texto=str(opts.get("texto") or ""),
+            protocolo=str(opts.get("protocolo") or ""),
+            identidade=str(user.get("id")), ator=ator),
+            components=tila.componentes())
     if nome == "lari":
         if not eh_paulo(interacao):
             return resposta("🔒 A **LARI** SÓ OBEDECE AO PAULO.")
@@ -5165,6 +5177,7 @@ def registrar_comandos_doacoes():
          "description": "Preco atual do combustivel nos postos"},
         {"name": "economia-cidade", "type": 1, "dm_permission": False,
          "description": "Economia da cidade: moeda, circulacao e cambio"},
+        tila.definicao_comando(),
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
@@ -6053,6 +6066,24 @@ def tratar_menu_modal(interacao):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("tila:"):
+        if not eh_admin_alto(interacao):
+            return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
+                            "ALTA (PAULO).")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        ator = f"discord:{user.get('id')}"
+        acao_t = custom.split(":", 1)[1]
+        if acao_t in ("status", "ajuda", "historico"):
+            return resposta(tila.executar(
+                acao_t, identidade=str(user.get("id")), ator=ator),
+                components=tila.componentes())
+        if acao_t in ("pesquisar", "direitos"):
+            return resposta(
+                f"🧠 Use `/tila acao:{acao_t} texto:<o que procurar>` "
+                "para a Tila pesquisar com protocolo.",
+                components=tila.componentes())
+        return resposta("Botão da Tila não reconhecido.")
     if custom.startswith("lari:"):
         if not eh_paulo(interacao):
             return resposta("🔒 A **LARI** SÓ OBEDECE AO PAULO.")
