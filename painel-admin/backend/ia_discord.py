@@ -810,6 +810,14 @@ def patroa_responder(msg, autor, eh_equipe=False):
         return False
     if eh_ticket and eh_equipe:
         return False
+    if not eh_ticket:
+        # Publico: Patroa nao conversa com tudo; so quando chamam
+        # pelo nome ou mencionam o bot.
+        mencionados = {str(m.get("id")) for m in (msg.get("mentions")
+                                                  or [])}
+        if "patroa" not in _norm(texto) and \
+                "1586886677857837300" not in mencionados:
+            return False
     agora = time.time()
     with _PATROA_LOCK:
         if agora - _PATROA_ULTIMO_USUARIO.get(str(autor.get("id")), 0) \
@@ -1395,10 +1403,10 @@ def registrar_movimento_membro(guild_id, entrou, usuario):
     canal_id = CANAIS_ANUNCIO_CONTAGEM.get(guild_id)
     if canal_id:
         if entrou:
-            cabeca = (f"👋 **Novo player entrou!** "
+            cabeca = (f"👑 **Patroa Bless Brasil** — 👋 **Novo player entrou!** "
                       f"<@{(usuario or {}).get('id')}>")
         else:
-            cabeca = "👋 **Um player saiu do servidor.**"
+            cabeca = "👑 **Patroa Bless Brasil** — 👋 **Um player saiu do servidor.**"
         linhas = [cabeca]
         if membros is not None:
             linhas.append(f"👥 Total: **{membros} membros**")
@@ -1496,7 +1504,7 @@ def _texto_ranking_convites(guild_id=GUILD_PRINCIPAL):
     if not corpo:
         corpo = ["Ainda ninguém no ranking. Convide amigos com seu "
                  "link de convite e apareça aqui!"]
-    return ("🎉 **CONVITES — BLESS BRASIL ROLEPLAY**\n"
+    return ("👑 **Patroa Bless Brasil** — 🎉 **CONVITES — BLESS BRASIL ROLEPLAY**\n"
             "Quem convida é bem avaliado! Convide amigos pra cidade "
             "e suba no ranking.\n\n🏆 **RANKING DE CONVITES**\n"
             + "\n".join(corpo)
@@ -1556,7 +1564,7 @@ def registrar_convite_entrada(guild_id, usuario):
             (guild_id, cid)).fetchone()
     try:
         _rest("POST", f"/channels/{CANAL_CONVITES}/messages", {
-            "content": (f"🎉 <@{cid}> convidou "
+            "content": (f"👑 **Patroa Bless Brasil** — 🎉 <@{cid}> convidou "
                         f"<@{(usuario or {}).get('id')}> — já convidou "
                         f"**{total[0]} pessoa(s)**! "
                         f"({total[0] - total[1]} continuam na cidade)"),
