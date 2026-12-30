@@ -610,6 +610,237 @@ def _responder_no_chat(msg, autor):
     return {"ok": True, "respondeu": topico, "canal_certo": canal_id}
 
 
+
+# ---------------- Patroa Bless Brasil (regras locais, sem custo) -----
+# Responde todas as mensagens publicas dos 3 DCs e tudo nos tickets
+# usando SO o motor de regras/intencoes do painel (sem provedor
+# externo, sem chave, sem conta nova). Fora de staff/logs/anuncios,
+# anti-loop (bots) e anti-flood por usuario/canal.
+PATROA_ATIVA = os.environ.get("PATROA_IA_ATIVA", "1") == "1"
+PATROA_COOLDOWN_USUARIO = float(
+    os.environ.get("PATROA_COOLDOWN_USUARIO_SEG", "10") or 10)
+PATROA_COOLDOWN_CANAL = float(
+    os.environ.get("PATROA_COOLDOWN_CANAL_SEG", "3") or 3)
+_PATROA_LOCK = threading.Lock()
+_PATROA_ULTIMO_USUARIO = {}
+_PATROA_ULTIMO_CANAL = {}
+_PATROA_CANAIS_CACHE = {}
+_PATROA_CANAIS_CACHE_EM = 0.0
+_PATROA_ESCALAR = (
+    "pagamento", "pix", "reembolso", "estorno", "denuncia grave",
+    "assedio", "ameaca", "golpe", "roubaram minha conta",
+    "dados pessoais", "doxx")
+_PATROA_FORA = (
+    "staff", "log", "anuncio", "auto-moderacao", "automoderacao",
+    "painel", "analise", "equipe", "admin", "moderacao")
+
+# (intencao, palavras, respostas variadas) — so informacao que ja
+# existe nas regras/FAQ do painel; sem inventar preco/IP/data.
+_PATROA_INTENCOES = [
+    ("saudacao", ["oi", "ola", "opa", "eai", "bom dia", "boa tarde",
+                  "boa noite", "salve", "fala ai"],
+     ["Oi, cidadao! 👑 A Patroa ta de olho na cidade. Precisa de "
+      "ajuda com o que?",
+      "Opa! Bem-vindo ao Bless Brasil. Manda sua duvida que a "
+      "Patroa resolve ou te direciona."]),
+    ("quem_e_voce", ["quem e voce", "quem e a patroa", "seu nome",
+                     "voce e robo", "voce e ia"],
+     ["Sou a Patroa Bless Brasil 👑, a IA da cidade: respondo "
+      "duvidas aqui e nos tickets, e chamo a equipe quando o "
+      "assunto e serio."]),
+    ("agradecimento", ["obrigado", "obrigada", "valeu", "vlw", "brigado"],
+     ["Por nada, cidadao! 👑 A cidade agradece. Bom RP!",
+      "Imagina! Precisando, a Patroa ta por aqui."]),
+    ("despedida", ["tchau", "fui", "ate mais", "boa noite pessoal"],
+     ["Vai com Deus, cidadao! 👑 A cidade te espera de volta."]),
+    ("baixar_apk", ["baixar", "download", "apk", "instalar", "cache",
+                    "atualizar", "atualizacao do jogo"],
+     ["Baixe o APK oficial pelo site/canal de download e instale "
+      "por cima se ja tiver o jogo (nao desinstale, pra nao perder "
+      "o cache). Se pedir cache, o botao ATUALIZAR do aplicativo "
+      "baixa a cidade sozinho no Wi-Fi."]),
+    ("entrar_servidor", ["como entro", "entrar no servidor", "ip do",
+                         "ip:", "servidor online", "ta on", "ta aberto",
+                         "como jogo", "como comeco", "primeira vez"],
+     ["E so abrir o APK oficial do Bless Brasil, baixar a cidade "
+      "no botao ATUALIZAR se pedir, criar seu personagem no "
+      "cartorio e entrar. Qualquer travada, abre ticket que a "
+      "equipe ajuda."]),
+    ("regras", ["regra", "pode matar", "rdm", "vdm", "area safe",
+                "anti rp", "lei do rp"],
+     ["Resumo das leis da cidade: sem RDM/VDM, area safe sem arma "
+      "(so policia autorizada), respeito com todos e voz/radio a "
+      "partir do level 3. A lista completa fica no canal de regras."]),
+    ("doacao_compra", ["comprar", "pix", "coins", "vip", "diamante",
+                       "loja", "doacao", "doar", "preco", "quanto custa"],
+     ["Compra/doacao e so pela loja oficial: use /comprar ou os "
+      "botoes da loja e pague o QR Pix do sistema. Nunca pague pra "
+      "outro jogador nem pra outra chave. Eu nao prometo liberacao "
+      "— quem confere e a equipe, no ticket se precisar."]),
+    ("recrutamento_org", ["organizacao", "faccao", "lider", "recrutamento",
+                          "entrar numa org", "gangue", "mafia"],
+     ["Pra entrar numa organizacao/faccao, veja o canal de "
+      "recrutamento e os formularios. Lider passa por 3 fases e a "
+      "prova exige 90% ou mais."]),
+    ("emprego_dinheiro", ["emprego", "trabalho", "ganhar dinheiro",
+                          "como ganho", "profissao", "job"],
+     ["Dentro do jogo, abre o MENU e o CELULAR do personagem: la "
+      "ficam empregos, servicos e comandos clicaveis. Comeca nos "
+      "empregos iniciais pra juntar sua grana na cidade."]),
+    ("casa_carro", ["casa", "carro", "moto", "veiculo", "comprar casa",
+                    "alugar"],
+     ["Casa e veiculo se resolvem dentro da cidade pelo MENU/"
+      "CELULAR do personagem e nos locais de venda do mapa. "
+      "Negociacao com jogador: sempre com prova/print, e golpe se "
+      "denuncia no ticket."]),
+    ("policia_hospital", ["policia", "hospital", "medico", "preso",
+                          "prisao", "multa"],
+     ["Policia e hospital funcionam no RP da cidade: respeite a "
+      "abordagem, valorize a vida e, se achar a punicao injusta, "
+      "apele no ticket com print/video."]),
+    ("bug", ["bug", "erro", "travou", "travado", "caiu", "fechou",
+             "nao entra", "nao abre", "crash"],
+     ["Me conta o que aconteceu e manda print se tiver. Bug se "
+      "reporta no canal de bugs ou no ticket — assim a equipe "
+      "consegue corrigir."]),
+    ("denuncia", ["denuncia", "denunciar", "reportar", "xiter",
+                  "cheater", "hacker"],
+     ["Denuncia e no ticket privado, com print/video e o nome do "
+      "personagem. Eu ja registro e a equipe analisa — eu nao puno "
+      "ninguem sozinha."]),
+    ("conta_senha", ["senha", "esqueci", "conta", "nick", "trocar nome",
+                     "perdi minha conta"],
+     ["Conta/senha/nick e no ticket com a equipe. Nunca passe sua "
+      "senha pra ninguem, nem pra quem diz ser admin — a Patroa "
+      "nunca pede senha."]),
+    ("punicao_apelo", ["punido", "banido", "ban", "timeout", "mutado",
+                       "apelar", "desban"],
+     ["Se a punicao foi da IA, voce recebeu um codigo IA-XXXXXX: "
+      "apele com /apelar usando o codigo e o motivo. Punicao de "
+      "admin/juiz se revisa no ticket."]),
+    ("staff_entrar", ["ser staff", "ser helper", "ser moderador",
+                      "entrar pra equipe", "candidatura staff"],
+     ["Pra entrar na equipe (helper/moderador/staff), faz a "
+      "candidatura no canal de recrutamento staff e aguarda a "
+      "analise."]),
+    ("evento", ["evento", "sorteio", "premio", "reveillon"],
+     ["Eventos e sorteios saem no canal de eventos e nos "
+      "anuncios. Fica de olho pra nao perder, cidadao!"]),
+    ("sugestao", ["sugestao", "ideia", "melhoria"],
+     ["Manda sua ideia no canal de sugestoes: o que e, onde fica "
+      "na cidade e como ajuda os jogadores. A Patroa adora ideia "
+      "boa. 👑"]),
+    ("live_streamer", ["live", "streamer", "stream", "divulgar"],
+     ["Divulgue sua live do Bless Brasil no canal de lives. "
+      "Streamers oficiais ficam no canal de streamers oficiais."]),
+    ("comandos", ["comando", "atalho", "como faco"],
+     ["No jogo tudo e clicavel: botao MENU e CELULAR na tela. A "
+      "lista completa fica em MENU → TODOS OS COMANDOS."]),
+]
+_PATROA_FALLBACK = [
+    "Hmm, essa a Patroa ainda nao sabe responder certinho 👑. "
+    "Me pergunta de outro jeito ou abre um ticket no abrir-ticket "
+    "que a equipe te atende.",
+    "Anotado, cidadao! Pra eu te ajudar melhor: e duvida de APK/"
+    "cache, regras, compra, organizacao ou bug? Se for assunto "
+    "serio, ticket privado resolve.",
+    "A Patroa ta aprendendo a cidade ainda 👑. Isso ai a equipe "
+    "responde no ticket — abre um no abrir-ticket que eu ja "
+    "registro aqui.",
+]
+
+
+def _patroa_info_canal(guild_id, canal_id):
+    """(nome_norm, categoria_norm) com cache de 10 min por guild."""
+    global _PATROA_CANAIS_CACHE_EM
+    agora = time.time()
+    if agora - _PATROA_CANAIS_CACHE_EM > 600:
+        _PATROA_CANAIS_CACHE.clear()
+        _PATROA_CANAIS_CACHE_EM = agora
+    chave = (str(guild_id), str(canal_id))
+    if chave not in _PATROA_CANAIS_CACHE:
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            cats = {str(c.get("id")): _norm(c.get("name") or "")
+                    for c in canais if c.get("type") == 4}
+            for c in canais:
+                _PATROA_CANAIS_CACHE[(str(guild_id), str(c.get("id")))] = (
+                    _norm(c.get("name") or ""),
+                    cats.get(str(c.get("parent_id")), ""))
+        except Exception:
+            return "", ""
+    return _PATROA_CANAIS_CACHE.get(chave, ("", ""))
+
+
+def _patroa_texto(content, msg_id):
+    """Resposta da Patroa pelas regras/intencoes (variada)."""
+    texto = _norm(content)
+    melhor = None
+    for intencao, chaves, respostas in _PATROA_INTENCOES:
+        pontos = sum(1 for c in chaves if _norm(c) in texto)
+        if pontos and (melhor is None or pontos > melhor[0]):
+            melhor = (pontos, intencao, respostas)
+    # FAQ existente do painel complementa quando a intencao e fraca
+    if melhor is None or melhor[0] < 2:
+        achado = responder_pergunta(content)
+        if achado and (melhor is None or achado[0]):
+            if melhor is None:
+                return achado[2], achado[0]
+    if melhor is None:
+        idx = int(hashlib.md5(str(msg_id).encode()).hexdigest(), 16)
+        return _PATROA_FALLBACK[idx % len(_PATROA_FALLBACK)], "fallback"
+    idx = int(hashlib.md5(str(msg_id).encode()).hexdigest(), 16)
+    return melhor[2][idx % len(melhor[2])], melhor[1]
+
+
+def patroa_responder(msg, autor, eh_equipe=False):
+    """True se a Patroa respondeu; False = segue o fluxo normal."""
+    if not PATROA_ATIVA or autor.get("bot"):
+        return False
+    texto = str(msg.get("content") or "").strip()
+    if len(texto) < 2 or texto.startswith("/"):
+        return False
+    guild_id = str(msg.get("guild_id") or "")
+    if guild_id not in DCS_BLESS:
+        return False
+    nome, categoria = _patroa_info_canal(guild_id, msg.get("channel_id"))
+    eh_ticket = nome.startswith("ticket-") or "ticket" in categoria
+    if not eh_ticket and any(k in nome or k in categoria
+                             for k in _PATROA_FORA):
+        return False
+    if eh_ticket and eh_equipe:
+        return False
+    agora = time.time()
+    with _PATROA_LOCK:
+        if agora - _PATROA_ULTIMO_USUARIO.get(str(autor.get("id")), 0) \
+                < PATROA_COOLDOWN_USUARIO:
+            return False
+        if agora - _PATROA_ULTIMO_CANAL.get(
+                str(msg.get("channel_id")), 0) < PATROA_COOLDOWN_CANAL:
+            return False
+        _PATROA_ULTIMO_USUARIO[str(autor.get("id"))] = agora
+        _PATROA_ULTIMO_CANAL[str(msg.get("channel_id"))] = agora
+    resposta, intencao = _patroa_texto(texto, msg.get("id"))
+    if any(k in _norm(texto) for k in _PATROA_ESCALAR):
+        _postar_log(
+            f"👑 **PATROA ESCALOU PRA EQUIPE** <@{autor.get('id')}> em "
+            f"<#{msg.get('channel_id')}> "
+            f"({'ticket' if eh_ticket else 'publico'}): {texto[:300]}",
+            guild_id)
+        if "equipe" not in _norm(resposta):
+            resposta += (" Ja avisei a equipe pra olhar isso com "
+                         "voce.")
+    try:
+        _rest("POST", f"/channels/{msg['channel_id']}/messages", {
+            "content": f"👑 **Patroa Bless Brasil** <@{autor.get('id')}> "
+                       f"{resposta}"[:1900],
+            "allowed_mentions": {"users": [str(autor.get("id"))]},
+            "message_reference": {"message_id": str(msg.get("id"))}})
+    except Exception:
+        return False
+    return True
+
+
 # ---------------- IAs por nome: resposta instantanea ao Paulo ----------
 # No canal privado, "/lari", "/guardia" etc. respondem na hora pelo
 # gateway, sem o Paulo precisar especificar tudo. Informacao e status
@@ -2078,6 +2309,9 @@ def processar_mensagem(msg):
     if AO_MENSAGEM_TICKET is not None:
         try:
             if AO_MENSAGEM_TICKET(msg.get("channel_id"), autor, content):
+                if patroa_responder(msg, autor, eh_equipe):
+                    return {"ok": True, "ticket_resposta_registrada": True,
+                            "patroa": True}
                 return {"ok": True, "ticket_resposta_registrada": True}
         except Exception:
             pass
@@ -2092,6 +2326,8 @@ def processar_mensagem(msg):
     if eh_equipe:
         achado = None
     if not achado:
+        if patroa_responder(msg, autor, eh_equipe):
+            return {"ok": True, "patroa": True}
         return _responder_no_chat(msg, autor)
     categoria, gravidade = achado
     anteriores = historico(autor.get("id"))
