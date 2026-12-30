@@ -841,6 +841,27 @@ class Handler(BaseHTTPRequestHandler):
             codigo, resp = apk_erros.tratar(
                 dados_erro, self.client_address[0])
             return self.responder(codigo, resp)
+        if rota == "/apk/prova":
+            # Prova de clipe do APK (multipart, video ate 25 MB).
+            import apk_provas
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+            except (TypeError, ValueError):
+                n = 0
+            if n <= 0:
+                return self.responder(400, {"erro": "corpo invalido"})
+            if n > apk_provas.MAX_CORPO:
+                self.close_connection = True
+                return self.responder(413, {"erro": apk_provas.MSG_GRANDE})
+            corpo = self.rfile.read(n)
+            # Atras do proxy do Render, client_address e o proxy; o
+            # ultimo IP do X-Forwarded-For e o que o proxy acrescentou.
+            xff = self.headers.get("X-Forwarded-For", "")
+            ip = (xff.rsplit(",", 1)[-1].strip() if xff.strip()
+                  else self.client_address[0])
+            codigo, resp = apk_provas.tratar(
+                corpo, self.headers.get("Content-Type", ""), ip)
+            return self.responder(codigo, resp)
         if rota == "/discord/interactions":
             n = int(self.headers.get("Content-Length", 0))
             if n <= 0 or n > 65536:
