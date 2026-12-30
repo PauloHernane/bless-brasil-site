@@ -658,6 +658,11 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_manutencao": True,
                 "bot_somente_paulo": True,
                 "apk_manutencao": True, "apk_erros_discord": True,
+                "ia_juiza": True,
+                "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
+                "ia_juiza_token_configurado": bool(
+                    os.environ.get("IA_JUIZA_TOKEN")
+                    or os.environ.get("BLESS_IA_HUB_TOKEN")),
                 "autonomia_monitor": True,
                 "autonomia_recuperacao_segura": True,
                 "apk_manutencao_privado_fundador": True,
@@ -730,6 +735,44 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(png)
             return
+
+        if rota.startswith("/processo/") or rota == "/processo":
+            # Consulta publica do processo (sem dados sensiveis).
+            import ia_juiza
+            numero = rota[len("/processo/"):] if rota.startswith(
+                "/processo/") else (
+                parse_qs(urlparse(self.path).query).get("numero")
+                or [""])[0]
+            dados = ia_juiza.consultar(numero, publico=True)
+            if not dados:
+                return self.responder(404, {"erro": "processo nao encontrado"})
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "public, max-age=30"})
+        if rota in ("/gamemode/sentencas", "/staff/processos"):
+            import ia_juiza
+            qs = parse_qs(urlparse(self.path).query)
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""),
+                (qs.get("token") or [""])[0])
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            if rota == "/staff/processos":
+                return self.responder(200, {
+                    "pendentes": ia_juiza.processos_pendentes()})
+            nick = (qs.get("nick") or [None])[0]
+            fila = ia_juiza.sentencas_pendentes(nick)
+            if (qs.get("formato") or [""])[0] == "texto":
+                # Formato simples pro Pawn: id|nick|pena|multa|crime|processo
+                linhas = ["|".join(str(x) for x in (
+                    f["id"], f["nick"], f["pena_min"], f["multa"],
+                    f["crime"].replace("|", " "), f["processo"]))
+                    for f in fila]
+                return self.responder(
+                    200, ("\n".join(linhas) + "\n").encode(),
+                    "text/plain; charset=utf-8")
+            return self.responder(200, {"sentencas": fila})
         if rota in ("/", "/index.html"):
             arq = STATIC / "index.html"
             return self.responder(200, arq.read_bytes(), "text/html")
@@ -805,6 +848,34 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 auditoria("ia_hub_erro", type(exc).__name__)
                 return self.responder(502, {"erro": "falha no hub da IA"})
+
+        if rota in ("/staff/processo/veredito",
+                    "/gamemode/sentencas/aplicada"):
+            import ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""),
+                dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota == "/gamemode/sentencas/aplicada":
+                    ident = dados.get("id") or dados.get("processo") or ""
+                    if not ia_juiza.marcar_aplicada(ident):
+                        return self.responder(404, {
+                            "erro": "sentenca pendente nao encontrada"})
+                    return self.responder(200, {"ok": True,
+                                                "aplicada": str(ident)})
+                resultado = ia_juiza.registrar_veredito(
+                    dados.get("processo"), dados.get("decisao"),
+                    dados.get("crime", ""), dados.get("pena_min", 0),
+                    dados.get("multa", 0), dados.get("juiz", "staff"))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("ia_juiza_veredito",
+                      f"{resultado['processo']} {resultado['veredito']}")
+            return self.responder(200, resultado)
         if rota == "/stone/webhook":
             # Autenticacao opcional configurada no dashboard Stone/Pagar.me.
             usuario = os.environ.get("STONE_WEBHOOK_USER", "")

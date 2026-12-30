@@ -273,11 +273,24 @@ def tratar(corpo, content_type, ip):
     def campo(chave):
         return campos[chave] or "(nao informado)"
 
+    # IA juiza: abre processo BBR-PROC ligado ao protocolo (embed no
+    # canal de julgamentos). Falha aqui nao perde a prova.
+    processo = None
+    try:
+        import ia_juiza
+        processo = ia_juiza.abrir_processo(
+            protocolo, campos, arquivo=nome_original)["processo"]
+    except Exception as exc:
+        print(f"[apk-provas] ia-juiza falhou {type(exc).__name__}",
+              flush=True)
+
     tamanho_mb = len(dados) / (1024 * 1024)
     texto = (
         "🎬 **Prova de clipe — APK Bless Brasil**\n"
         f"🧾 Protocolo: **{protocolo}**\n"
-        f"👤 Quem enviou: {campo('quem_enviou')}\n"
+        + (f"⚖️ Processo: **{processo}** (copie este numero)\n"
+           if processo else "")
+        + f"👤 Quem enviou: {campo('quem_enviou')}\n"
         f"🎯 Acusado: {campo('acusado')}\n"
         f"🩸 Vitima: {campo('vitima')}\n"
         f"👀 Testemunhas: {campo('testemunhas')}\n"
@@ -312,4 +325,5 @@ def tratar(corpo, content_type, ip):
                 else None)
             registro[protocolo]["anexo_ok"] = anexo_ok
             _salvar_registro(registro)
-    return 200, {"ok": True, "protocolo": protocolo, "anexo": anexo_ok}
+    return 200, {"ok": True, "protocolo": protocolo,
+                 "processo": processo, "anexo": anexo_ok}

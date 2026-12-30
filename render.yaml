@@ -82,3 +82,9 @@ services:
         sync: false
       - key: BLESS_IA_HUB_SCOPES
         value: read,write
+      - key: IA_JUIZA_AUTO
+        value: "0"
+      - key: IA_JUIZA_TOKEN
+        sync: false
+      - key: IA_JUIZA_TOKEN_QUERY
+        value: "0"
