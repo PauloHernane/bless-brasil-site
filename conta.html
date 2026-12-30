@@ -101,6 +101,9 @@ footer{color:var(--mut);text-align:center;padding:28px}
       </select>
       <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
       <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+      <label for="cad-discord">Código do Discord (se veio do cadastro no Discord)</label>
+      <input id="cad-discord" autocomplete="one-time-code" maxlength="12" placeholder="XXXX-XXXX">
+      <p class="sub">Mesmas perguntas do Discord: nick, email e servidor. A senha é criada só aqui, nunca no Discord. Com o código, sua conta conecta com o Discord automaticamente.</p>
       <button type="submit">Criar minha conta</button>
       <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular.</p>
     </form>
@@ -162,6 +165,15 @@ footer{color:var(--mut);text-align:center;padding:28px}
         <button type="submit">Vincular servidor</button>
       </form>
 
+      <form class="card" id="form-discord">
+        <h2>💬 Discord conectado</h2>
+        <p class="sub" id="discord-status">Verificando vínculo com o Discord…</p>
+        <label for="discord-codigo">Código recebido no privado do Discord</label>
+        <input id="discord-codigo" autocomplete="one-time-code" maxlength="12" placeholder="XXXX-XXXX">
+        <button class="teal" type="submit">Conectar meu Discord</button>
+        <p class="sub">Cadastro no Discord: canal 📝・cadastro-player. O código chega só no seu privado e vale 30 minutos.</p>
+      </form>
+
       <form class="card" id="form-senha">
         <h2>Trocar senha</h2>
         <label for="senha-atual">Senha atual</label>
@@ -214,8 +226,17 @@ function mostrarCodigos(codigos){
 function itemLista(titulo, detalhe){
   return `<div class="item"><b>${esc(titulo)}</b><br><small>${esc(detalhe)}</small></div>`;
 }
+async function atualizarDiscord(){
+  try{
+    const d=await api("/conta/discord/status","POST",{},true);
+    $("discord-status").textContent=d.vinculado
+      ? "✅ Conectado: "+(d.discord_nick||"Discord")+" • nick "+d.nick+" • servidor "+d.servidor
+      : "Ainda não conectado. Faça o cadastro no Discord e cole o código do seu privado.";
+  }catch(e){$("discord-status").textContent="Não consegui verificar o Discord agora."}
+}
 function renderPerfil(dados){
   const conta=dados.conta;
+  atualizarDiscord();
   $("deslogado").classList.add("oculto");
   $("logado").classList.remove("oculto");
   $("perfil-titulo").textContent="👤 "+conta.nick;
@@ -265,7 +286,8 @@ $("form-cadastro").addEventListener("submit",async e=>{
   try{
     const dados=await api("/conta/cadastro","POST",{
       nick:$("cad-nick").value,email:$("cad-email").value,
-      servidor:$("cad-servidor").value,senha:$("cad-senha").value});
+      servidor:$("cad-servidor").value,senha:$("cad-senha").value,
+      codigo_discord:$("cad-discord").value.trim()});
     csrf=dados.csrf||""; $("cad-senha").value="";
     renderPerfil(dados.perfil); mostrarCodigos(dados.codigos_recuperacao);
     mensagem("Conta criada! Guarde os códigos de recuperação e gere o código do APK.");
@@ -314,6 +336,15 @@ $("form-servidor").addEventListener("submit",async e=>{
     const dados=await api("/conta/perfil/servidor","POST",{
       servidor:$("novo-servidor").value,nick:$("novo-nick").value},true);
     renderPerfil(dados.perfil); mensagem("Servidor vinculado à sua conta.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("form-discord").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const d=await api("/conta/discord/vincular","POST",
+      {codigo_discord:$("discord-codigo").value.trim()},true);
+    $("discord-codigo").value=""; atualizarDiscord();
+    mensagem("Discord conectado automaticamente à sua conta, "+d.nick+"!");
   }catch(err){mensagem(err.message,false)}
 });
 $("form-senha").addEventListener("submit",async e=>{

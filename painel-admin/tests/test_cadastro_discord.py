@@ -1,0 +1,84 @@
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+_tmp = tempfile.mkdtemp()
+os.environ["CONTAS_JOGADOR_DB_PATH"] = str(Path(_tmp) / "contas.db")
+os.environ["CADASTRO_DISCORD_DB"] = str(Path(_tmp) / "cadastro.db")
+
+import cadastro_discord as cd  # noqa: E402
+import contas_jogador as cj  # noqa: E402
+
+
+class CadastroDiscordTest(unittest.TestCase):
+    def setUp(self):
+        self.dms = []
+        cd._dm_codigo = lambda uid, pedido, codigo: self.dms.append(
+            (uid, pedido, codigo))
+        cd._avisar_staff = lambda pedido, com_botoes=False: None
+
+    def test_player_codigo_dm_e_vinculo_site(self):
+        pedido = cd.criar_pedido(
+            "player", {"id": "111", "username": "paulo_dc"}, "1585410202503741553",
+            "Dg_Teste", "teste@exemplo.com", "brasilia")
+        self.assertEqual(pedido["status"], "codigo_enviado")
+        self.assertEqual(len(self.dms), 1)
+        codigo = self.dms[0][2]
+        # codigo nao fica cru no banco
+        with cd._con() as con:
+            row = con.execute("SELECT codigo_hash FROM cadastro_discord_pedidos "
+                              "WHERE id=?", (pedido["id"],)).fetchone()
+        self.assertNotIn(codigo.replace("-", ""), row["codigo_hash"])
+        conta = cj.registrar("Dg_Teste", "teste@exemplo.com", "123456",
+                             "brasilia")
+        conta_id = conta["perfil"]["conta"]["id"]
+        vinculo = cd.vincular_codigo(conta_id, codigo, "Dg_Teste",
+                                     "teste@exemplo.com")
+        self.assertTrue(vinculo["vinculado"])
+        self.assertTrue(cd.status_conta(conta_id)["vinculado"])
+        with self.assertRaises(cj.ErroConta):  # uso unico
+            cd.conferir_codigo(codigo)
+
+    def test_admin_so_apos_aprovacao_staff(self):
+        pedido = cd.criar_pedido(
+            "admin", {"id": "222", "username": "candidato"}, "1585410202503741553",
+            "Admin_Teste", "admin@exemplo.com", "rj", "moderador")
+        self.assertEqual(pedido["status"], "aguardando_aprovacao")
+        self.assertEqual(self.dms, [])
+        # nao-staff nao aprova
+        resp = cd.tratar_interacao({
+            "type": 3, "member": {"user": {"id": "999"}, "roles": []},
+            "data": {"custom_id": f"bbr_cadastro_aprovar:{pedido['id']}"}})
+        self.assertIn("Só a staff", resp["data"]["content"])
+        self.assertEqual(self.dms, [])
+        resp = cd.tratar_interacao({
+            "type": 3,
+            "member": {"user": {"id": "333"},
+                       "roles": ["1586169380738441406"]},
+            "data": {"custom_id": f"bbr_cadastro_aprovar:{pedido['id']}"}})
+        self.assertIn("Aprovado", resp["data"]["content"])
+        self.assertEqual(len(self.dms), 1)
+
+    def test_modal_sem_senha_e_papel_parede(self):
+        modal = cd.tratar_interacao({
+            "type": 3, "data": {"custom_id": "bbr_cadastro_player"}})
+        campos = [c["components"][0]["custom_id"]
+                  for c in modal["data"]["components"]]
+        self.assertEqual(campos, ["nick", "email", "servidor", "regras"])
+        self.assertNotIn("senha", campos)
+        embed = cd._embed("t", "d")
+        self.assertIn("capa-servidor-1.jpg", embed["image"]["url"])
+
+    def test_codigo_nick_divergente_recusa(self):
+        cd.criar_pedido("player", {"id": "444", "username": "x"}, "1",
+                        "Nick_Certo", "certo@exemplo.com", "brasilia")
+        codigo = self.dms[0][2]
+        with self.assertRaises(cj.ErroConta):
+            cd.conferir_codigo(codigo, "Outro_Nick", "certo@exemplo.com")
+
+
+if __name__ == "__main__":
+    unittest.main()

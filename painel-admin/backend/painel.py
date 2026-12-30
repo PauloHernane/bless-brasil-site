@@ -1208,10 +1208,21 @@ class Handler(BaseHTTPRequestHandler):
                     auditoria("conta_reset_staff", resultado["conta_id"])
                     return self._conta_responder(200, resultado)
                 if rota == "/conta/cadastro":
+                    codigo_discord = dados.get("codigo_discord") or ""
+                    if codigo_discord:
+                        import cadastro_discord
+                        cadastro_discord.conferir_codigo(
+                            codigo_discord, dados.get("nick"),
+                            dados.get("email"))
                     resultado = contas_jogador.registrar(
                         dados.get("nick"), dados.get("email"),
                         dados.get("senha"), dados.get("servidor", "brasilia"),
                         self._conta_ip())
+                    if codigo_discord:
+                        import cadastro_discord
+                        resultado["discord"] = cadastro_discord.vincular_codigo(
+                            resultado["perfil"]["conta"]["id"], codigo_discord,
+                            dados.get("nick"), dados.get("email"))
                     auditoria("conta_cadastro",
                               resultado["perfil"]["conta"]["id"])
                     return self._conta_responder(201, resultado)
@@ -1278,6 +1289,13 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/recuperacao/codigos":
                     resultado = contas_jogador.regenerar_codigos_recuperacao(
                         auth["conta_id"])
+                elif rota == "/conta/discord/vincular":
+                    import cadastro_discord
+                    resultado = cadastro_discord.vincular_codigo(
+                        auth["conta_id"], dados.get("codigo_discord"))
+                elif rota == "/conta/discord/status":
+                    import cadastro_discord
+                    resultado = cadastro_discord.status_conta(auth["conta_id"])
                 else:
                     return self._conta_responder(
                         404, {"erro": "rota de conta nao encontrada"})
@@ -1861,6 +1879,20 @@ class Handler(BaseHTTPRequestHandler):
                 "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
                 ("bbr_form_", "bbr_ponto_"))
             try:
+                # Cadastro Discord<->site: botao abre modal na hora;
+                # envio/aprovacao fazem REST (DM) e sao deferidos.
+                if custom_id.startswith("bbr_cadastro"):
+                    import cadastro_discord
+                    if (interacao.get("token") and (
+                            interacao.get("type") == 5 or custom_id.startswith(
+                                ("bbr_cadastro_aprovar:",
+                                 "bbr_cadastro_recusar:")))):
+                        resultado = discord_painel._responder_depois(
+                            interacao, cadastro_discord.tratar_interacao)
+                    else:
+                        resultado = cadastro_discord.tratar_interacao(
+                            interacao)
+                    return self.responder(200, resultado)
                 if (interacao.get("type") == 3 and interacao.get("token")
                         and bbr_lento):
                     resultado = discord_painel._responder_depois(
