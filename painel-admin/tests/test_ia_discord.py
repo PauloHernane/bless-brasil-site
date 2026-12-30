@@ -124,3 +124,54 @@ class TestComandoIA(unittest.TestCase):
         r = ia.processar_mensagem(
             self._msg("/lari desliga tudo", {"id": "123", "username": "X"}))
         self.assertIn("comando_recusado", r)
+
+
+class TestPatroaPergunta10s(unittest.TestCase):
+    def setUp(self):
+        self.posts = []
+        self._rest = ia._rest
+        self._info = ia._patroa_info_canal
+        ia._rest = lambda m, c, p=None, motivo=None: \
+            self.posts.append((m, c, p)) or {}
+        ia._patroa_info_canal = lambda g, c: ("chat-geral", "geral")
+        ia._PATROA_PENDENTES.clear()
+        ia._PATROA_RESPONDIDAS.clear()
+        ia._PATROA_ULTIMO_USUARIO.clear()
+        ia._PATROA_ULTIMO_CANAL.clear()
+
+    def tearDown(self):
+        for pend in list(ia._PATROA_PENDENTES.values()):
+            pend["timer"].cancel()
+        ia._PATROA_PENDENTES.clear()
+        ia._rest = self._rest
+        ia._patroa_info_canal = self._info
+
+    def _msg(self, i, texto, autor="111", ref=None):
+        m = {"id": str(i), "guild_id": ia.DCS_BLESS[0],
+             "channel_id": "999", "content": texto}
+        if ref:
+            m["message_reference"] = {"message_id": str(ref)}
+        return m, {"id": autor}
+
+    def test_sem_interrogacao_nao_agenda(self):
+        m, a = self._msg(1, "como baixo o jogo")
+        self.assertFalse(ia.patroa_agendar_pergunta(m, a, espera=0.01))
+
+    def test_com_interrogacao_responde_apos_espera(self):
+        import time
+        m, a = self._msg(2, "como baixo o jogo?")
+        self.assertTrue(ia.patroa_agendar_pergunta(m, a, espera=0.05))
+        time.sleep(0.2)
+        self.assertEqual(len(self.posts), 1)
+        # mesma pergunta de novo: nao repete
+        m, a = self._msg(3, "como baixo o jogo?")
+        self.assertFalse(ia.patroa_agendar_pergunta(m, a, espera=0.01))
+
+    def test_staff_responde_antes_cancela(self):
+        import time
+        m, a = self._msg(4, "onde fica a prefeitura?")
+        self.assertTrue(ia.patroa_agendar_pergunta(m, a, espera=0.2))
+        m2, a2 = self._msg(5, "fica no centro", autor="222")
+        self.assertEqual(ia.patroa_registrar_atividade(m2, a2, True), 1)
+        time.sleep(0.3)
+        self.assertEqual(len(self.posts), 0)

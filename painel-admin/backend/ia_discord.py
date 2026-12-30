@@ -621,6 +621,13 @@ PATROA_COOLDOWN_USUARIO = float(
     os.environ.get("PATROA_COOLDOWN_USUARIO_SEG", "10") or 10)
 PATROA_COOLDOWN_CANAL = float(
     os.environ.get("PATROA_COOLDOWN_CANAL_SEG", "3") or 3)
+# Autorizado pelo Paulo: pergunta publica COM "?" espera 10s; se staff
+# ou outro humano responder no canal, a Patroa nao entra. Sem "?" ela
+# nao reconhece como pergunta (segue so chamando "Patroa"/mencao).
+PATROA_ESPERA_PERGUNTA = float(
+    os.environ.get("PATROA_ESPERA_PERGUNTA_SEG", "10") or 10)
+_PATROA_PENDENTES = {}   # msg_id -> {msg, autor, canal, timer, texto_norm}
+_PATROA_RESPONDIDAS = {}  # (canal, texto_norm) -> quando respondeu
 _PATROA_LOCK = threading.Lock()
 _PATROA_ULTIMO_USUARIO = {}
 _PATROA_ULTIMO_CANAL = {}
@@ -653,7 +660,7 @@ _PATROA_INTENCOES = [
       "Imagina! Precisando, a Patroa ta por aqui."]),
     ("despedida", ["tchau", "fui", "ate mais", "boa noite pessoal"],
      ["Vai com Deus, cidadao! 👑 A cidade te espera de volta."]),
-    ("baixar_apk", ["baixar", "download", "apk", "instalar", "cache",
+    ("baixar_apk", ["baixar", "baixo", "baixa", "download", "apk", "instalar", "cache",
                     "atualizar", "atualizacao do jogo"],
      ["Baixe o APK oficial pelo site/canal de download e instale "
       "por cima se ja tiver o jogo (nao desinstale, pra nao perder "
@@ -793,7 +800,7 @@ def _patroa_texto(content, msg_id):
     return melhor[2][idx % len(melhor[2])], melhor[1]
 
 
-def patroa_responder(msg, autor, eh_equipe=False):
+def patroa_responder(msg, autor, eh_equipe=False, forcar_publico=False):
     """True se a Patroa respondeu; False = segue o fluxo normal."""
     if not PATROA_ATIVA or autor.get("bot"):
         return False
@@ -810,7 +817,7 @@ def patroa_responder(msg, autor, eh_equipe=False):
         return False
     if eh_ticket and eh_equipe:
         return False
-    if not eh_ticket:
+    if not eh_ticket and not forcar_publico:
         # Publico: Patroa nao conversa com tudo; so quando chamam
         # pelo nome ou mencionam o bot.
         mencionados = {str(m.get("id")) for m in (msg.get("mentions")
@@ -847,6 +854,88 @@ def patroa_responder(msg, autor, eh_equipe=False):
     except Exception:
         return False
     return True
+
+
+
+def _patroa_eh_pergunta(texto):
+    """So pergunta com texto e '?' (regra do Paulo)."""
+    t = str(texto or "").strip()
+    return "?" in t and len(t.replace("?", "").strip()) >= 3
+
+
+def patroa_agendar_pergunta(msg, autor, eh_equipe=False, espera=None):
+    """Agenda resposta em 10s se ninguem responder no canal antes."""
+    if not PATROA_ATIVA or autor.get("bot") or eh_equipe:
+        return False
+    texto = str(msg.get("content") or "").strip()
+    if texto.startswith("/") or not _patroa_eh_pergunta(texto):
+        return False
+    guild_id = str(msg.get("guild_id") or "")
+    if guild_id not in DCS_BLESS:
+        return False
+    nome, categoria = _patroa_info_canal(guild_id, msg.get("channel_id"))
+    if nome.startswith("ticket-") or "ticket" in categoria:
+        return False  # ticket: Patroa ja responde na hora
+    if any(k in nome or k in categoria for k in _PATROA_FORA):
+        return False
+    canal = str(msg.get("channel_id"))
+    texto_norm = _norm(texto)
+    agora = time.time()
+    with _PATROA_LOCK:
+        # anti-repeticao: mesma pergunta respondida ha pouco no canal
+        if agora - _PATROA_RESPONDIDAS.get((canal, texto_norm), 0) < 600:
+            return False
+        for pend in _PATROA_PENDENTES.values():
+            if pend["canal"] == canal and pend["texto_norm"] == texto_norm:
+                return False
+        chave = str(msg.get("id"))
+        timer = threading.Timer(
+            PATROA_ESPERA_PERGUNTA if espera is None else espera,
+            _patroa_disparar_pendente, args=[chave])
+        timer.daemon = True
+        _PATROA_PENDENTES[chave] = {
+            "msg": msg, "autor": autor, "canal": canal,
+            "texto_norm": texto_norm, "timer": timer}
+    timer.start()
+    return True
+
+
+def _patroa_disparar_pendente(chave):
+    with _PATROA_LOCK:
+        pend = _PATROA_PENDENTES.pop(str(chave), None)
+    if not pend:
+        return False
+    ok = patroa_responder(pend["msg"], pend["autor"], forcar_publico=True)
+    if ok:
+        with _PATROA_LOCK:
+            _PATROA_RESPONDIDAS[(pend["canal"], pend["texto_norm"])] = \
+                time.time()
+    return ok
+
+
+def patroa_registrar_atividade(msg, autor, eh_equipe=False):
+    """Humano respondeu no canal: cancela perguntas pendentes dele.
+
+    Staff cancela qualquer pendente do canal; outro humano cancela se
+    responder direto (reply) ou mandar mensagem que nao e outra
+    pergunta com '?'. A propria pergunta nao se cancela."""
+    if autor.get("bot"):
+        return 0
+    canal = str(msg.get("channel_id"))
+    ref = str((msg.get("message_reference") or {}).get("message_id") or "")
+    eh_pergunta = _patroa_eh_pergunta(msg.get("content") or "")
+    canceladas = 0
+    with _PATROA_LOCK:
+        for chave, pend in list(_PATROA_PENDENTES.items()):
+            if pend["canal"] != canal or chave == str(msg.get("id")):
+                continue
+            if str(pend["autor"].get("id")) == str(autor.get("id")):
+                continue
+            if eh_equipe or ref == chave or not eh_pergunta:
+                pend["timer"].cancel()
+                del _PATROA_PENDENTES[chave]
+                canceladas += 1
+    return canceladas
 
 
 # ---------------- IAs por nome: resposta instantanea ao Paulo ----------
@@ -2292,6 +2381,7 @@ def processar_mensagem(msg):
     eh_equipe = bool(roles & STAFF_ROLE_IDS) or bool(
         perms & (8 | 32 | 8192 | (1 << 40)))
     ESTADO["mensagens"] += 1
+    patroa_registrar_atividade(msg, autor, eh_equipe)
     content = msg.get("content") or ""
     lei = ia_avaliar_lei(msg, autor)
     if lei is not None:
@@ -2336,6 +2426,9 @@ def processar_mensagem(msg):
     if not achado:
         if patroa_responder(msg, autor, eh_equipe):
             return {"ok": True, "patroa": True}
+        # Pergunta publica com "?": espera 10s por staff/humano.
+        if patroa_agendar_pergunta(msg, autor, eh_equipe):
+            return {"ok": True, "patroa_agendou_10s": True}
         return _responder_no_chat(msg, autor)
     categoria, gravidade = achado
     anteriores = historico(autor.get("id"))
