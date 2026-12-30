@@ -36,9 +36,10 @@ h1{font-size:clamp(32px,6vw,56px);margin:10px 0 8px;font-weight:950;line-height:
 h1 span{background:linear-gradient(90deg,var(--gold),var(--violet2));-webkit-background-clip:text;background-clip:text;color:transparent}
 h2{margin:0 0 14px}h3{margin:18px 0 8px}.sub{color:var(--mut);line-height:1.55}
 label{display:block;font-weight:700;margin:13px 0 6px}
-input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
- background:#140826;color:var(--txt);font-size:16px}
-input:focus,select:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+input,select,textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+ background:#140826;color:var(--txt);font-size:16px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+input[type=color]{height:52px;padding:6px}
 button,.btn{display:inline-block;border:1px solid #a97b12;border-radius:12px;padding:13px 18px;
  background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241300;font-weight:900;
  cursor:pointer;text-decoration:none;margin-top:14px;box-shadow:0 8px 26px rgba(245,197,66,.3)}
@@ -77,6 +78,7 @@ footer{color:var(--mut);text-align:center;padding:28px}
     <a href="index.html">Site oficial</a>
     <a href="index.html#servidores">Servidores</a>
     <a class="destaque" href="conta.html">👤 Minha conta</a>
+    <a class="destaque" href="forum.html">💬 Fórum</a>
     <a class="destaque" href="painel.html">📡 Monitoração</a>
     <a class="admin" href="admin.html">👑 Administração</a>
     <a href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord</a>
@@ -84,8 +86,17 @@ footer{color:var(--mut);text-align:center;padding:28px}
 </div></header>
 <main>
   <div class="hero"><p class="kicker">Conta única · Brasília e RJ</p><h1>Uma conta. <span>Site e APK</span> conectados.</h1></div>
-  <p class="sub">Cadastre-se uma vez, gere um código curto no site e digite no APK em <b>CONECTAR CONTA DO SITE</b>. A senha nunca vai para o APK: ele recebe um token próprio, que pode ser desconectado.</p>
+  <p class="sub">Cadastre-se uma vez e use a mesma conta no <b>fórum</b>, no site e no APK. No APK, toque <b>CONECTAR CONTA DO SITE</b>: esta página abre e você confirma com <b>1 toque</b>, sem digitar código. A senha nunca vai para o APK: ele recebe um token próprio, que pode ser desconectado.</p>
   <div id="msg" class="msg" role="status"></div>
+
+  <section id="conectar-box" class="card oculto" style="margin-bottom:18px;border-color:var(--gold)">
+    <h2>📱 Conectar este APK?</h2>
+    <p class="sub" id="conectar-texto">Carregando pedido de conexão…</p>
+    <div id="conectar-acoes" class="oculto">
+      <button class="teal" type="button" id="btn-conectar-apk">✅ Conectar</button>
+      <button class="danger" type="button" id="btn-negar-apk">Negar</button>
+    </div>
+  </section>
 
   <section id="deslogado" class="grid">
     <form class="card" id="form-cadastro">
@@ -101,9 +112,6 @@ footer{color:var(--mut);text-align:center;padding:28px}
       </select>
       <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
       <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      <label for="cad-discord">Código do Discord (se veio do cadastro no Discord)</label>
-      <input id="cad-discord" autocomplete="one-time-code" maxlength="12" placeholder="XXXX-XXXX">
-      <p class="sub">Mesmas perguntas do Discord: nick, email e servidor. A senha é criada só aqui, nunca no Discord. Com o código, sua conta conecta com o Discord automaticamente.</p>
       <button type="submit">Criar minha conta</button>
       <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular.</p>
     </form>
@@ -133,13 +141,14 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <h2 id="perfil-titulo">Minha conta</h2>
       <div id="perfil-resumo"></div>
       <p class="aviso" id="perfil-aviso"></p>
+      <a class="btn" href="forum.html">💬 Abrir o fórum</a>
       <button class="danger" id="btn-sair" type="button">Sair desta conta</button>
     </div>
 
     <div class="grid" style="margin-top:18px">
       <form class="card" id="form-codigo-apk">
         <h2>Conectar APK</h2>
-        <p class="sub">Escolha o servidor, gere o código e digite no APK. Vale por 10 minutos e só pode ser usado uma vez.</p>
+        <p class="sub"><b>Jeito direto:</b> no APK, toque <b>CONECTAR CONTA DO SITE</b> e confirme aqui com 1 toque — sem digitar nada. O código abaixo é só reserva manual: vale por 10 minutos e só pode ser usado uma vez.</p>
         <label for="apk-servidor">Servidor</label>
         <select id="apk-servidor">
           <option value="brasilia">Brasília — SA-MP</option>
@@ -165,15 +174,6 @@ footer{color:var(--mut);text-align:center;padding:28px}
         <button type="submit">Vincular servidor</button>
       </form>
 
-      <form class="card" id="form-discord">
-        <h2>💬 Discord conectado</h2>
-        <p class="sub" id="discord-status">Verificando vínculo com o Discord…</p>
-        <label for="discord-codigo">Código recebido no privado do Discord</label>
-        <input id="discord-codigo" autocomplete="one-time-code" maxlength="12" placeholder="XXXX-XXXX">
-        <button class="teal" type="submit">Conectar meu Discord</button>
-        <p class="sub">Cadastro no Discord: canal 📝・cadastro-player. O código chega só no seu privado e vale 30 minutos.</p>
-      </form>
-
       <form class="card" id="form-senha">
         <h2>Trocar senha</h2>
         <label for="senha-atual">Senha atual</label>
@@ -183,6 +183,23 @@ footer{color:var(--mut);text-align:center;padding:28px}
         <button type="submit">Trocar senha</button>
         <p class="sub">As outras sessões e APKs conectados serão desconectados.</p>
         <button type="button" class="alt" id="btn-novos-codigos">Gerar novos códigos de recuperação</button>
+      </form>
+
+      <form class="card" id="form-perfil-forum">
+        <h2>💬 Perfil do fórum</h2>
+        <p class="sub">Como você aparece no <a href="forum.html">fórum da comunidade</a>. Bio, assinatura e organização são públicas; seu email nunca aparece.</p>
+        <label for="forum-bio">Bio (até 500 caracteres)</label>
+        <textarea id="forum-bio" rows="3" maxlength="500" placeholder="Quem é seu personagem na cidade?"></textarea>
+        <label for="forum-assinatura">Assinatura (até 200 caracteres)</label>
+        <input id="forum-assinatura" maxlength="200" placeholder="Ex.: 🏍️ Grau é vida · Brasília">
+        <label for="forum-organizacao">Organização</label>
+        <input id="forum-organizacao" maxlength="80" placeholder="Ex.: Polícia Militar, Hospital, Bless News…">
+        <label for="forum-discord">Nick no Discord</label>
+        <input id="forum-discord" maxlength="64" placeholder="Ex.: dg_games">
+        <label for="forum-cor">Cor do avatar</label>
+        <input id="forum-cor" type="color" value="#7c3aed">
+        <button type="submit">Salvar perfil do fórum</button>
+        <a class="btn alt" href="forum.html">Ir para o fórum</a>
       </form>
     </div>
 
@@ -199,6 +216,18 @@ footer{color:var(--mut);text-align:center;padding:28px}
 <script>
 const API = "https://bless-brasil-painel-admin.onrender.com";
 let csrf = "";
+let logadoAtual = false;
+let forumFormSujo = false;
+// Conexao direta (#conectar=CODIGO) e login automatico vindo do APK
+// (#entrar=TOKEN): le o fragmento e limpa da URL na hora.
+const fragmento = new URLSearchParams(location.hash.replace(/^#/, ""));
+let conectarPendente = fragmento.get("conectar") || "";
+const entrarToken = fragmento.get("entrar") || "";
+if(conectarPendente || entrarToken){
+  history.replaceState(null, "", location.pathname + location.search);
+}
+const PAPEIS = {jogador:"🎮 Jogador", moderador:"🔰 Moderador",
+  administrador:"🛡️ Administrador", fundador:"👑 Fundador"};
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function mensagem(texto, ok=true){
@@ -226,17 +255,9 @@ function mostrarCodigos(codigos){
 function itemLista(titulo, detalhe){
   return `<div class="item"><b>${esc(titulo)}</b><br><small>${esc(detalhe)}</small></div>`;
 }
-async function atualizarDiscord(){
-  try{
-    const d=await api("/conta/discord/status","POST",{},true);
-    $("discord-status").textContent=d.vinculado
-      ? "✅ Conectado: "+(d.discord_nick||"Discord")+" • nick "+d.nick+" • servidor "+d.servidor
-      : "Ainda não conectado. Faça o cadastro no Discord e cole o código do seu privado.";
-  }catch(e){$("discord-status").textContent="Não consegui verificar o Discord agora."}
-}
 function renderPerfil(dados){
   const conta=dados.conta;
-  atualizarDiscord();
+  logadoAtual=true;
   $("deslogado").classList.add("oculto");
   $("logado").classList.remove("oculto");
   $("perfil-titulo").textContent="👤 "+conta.nick;
@@ -244,7 +265,17 @@ function renderPerfil(dados){
     `<span class="pill">Conta <b>${esc(conta.id)}</b></span>`+
     `<span class="pill">Email <b>${esc(conta.email_mascarado)}</b></span>`+
     `<span class="pill">Principal <b>${esc(conta.servidor_principal_nome)}</b></span>`+
+    `<span class="pill">Fórum <b>${esc(PAPEIS[conta.papel]||conta.papel||"Jogador")}</b></span>`+
+    `<span class="pill">Tópicos <b>${esc(dados.forum?.topicos ?? 0)}</b> · Respostas <b>${esc(dados.forum?.respostas ?? 0)}</b></span>`+
     `<span class="pill">Último login <b>${esc(dataHora(conta.ultimo_login_em))}</b></span>`;
+  if(dados.forum && !forumFormSujo){
+    $("forum-bio").value=dados.forum.bio||"";
+    $("forum-assinatura").value=dados.forum.assinatura||"";
+    $("forum-organizacao").value=dados.forum.organizacao||"";
+    $("forum-discord").value=dados.forum.discord||"";
+    if(/^#[0-9a-f]{6}$/i.test(dados.forum.cor_avatar||""))
+      $("forum-cor").value=dados.forum.cor_avatar;
+  }
   $("perfil-aviso").textContent=dados.aviso_banco||"";
   $("perfis").innerHTML=(dados.perfis||[]).map(p=>{
     const processos=(p.processos||[]).map(x=>itemLista(
@@ -276,21 +307,94 @@ async function carregarSessao(){
     csrf=dados.csrf||"";
     renderPerfil(dados.perfil);
   }catch(e){
-    csrf="";
+    csrf=""; logadoAtual=false;
     $("deslogado").classList.remove("oculto");
     $("logado").classList.add("oculto");
   }
+}
+async function mostrarConectar(){
+  if(!conectarPendente) return;
+  const box=$("conectar-box");
+  box.classList.remove("oculto");
+  if(!logadoAtual){
+    $("conectar-texto").textContent=
+      "Um APK quer conectar nesta conta. Entre ou crie sua conta abaixo "+
+      "e a confirmação aparece aqui automaticamente — é 1 toque, sem digitar código.";
+    $("conectar-acoes").classList.add("oculto");
+    return;
+  }
+  try{
+    const dados=await api("/conta/apk/conexao/consultar","POST",
+      {codigo_usuario:conectarPendente},true);
+    if(dados.nick){
+      $("conectar-texto").innerHTML=
+        "O APK <b>"+esc(dados.dispositivo)+"</b> quer entrar como "+
+        "<b>"+esc(dados.nick)+"</b> no servidor <b>"+
+        esc(dados.servidor_nome)+"</b>. Confirma?";
+      $("btn-conectar-apk").disabled=false;
+    }else{
+      $("conectar-texto").innerHTML=
+        "O APK quer conectar no servidor <b>"+esc(dados.servidor_nome)+
+        "</b>, mas sua conta ainda não tem nick nesse servidor. "+
+        "Vincule um nick em <b>Vincular outro servidor</b> abaixo e "+
+        "toque CONECTAR no APK de novo.";
+      $("btn-conectar-apk").disabled=true;
+    }
+    $("conectar-acoes").classList.remove("oculto");
+    box.scrollIntoView({behavior:"smooth",block:"center"});
+  }catch(err){
+    conectarPendente="";
+    box.classList.add("oculto");
+    mensagem(err.message,false);
+  }
+}
+$("btn-conectar-apk").addEventListener("click",async()=>{
+  try{
+    const dados=await api("/conta/apk/conexao/aprovar","POST",
+      {codigo_usuario:conectarPendente},true);
+    conectarPendente="";
+    $("conectar-box").classList.add("oculto");
+    mensagem("✅ APK conectado como "+dados.nick+" ("+
+      dados.servidor_nome+")! Volte para o jogo.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("btn-negar-apk").addEventListener("click",async()=>{
+  try{
+    await api("/conta/apk/conexao/negar","POST",
+      {codigo_usuario:conectarPendente},true);
+    conectarPendente="";
+    $("conectar-box").classList.add("oculto");
+    mensagem("Conexão negada. Nenhum APK foi conectado.");
+  }catch(err){mensagem(err.message,false)}
+});
+async function iniciarPagina(){
+  if(entrarToken){
+    try{
+      const dados=await api("/conta/site/entrar-token","POST",
+        {token:entrarToken});
+      csrf=dados.csrf||"";
+      renderPerfil(dados.perfil);
+      mensagem("✅ Login automático feito pelo APK. Bem-vindo, "+
+        dados.perfil.conta.nick+"!");
+      await mostrarConectar();
+      return;
+    }catch(err){
+      mensagem(err.message,false);
+    }
+  }
+  await carregarSessao();
+  await mostrarConectar();
 }
 $("form-cadastro").addEventListener("submit",async e=>{
   e.preventDefault();
   try{
     const dados=await api("/conta/cadastro","POST",{
       nick:$("cad-nick").value,email:$("cad-email").value,
-      servidor:$("cad-servidor").value,senha:$("cad-senha").value,
-      codigo_discord:$("cad-discord").value.trim()});
+      servidor:$("cad-servidor").value,senha:$("cad-senha").value});
     csrf=dados.csrf||""; $("cad-senha").value="";
     renderPerfil(dados.perfil); mostrarCodigos(dados.codigos_recuperacao);
-    mensagem("Conta criada! Guarde os códigos de recuperação e gere o código do APK.");
+    mensagem("Conta criada! Guarde os códigos de recuperação.");
+    await mostrarConectar();
   }catch(err){mensagem(err.message,false)}
 });
 $("form-login").addEventListener("submit",async e=>{
@@ -300,6 +404,7 @@ $("form-login").addEventListener("submit",async e=>{
       identificador:$("login-id").value,senha:$("login-senha").value});
     csrf=dados.csrf||""; $("login-senha").value="";
     renderPerfil(dados.perfil); mensagem("Login feito. Bem-vindo de volta!");
+    await mostrarConectar();
   }catch(err){mensagem(err.message,false)}
 });
 $("btn-recuperar").addEventListener("click",async()=>{
@@ -338,15 +443,6 @@ $("form-servidor").addEventListener("submit",async e=>{
     renderPerfil(dados.perfil); mensagem("Servidor vinculado à sua conta.");
   }catch(err){mensagem(err.message,false)}
 });
-$("form-discord").addEventListener("submit",async e=>{
-  e.preventDefault();
-  try{
-    const d=await api("/conta/discord/vincular","POST",
-      {codigo_discord:$("discord-codigo").value.trim()},true);
-    $("discord-codigo").value=""; atualizarDiscord();
-    mensagem("Discord conectado automaticamente à sua conta, "+d.nick+"!");
-  }catch(err){mensagem(err.message,false)}
-});
 $("form-senha").addEventListener("submit",async e=>{
   e.preventDefault();
   try{
@@ -367,7 +463,20 @@ $("btn-sair").addEventListener("click",async()=>{
   try{await api("/conta/logout","POST",{},true)}catch(e){}
   csrf=""; location.reload();
 });
-carregarSessao();
+$("form-perfil-forum").addEventListener("input",()=>{forumFormSujo=true});
+$("form-perfil-forum").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const dados=await api("/conta/perfil/forum","POST",{
+      bio:$("forum-bio").value,assinatura:$("forum-assinatura").value,
+      organizacao:$("forum-organizacao").value,
+      discord:$("forum-discord").value,cor:$("forum-cor").value},true);
+    forumFormSujo=false;
+    renderPerfil(dados.perfil);
+    mensagem("Perfil do fórum salvo! Veja no fórum da comunidade.");
+  }catch(err){mensagem(err.message,false)}
+});
+iniciarPagina();
 </script>
 </body>
 </html>

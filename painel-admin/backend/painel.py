@@ -746,7 +746,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         rota = urlparse(self.path).path
-        if rota in ("/conta/sessao", "/conta/perfil", "/conta/apk/sessao"):
+        if rota in ("/conta/sessao", "/conta/perfil", "/conta/apk/sessao") \
+                or rota.startswith("/conta/forum/"):
             import contas_jogador
             try:
                 if rota == "/conta/apk/sessao":
@@ -754,6 +755,30 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/perfil":
                     auth = contas_jogador.autenticar(self._conta_token())
                     resultado = contas_jogador.perfil(auth["conta_id"])
+                elif rota.startswith("/conta/forum/"):
+                    # Forum: visitante le o publico; sessao web valida
+                    # (se houver) libera denuncias proprias/moderacao.
+                    qs = parse_qs(urlparse(self.path).query)
+                    conta_id = None
+                    try:
+                        conta_id = contas_jogador.autenticar(
+                            self._conta_token(), "web")["conta_id"]
+                    except contas_jogador.ErroConta:
+                        conta_id = None
+                    if rota == "/conta/forum/categorias":
+                        resultado = contas_jogador.forum_categorias(conta_id)
+                    elif rota == "/conta/forum/topicos":
+                        resultado = contas_jogador.forum_topicos(
+                            (qs.get("categoria") or [""])[0], conta_id)
+                    elif rota == "/conta/forum/topico":
+                        resultado = contas_jogador.forum_topico(
+                            (qs.get("id") or [""])[0], conta_id)
+                    elif rota == "/conta/forum/perfil":
+                        resultado = contas_jogador.forum_perfil_publico(
+                            (qs.get("nick") or [""])[0])
+                    else:
+                        return self._conta_responder(
+                            404, {"erro": "rota de conta nao encontrada"})
                 else:
                     resultado = contas_jogador.sessao_web(self._conta_token())
             except contas_jogador.ErroConta as exc:
@@ -803,6 +828,8 @@ class Handler(BaseHTTPRequestHandler):
                 "admin_contas_primeiro_acesso": True,
                 "admin_papeis_permissoes": True,
                 "conta_pareamento_apk": True,
+                "forum_conta": True, "conexao_direta_apk": True,
+                "login_site_automatico": True,
                 "tablet": True, "ticket_categorias": True,
                 "ticket_avaliacao": True,
                 "lojas_postos": True, "economia": True,
@@ -1190,11 +1217,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
-        if rota.startswith("/conta/") or rota == "/staff/conta/recuperacao/codigo":
+        if rota.startswith("/conta/") or rota in (
+                "/staff/conta/recuperacao/codigo", "/staff/conta/papel"):
             import contas_jogador
             dados = self.corpo_json()
             try:
-                if rota == "/staff/conta/recuperacao/codigo":
+                if rota in ("/staff/conta/recuperacao/codigo",
+                            "/staff/conta/papel"):
                     import ia_juiza
                     ok, codigo, msg = ia_juiza.autorizar(
                         self.headers.get("Authorization", ""),
@@ -1202,27 +1231,24 @@ class Handler(BaseHTTPRequestHandler):
                         dados.get("token", ""))
                     if not ok:
                         return self.responder(codigo, {"erro": msg})
-                    resultado = contas_jogador.staff_gerar_codigo_reset(
-                        dados.get("identificador") or dados.get("nick")
-                        or dados.get("email"))
-                    auditoria("conta_reset_staff", resultado["conta_id"])
+                    if rota == "/staff/conta/papel":
+                        resultado = contas_jogador.staff_trocar_papel(
+                            dados.get("identificador") or dados.get("nick")
+                            or dados.get("email"), dados.get("papel"))
+                        auditoria("conta_papel_staff",
+                                  f"{resultado['conta_id']} "
+                                  f"{resultado['papel']}")
+                    else:
+                        resultado = contas_jogador.staff_gerar_codigo_reset(
+                            dados.get("identificador") or dados.get("nick")
+                            or dados.get("email"))
+                        auditoria("conta_reset_staff", resultado["conta_id"])
                     return self._conta_responder(200, resultado)
                 if rota == "/conta/cadastro":
-                    codigo_discord = dados.get("codigo_discord") or ""
-                    if codigo_discord:
-                        import cadastro_discord
-                        cadastro_discord.conferir_codigo(
-                            codigo_discord, dados.get("nick"),
-                            dados.get("email"))
                     resultado = contas_jogador.registrar(
                         dados.get("nick"), dados.get("email"),
                         dados.get("senha"), dados.get("servidor", "brasilia"),
                         self._conta_ip())
-                    if codigo_discord:
-                        import cadastro_discord
-                        resultado["discord"] = cadastro_discord.vincular_codigo(
-                            resultado["perfil"]["conta"]["id"], codigo_discord,
-                            dados.get("nick"), dados.get("email"))
                     auditoria("conta_cadastro",
                               resultado["perfil"]["conta"]["id"])
                     return self._conta_responder(201, resultado)
@@ -1240,6 +1266,31 @@ class Handler(BaseHTTPRequestHandler):
                         self._conta_ip())
                     auditoria("conta_apk_pareado",
                               resultado["perfil"]["conta_id"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/apk/conexao/iniciar":
+                    resultado = contas_jogador.conexao_apk_iniciar(
+                        dados.get("servidor", "brasilia"),
+                        dados.get("dispositivo", ""), self._conta_ip())
+                    auditoria("conta_conexao_apk_iniciada",
+                              resultado["servidor"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/apk/conexao/status":
+                    resultado = contas_jogador.conexao_apk_status(
+                        dados.get("device_code"), self._conta_ip())
+                    if resultado.get("token"):
+                        auditoria("conta_conexao_apk_entregue",
+                                  resultado["perfil"]["conta_id"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/apk/site-login":
+                    resultado = contas_jogador.apk_gerar_site_login(
+                        self._conta_token())
+                    auditoria("conta_site_login_gerado", "apk")
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/site/entrar-token":
+                    resultado = contas_jogador.entrar_com_token_site(
+                        dados.get("token"), self._conta_ip())
+                    auditoria("conta_site_login_automatico",
+                              resultado["perfil"]["conta"]["id"])
                     return self._conta_responder(200, resultado)
                 if rota == "/conta/recuperar/codigo":
                     resultado = contas_jogador.recuperar_com_codigo(
@@ -1289,13 +1340,46 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/recuperacao/codigos":
                     resultado = contas_jogador.regenerar_codigos_recuperacao(
                         auth["conta_id"])
-                elif rota == "/conta/discord/vincular":
-                    import cadastro_discord
-                    resultado = cadastro_discord.vincular_codigo(
-                        auth["conta_id"], dados.get("codigo_discord"))
-                elif rota == "/conta/discord/status":
-                    import cadastro_discord
-                    resultado = cadastro_discord.status_conta(auth["conta_id"])
+                elif rota == "/conta/apk/conexao/consultar":
+                    resultado = contas_jogador.conexao_apk_consultar(
+                        auth["conta_id"], dados.get("codigo_usuario"))
+                elif rota == "/conta/apk/conexao/aprovar":
+                    resultado = contas_jogador.conexao_apk_aprovar(
+                        auth["conta_id"], dados.get("codigo_usuario"))
+                elif rota == "/conta/apk/conexao/negar":
+                    resultado = contas_jogador.conexao_apk_negar(
+                        auth["conta_id"], dados.get("codigo_usuario"))
+                elif rota == "/conta/forum/topicos":
+                    resultado = contas_jogador.forum_criar_topico(
+                        auth["conta_id"], dados.get("categoria"),
+                        dados.get("titulo"), dados.get("texto"),
+                        self._conta_ip())
+                elif rota == "/conta/forum/respostas":
+                    resultado = contas_jogador.forum_criar_resposta(
+                        auth["conta_id"],
+                        dados.get("topico_id") or dados.get("id"),
+                        dados.get("texto"), self._conta_ip())
+                elif rota == "/conta/forum/editar":
+                    resultado = contas_jogador.forum_editar(
+                        auth["conta_id"], dados.get("tipo"),
+                        dados.get("id"), dados.get("titulo"),
+                        dados.get("texto"))
+                elif rota == "/conta/forum/apagar":
+                    resultado = contas_jogador.forum_apagar(
+                        auth["conta_id"], dados.get("tipo"),
+                        dados.get("id"))
+                elif rota == "/conta/forum/moderar":
+                    resultado = contas_jogador.forum_moderar(
+                        auth["conta_id"],
+                        dados.get("topico_id") or dados.get("id"),
+                        dados.get("acao"))
+                elif rota == "/conta/perfil/forum":
+                    resultado = contas_jogador.atualizar_perfil_forum(
+                        auth["conta_id"], dados.get("bio", ""),
+                        dados.get("assinatura", ""),
+                        dados.get("organizacao", ""),
+                        dados.get("discord", ""),
+                        dados.get("cor") or dados.get("cor_avatar", ""))
                 else:
                     return self._conta_responder(
                         404, {"erro": "rota de conta nao encontrada"})
@@ -1879,20 +1963,6 @@ class Handler(BaseHTTPRequestHandler):
                 "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
                 ("bbr_form_", "bbr_ponto_"))
             try:
-                # Cadastro Discord<->site: botao abre modal na hora;
-                # envio/aprovacao fazem REST (DM) e sao deferidos.
-                if custom_id.startswith("bbr_cadastro"):
-                    import cadastro_discord
-                    if (interacao.get("token") and (
-                            interacao.get("type") == 5 or custom_id.startswith(
-                                ("bbr_cadastro_aprovar:",
-                                 "bbr_cadastro_recusar:")))):
-                        resultado = discord_painel._responder_depois(
-                            interacao, cadastro_discord.tratar_interacao)
-                    else:
-                        resultado = cadastro_discord.tratar_interacao(
-                            interacao)
-                    return self.responder(200, resultado)
                 if (interacao.get("type") == 3 and interacao.get("token")
                         and bbr_lento):
                     resultado = discord_painel._responder_depois(

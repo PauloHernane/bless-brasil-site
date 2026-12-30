@@ -5,6 +5,10 @@ Uma conta unica liga o perfil do site aos servidores Brasilia (SA-MP)
 e RJ (jogo proprio/Render). O site usa sessao web em cookie HttpOnly;
 o APK nunca recebe nem guarda a senha: ele pareia com um codigo curto
 de uso unico gerado no site e passa a usar um token rotativo proprio.
+Tambem ha conexao direta (device flow: o APK abre o link da conta e o
+jogador aprova com 1 toque), login do site automatico vindo do APK
+(token de uso unico de 5 min) e o forum da comunidade na mesma conta
+(papeis jogador/moderador/administrador/fundador, denuncias privadas).
 
 Seguranca:
 - Senha somente como PBKDF2-HMAC-SHA256 com salt aleatorio.
@@ -52,7 +56,36 @@ SESSAO_WEB_SEG = 12 * 3600
 SESSAO_APK_SEG = 30 * 24 * 3600
 CODIGO_APK_SEG = 10 * 60
 CODIGO_RESET_SEG = 30 * 60
+CONEXAO_APK_SEG = 10 * 60
+CONEXAO_APK_INTERVALO_SEG = 3
+SITE_LOGIN_SEG = 5 * 60
+SITE_CONTA_URL = ("https://paulohernane.github.io/"
+                  "bless-brasil-site/conta.html")
 CANAL_LOGS_PADRAO = "1586131476238569523"
+
+PAPEIS = ("jogador", "moderador", "administrador", "fundador")
+NIVEL_PAPEL = {papel: nivel for nivel, papel in enumerate(PAPEIS)}
+COR_AVATAR_PADRAO = "#7c3aed"
+CATEGORIAS_FORUM = {
+    "apresentacao": {"nome": "Apresentação", "emoji": "👋",
+                     "descricao": "Chegou agora? Apresente seu personagem.",
+                     "privada": False, "somente_staff_cria": False},
+    "recrutamento": {"nome": "Recrutamento", "emoji": "👥",
+                     "descricao": "Organizações recrutando e candidaturas.",
+                     "privada": False, "somente_staff_cria": False},
+    "sugestoes": {"nome": "Sugestões", "emoji": "💡",
+                  "descricao": "Ideias para a cidade, o APK e o site.",
+                  "privada": False, "somente_staff_cria": False},
+    "duvidas": {"nome": "Dúvidas", "emoji": "❓",
+                "descricao": "Pergunte e ajude outros jogadores.",
+                "privada": False, "somente_staff_cria": False},
+    "novidades": {"nome": "Novidades", "emoji": "📰",
+                  "descricao": "Avisos oficiais da equipe Bless Brasil.",
+                  "privada": False, "somente_staff_cria": True},
+    "denuncias": {"nome": "Denúncias", "emoji": "🚨",
+                  "descricao": "Privada: só você e a moderação veem.",
+                  "privada": True, "somente_staff_cria": False},
+}
 
 
 class ErroConta(Exception):
@@ -173,7 +206,63 @@ def _con():
         ON conta_tentativas(chave_hash, criado_em);
     CREATE INDEX IF NOT EXISTS idx_conta_sessoes_conta
         ON conta_sessoes(conta_id, revogada_em, expira_em);
+    CREATE TABLE IF NOT EXISTS conta_conexoes_apk(
+        device_code_hash TEXT PRIMARY KEY,
+        codigo_usuario_hash TEXT NOT NULL,
+        servidor TEXT NOT NULL,
+        dispositivo TEXT,
+        status TEXT NOT NULL DEFAULT 'aguardando',
+        conta_id TEXT REFERENCES contas_jogador(id),
+        criado_em INTEGER NOT NULL,
+        expira_em INTEGER NOT NULL,
+        aprovado_em INTEGER,
+        entregue_em INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_conexoes_codigo_usuario
+        ON conta_conexoes_apk(codigo_usuario_hash, status, expira_em);
+    CREATE TABLE IF NOT EXISTS conta_tokens_site(
+        token_hash TEXT PRIMARY KEY,
+        conta_id TEXT NOT NULL REFERENCES contas_jogador(id),
+        criado_em INTEGER NOT NULL,
+        expira_em INTEGER NOT NULL,
+        usado_em INTEGER);
+    CREATE TABLE IF NOT EXISTS forum_topicos(
+        id TEXT PRIMARY KEY,
+        categoria TEXT NOT NULL,
+        conta_id TEXT NOT NULL REFERENCES contas_jogador(id),
+        titulo TEXT NOT NULL,
+        texto TEXT NOT NULL,
+        fixado INTEGER NOT NULL DEFAULT 0,
+        trancado INTEGER NOT NULL DEFAULT 0,
+        criado_em INTEGER NOT NULL,
+        atualizado_em INTEGER NOT NULL,
+        apagado_em INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_forum_topicos_categoria
+        ON forum_topicos(categoria, apagado_em, fixado, atualizado_em);
+    CREATE TABLE IF NOT EXISTS forum_respostas(
+        id TEXT PRIMARY KEY,
+        topico_id TEXT NOT NULL REFERENCES forum_topicos(id),
+        conta_id TEXT NOT NULL REFERENCES contas_jogador(id),
+        texto TEXT NOT NULL,
+        criado_em INTEGER NOT NULL,
+        atualizado_em INTEGER NOT NULL,
+        apagado_em INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_forum_respostas_topico
+        ON forum_respostas(topico_id, apagado_em, criado_em);
     """)
+    # Migracao aditiva: papel do forum + perfil publico na conta.
+    colunas = {r[1] for r in con.execute(
+        "PRAGMA table_info(contas_jogador)")}
+    for coluna, definicao in (
+            ("papel", "TEXT NOT NULL DEFAULT 'jogador'"),
+            ("bio", "TEXT NOT NULL DEFAULT ''"),
+            ("assinatura", "TEXT NOT NULL DEFAULT ''"),
+            ("organizacao", "TEXT NOT NULL DEFAULT ''"),
+            ("discord_nick", "TEXT NOT NULL DEFAULT ''"),
+            ("cor_avatar",
+             f"TEXT NOT NULL DEFAULT '{COR_AVATAR_PADRAO}'")):
+        if coluna not in colunas:
+            con.execute(
+                f"ALTER TABLE contas_jogador ADD COLUMN {coluna} {definicao}")
     return con
 
 
@@ -390,6 +479,12 @@ def perfil(conta_id):
             "AND revogada_em IS NULL AND expira_em>? "
             "ORDER BY ultimo_uso_em DESC LIMIT 20",
             (conta_id, _agora())).fetchall()
+        total_topicos = con.execute(
+            "SELECT COUNT(*) AS n FROM forum_topicos WHERE conta_id=? "
+            "AND apagado_em IS NULL", (conta_id,)).fetchone()["n"]
+        total_respostas = con.execute(
+            "SELECT COUNT(*) AS n FROM forum_respostas WHERE conta_id=? "
+            "AND apagado_em IS NULL", (conta_id,)).fetchone()["n"]
     for item in perfis:
         item["diamantes"] = _diamantes_perfil(item["nick"], item["servidor"])
         item["processos"] = _processos_do_nick(item["nick"])
@@ -403,8 +498,19 @@ def perfil(conta_id):
             "servidor_principal_nome": SERVIDORES.get(
                 conta["servidor_principal"], conta["servidor_principal"]),
             "status": conta["status"],
+            "papel": conta["papel"] if "papel" in conta.keys() else "jogador",
             "criado_em": conta["criado_em"],
             "ultimo_login_em": conta["ultimo_login_em"],
+        },
+        "forum": {
+            "bio": conta["bio"] or "",
+            "assinatura": conta["assinatura"] or "",
+            "organizacao": conta["organizacao"] or "",
+            "discord": conta["discord_nick"] or "",
+            "cor_avatar": conta["cor_avatar"] or COR_AVATAR_PADRAO,
+            "topicos": total_topicos,
+            "respostas": total_respostas,
+            "permissoes": permissoes_do_papel(conta["papel"]),
         },
         "perfis": perfis,
         "sessoes": [dict(s) for s in sessoes],
@@ -484,7 +590,7 @@ def autenticar(token, tipo=None):
         raise ErroConta(401, "faca login")
     with _trava, _con() as con:
         sessao = con.execute(
-            "SELECT s.*,c.nick,c.status FROM conta_sessoes s "
+            "SELECT s.*,c.nick,c.status,c.papel FROM conta_sessoes s "
             "JOIN contas_jogador c ON c.id=s.conta_id "
             "WHERE s.token_hash=?", (_hash_valor(token),)).fetchone()
         if (not sessao or sessao["revogada_em"] is not None
@@ -822,3 +928,730 @@ def staff_gerar_codigo_reset(identificador):
         "expira_em": agora + CODIGO_RESET_SEG,
         "aviso": "Entregue somente ao dono confirmado, fora de canal publico.",
     }
+
+
+# ------------------------------------------------------------------
+# Papeis do forum
+# ------------------------------------------------------------------
+def _papel_valido(papel):
+    papel = str(papel or "jogador").strip().lower()
+    return papel if papel in PAPEIS else "jogador"
+
+
+def permissoes_do_papel(papel):
+    papel = _papel_valido(papel)
+    permissoes = ["ler_publico", "criar_topico", "responder",
+                  "editar_proprios", "apagar_proprios", "denunciar"]
+    if NIVEL_PAPEL[papel] >= NIVEL_PAPEL["moderador"]:
+        permissoes += ["moderar", "fixar", "trancar", "apagar_qualquer",
+                       "criar_novidades", "ver_denuncias",
+                       "responder_trancado"]
+    if NIVEL_PAPEL[papel] >= NIVEL_PAPEL["administrador"]:
+        permissoes += ["administrar"]
+    return permissoes
+
+
+def _eh_moderador(papel):
+    return NIVEL_PAPEL[_papel_valido(papel)] >= NIVEL_PAPEL["moderador"]
+
+
+def _conta_e_papel(con, conta_id):
+    conta = con.execute(
+        "SELECT * FROM contas_jogador WHERE id=? AND status='ATIVA'",
+        (conta_id,)).fetchone()
+    if not conta:
+        raise ErroConta(401, "faca login")
+    return conta, _papel_valido(conta["papel"])
+
+
+def staff_trocar_papel(identificador, papel):
+    papel = str(papel or "").strip().lower()
+    if papel not in PAPEIS:
+        raise ErroConta(
+            400, "papel invalido: use jogador, moderador, "
+                 "administrador ou fundador")
+    with _trava, _con() as con:
+        conta = _conta_por_identificador(con, identificador)
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        con.execute(
+            "UPDATE contas_jogador SET papel=?,atualizado_em=? WHERE id=?",
+            (papel, _agora(), conta["id"]))
+        con.commit()
+    _registrar_discord(f"papel do forum alterado para {papel}",
+                       conta["id"], conta["nick"],
+                       conta["servidor_principal"])
+    return {"ok": True, "conta_id": conta["id"], "nick": conta["nick"],
+            "papel": papel}
+
+
+# ------------------------------------------------------------------
+# Conexao direta do APK (device flow, sem digitar codigo)
+# O APK inicia, abre url_conexao no navegador e consulta o status.
+# device_code e codigo_usuario so existem como hash no banco; o
+# token do APK nasce na entrega e e devolvido uma unica vez.
+# ------------------------------------------------------------------
+def conexao_apk_iniciar(servidor, dispositivo="", ip=""):
+    servidor = _validar_servidor(servidor)
+    _limitar("conexao_apk_iniciar", ip, servidor, 20, 3600)
+    agora = _agora()
+    device_code = secrets.token_urlsafe(32)
+    with _trava, _con() as con:
+        codigo_usuario = None
+        for _ in range(20):
+            candidato = _gerar_codigo(8)
+            existe = con.execute(
+                "SELECT 1 FROM conta_conexoes_apk "
+                "WHERE codigo_usuario_hash=? AND status='aguardando' "
+                "AND expira_em>?",
+                (_hash_valor(_normalizar_codigo(candidato)),
+                 agora)).fetchone()
+            if not existe:
+                codigo_usuario = candidato
+                break
+        if not codigo_usuario:
+            raise ErroConta(503, "tente de novo em instantes")
+        con.execute(
+            "INSERT INTO conta_conexoes_apk(device_code_hash,"
+            "codigo_usuario_hash,servidor,dispositivo,status,criado_em,"
+            "expira_em) VALUES(?,?,?,?,?,?,?)",
+            (_hash_valor(device_code),
+             _hash_valor(_normalizar_codigo(codigo_usuario)), servidor,
+             str(dispositivo or "APK Bless Brasil")[:80], "aguardando",
+             agora, agora + CONEXAO_APK_SEG))
+        con.commit()
+    return {
+        "ok": True,
+        "device_code": device_code,
+        "codigo_usuario": codigo_usuario,
+        "url_conexao": f"{SITE_CONTA_URL}#conectar={codigo_usuario}",
+        "servidor": servidor,
+        "servidor_nome": SERVIDORES[servidor],
+        "expira_em": agora + CONEXAO_APK_SEG,
+        "intervalo_seg": CONEXAO_APK_INTERVALO_SEG,
+    }
+
+
+def _conexao_por_codigo_usuario(con, codigo_usuario):
+    codigo_norm = _normalizar_codigo(codigo_usuario)
+    if len(codigo_norm) != 8:
+        raise ErroConta(400, "codigo de conexao invalido")
+    registro = con.execute(
+        "SELECT * FROM conta_conexoes_apk WHERE codigo_usuario_hash=? "
+        "ORDER BY criado_em DESC LIMIT 1",
+        (_hash_valor(codigo_norm),)).fetchone()
+    if not registro or registro["status"] != "aguardando":
+        raise ErroConta(
+            404, "conexao nao encontrada ou ja respondida; "
+                 "toque CONECTAR no APK de novo")
+    if registro["expira_em"] <= _agora():
+        con.execute(
+            "UPDATE conta_conexoes_apk SET status='expirado' "
+            "WHERE device_code_hash=?", (registro["device_code_hash"],))
+        con.commit()
+        raise ErroConta(
+            410, "conexao expirada; toque CONECTAR no APK de novo")
+    return registro
+
+
+def conexao_apk_consultar(conta_id, codigo_usuario):
+    """Dados para o cartao 'Conectar este APK?' (1 toque, sem digitar)."""
+    with _trava, _con() as con:
+        registro = _conexao_por_codigo_usuario(con, codigo_usuario)
+        conta, _ = _conta_e_papel(con, conta_id)
+        perfil_servidor = con.execute(
+            "SELECT nick FROM conta_servidores WHERE conta_id=? "
+            "AND servidor=?", (conta_id, registro["servidor"])).fetchone()
+    return {
+        "ok": True,
+        "status": "aguardando",
+        "servidor": registro["servidor"],
+        "servidor_nome": SERVIDORES[registro["servidor"]],
+        "dispositivo": registro["dispositivo"] or "APK Bless Brasil",
+        "nick": perfil_servidor["nick"] if perfil_servidor else None,
+        "nick_conta": conta["nick"],
+        "expira_em": registro["expira_em"],
+    }
+
+
+def conexao_apk_aprovar(conta_id, codigo_usuario):
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            registro = _conexao_por_codigo_usuario(con, codigo_usuario)
+            perfil_servidor = con.execute(
+                "SELECT nick FROM conta_servidores WHERE conta_id=? "
+                "AND servidor=?",
+                (conta_id, registro["servidor"])).fetchone()
+            if not perfil_servidor:
+                raise ErroConta(
+                    400,
+                    "sua conta nao tem nick no servidor "
+                    f"{SERVIDORES[registro['servidor']]}; vincule um nick "
+                    "nesse servidor na conta e toque CONECTAR no APK de novo")
+            con.execute(
+                "UPDATE conta_conexoes_apk SET status='aprovado',"
+                "conta_id=?,aprovado_em=? WHERE device_code_hash=?",
+                (conta_id, _agora(), registro["device_code_hash"]))
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+    _registrar_discord("conexao direta APK aprovada", conta_id,
+                       perfil_servidor["nick"], registro["servidor"])
+    return {
+        "ok": True,
+        "status": "aprovado",
+        "nick": perfil_servidor["nick"],
+        "servidor": registro["servidor"],
+        "servidor_nome": SERVIDORES[registro["servidor"]],
+        "mensagem": "APK conectado! Volte para o jogo.",
+    }
+
+
+def conexao_apk_negar(conta_id, codigo_usuario):
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            registro = _conexao_por_codigo_usuario(con, codigo_usuario)
+            con.execute(
+                "UPDATE conta_conexoes_apk SET status='negado',conta_id=? "
+                "WHERE device_code_hash=?",
+                (conta_id, registro["device_code_hash"]))
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+    return {"ok": True, "status": "negado",
+            "mensagem": "Conexao negada. Nenhum APK foi conectado."}
+
+
+def conexao_apk_status(device_code, ip=""):
+    device_code = str(device_code or "").strip()
+    _limitar("conexao_apk_status", ip, _hash_valor(device_code)[:16],
+             600, 3600)
+    agora = _agora()
+    entregue = None
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        registro = con.execute(
+            "SELECT * FROM conta_conexoes_apk WHERE device_code_hash=?",
+            (_hash_valor(device_code),)).fetchone()
+        if not registro:
+            con.rollback()
+            return {"ok": True, "status": "expirado"}
+        status = registro["status"]
+        if status in ("aguardando", "aprovado") \
+                and registro["expira_em"] <= agora:
+            con.execute(
+                "UPDATE conta_conexoes_apk SET status='expirado' "
+                "WHERE device_code_hash=?",
+                (registro["device_code_hash"],))
+            con.commit()
+            return {"ok": True, "status": "expirado"}
+        if status != "aprovado":
+            con.rollback()
+            resultado = {"ok": True, "status": status}
+            if status == "aguardando":
+                resultado["intervalo_seg"] = CONEXAO_APK_INTERVALO_SEG
+                resultado["expira_em"] = registro["expira_em"]
+            return resultado
+        # Aprovado: cria a sessao do APK agora e entrega o token 1 vez.
+        perfil_servidor = con.execute(
+            "SELECT nick FROM conta_servidores WHERE conta_id=? "
+            "AND servidor=?",
+            (registro["conta_id"], registro["servidor"])).fetchone()
+        if not perfil_servidor:
+            con.execute(
+                "UPDATE conta_conexoes_apk SET status='expirado' "
+                "WHERE device_code_hash=?",
+                (registro["device_code_hash"],))
+            con.commit()
+            return {"ok": True, "status": "expirado"}
+        token, _, expira = _nova_sessao(
+            con, registro["conta_id"], "apk", registro["servidor"],
+            registro["dispositivo"] or "APK Bless Brasil")
+        con.execute(
+            "UPDATE conta_conexoes_apk SET status='entregue',"
+            "entregue_em=? WHERE device_code_hash=?",
+            (agora, registro["device_code_hash"]))
+        con.execute(
+            "UPDATE conta_servidores SET ultimo_login_em=? "
+            "WHERE conta_id=? AND servidor=?",
+            (agora, registro["conta_id"], registro["servidor"]))
+        con.execute(
+            "UPDATE contas_jogador SET ultimo_login_em=?,atualizado_em=? "
+            "WHERE id=?", (agora, agora, registro["conta_id"]))
+        con.commit()
+        entregue = (token, expira, registro["conta_id"],
+                    perfil_servidor["nick"], registro["servidor"])
+    token, expira, conta_id, nick, servidor = entregue
+    _registrar_discord("APK conectado (direto)", conta_id, nick, servidor)
+    return {
+        "ok": True,
+        "status": "aprovado",
+        "token": token,
+        "expira_em": expira,
+        "perfil": {
+            "conta_id": conta_id,
+            "nick": nick,
+            "servidor": servidor,
+            "servidor_nome": SERVIDORES[servidor],
+        },
+        "conta": perfil(conta_id),
+    }
+
+
+# ------------------------------------------------------------------
+# Login do site automatico vindo do APK (token de uso unico, 5 min)
+# ------------------------------------------------------------------
+def apk_gerar_site_login(token_apk):
+    auth = autenticar(token_apk, "apk")
+    agora = _agora()
+    token = secrets.token_urlsafe(32)
+    with _trava, _con() as con:
+        con.execute(
+            "UPDATE conta_tokens_site SET usado_em=? WHERE conta_id=? "
+            "AND usado_em IS NULL", (agora, auth["conta_id"]))
+        con.execute(
+            "INSERT INTO conta_tokens_site(token_hash,conta_id,criado_em,"
+            "expira_em) VALUES(?,?,?,?)",
+            (_hash_valor(token), auth["conta_id"], agora,
+             agora + SITE_LOGIN_SEG))
+        con.commit()
+    return {
+        "ok": True,
+        "url_login": f"{SITE_CONTA_URL}#entrar={token}",
+        "expira_em": agora + SITE_LOGIN_SEG,
+    }
+
+
+def entrar_com_token_site(token, ip=""):
+    token = str(token or "").strip()
+    _limitar("site_entrar_token", ip, _hash_valor(token)[:16], 20, 900)
+    agora = _agora()
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        registro = con.execute(
+            "SELECT t.*,c.status FROM conta_tokens_site t "
+            "JOIN contas_jogador c ON c.id=t.conta_id "
+            "WHERE t.token_hash=?", (_hash_valor(token),)).fetchone()
+        if (not registro or registro["usado_em"] is not None
+                or registro["expira_em"] <= agora
+                or registro["status"] != "ATIVA"):
+            con.rollback()
+            raise ErroConta(
+                401, "link de login invalido ou expirado; "
+                     "entre normalmente com email/nick e senha")
+        con.execute(
+            "UPDATE conta_tokens_site SET usado_em=? WHERE token_hash=?",
+            (agora, _hash_valor(token)))
+        con.execute(
+            "UPDATE contas_jogador SET ultimo_login_em=?,atualizado_em=? "
+            "WHERE id=?", (agora, agora, registro["conta_id"]))
+        sessao_token, csrf, expira = _nova_sessao(
+            con, registro["conta_id"], "web")
+        con.commit()
+    return {
+        "ok": True,
+        "csrf": csrf,
+        "sessao_expira_em": expira,
+        "perfil": perfil(registro["conta_id"]),
+        "_sessao_token": sessao_token,
+    }
+
+
+# ------------------------------------------------------------------
+# Forum da comunidade (conta estilo forum)
+# Visitante le o publico; jogador posta; moderador+ modera.
+# Denuncias sao privadas: so autor e moderador+ veem.
+# ------------------------------------------------------------------
+def _texto_campo(valor, campo, minimo, maximo):
+    texto = str(valor or "").strip()
+    if len(texto) < minimo or len(texto) > maximo:
+        raise ErroConta(
+            400, f"{campo} precisa ter de {minimo} a {maximo} caracteres")
+    return texto
+
+
+def _categoria_forum(categoria):
+    slug = str(categoria or "").strip().lower()
+    if slug not in CATEGORIAS_FORUM:
+        raise ErroConta(400, "categoria do forum invalida")
+    return slug
+
+
+def _autor_publico(con, conta_id):
+    conta = con.execute(
+        "SELECT id,nick,papel,servidor_principal,assinatura,organizacao,"
+        "cor_avatar FROM contas_jogador WHERE id=?",
+        (conta_id,)).fetchone()
+    if not conta:
+        return {"conta_id": conta_id, "nick": "jogador",
+                "papel": "jogador", "cor_avatar": COR_AVATAR_PADRAO,
+                "assinatura": "", "organizacao": ""}
+    return {
+        "conta_id": conta["id"],
+        "nick": conta["nick"],
+        "papel": _papel_valido(conta["papel"]),
+        "servidor": conta["servidor_principal"],
+        "servidor_nome": SERVIDORES.get(conta["servidor_principal"],
+                                        conta["servidor_principal"]),
+        "cor_avatar": conta["cor_avatar"] or COR_AVATAR_PADRAO,
+        "assinatura": conta["assinatura"] or "",
+        "organizacao": conta["organizacao"] or "",
+    }
+
+
+def _papel_de(con, conta_id):
+    if not conta_id:
+        return None
+    conta = con.execute(
+        "SELECT papel FROM contas_jogador WHERE id=? AND status='ATIVA'",
+        (conta_id,)).fetchone()
+    return _papel_valido(conta["papel"]) if conta else None
+
+
+def _topico_dict(con, topico, conta_id=None, papel=None, com_texto=True):
+    respostas = con.execute(
+        "SELECT COUNT(*) AS n FROM forum_respostas WHERE topico_id=? "
+        "AND apagado_em IS NULL", (topico["id"],)).fetchone()["n"]
+    dados = {
+        "id": topico["id"],
+        "categoria": topico["categoria"],
+        "titulo": topico["titulo"],
+        "fixado": bool(topico["fixado"]),
+        "trancado": bool(topico["trancado"]),
+        "criado_em": topico["criado_em"],
+        "atualizado_em": topico["atualizado_em"],
+        "respostas": respostas,
+        "autor": _autor_publico(con, topico["conta_id"]),
+        "pode_editar": bool(conta_id and conta_id == topico["conta_id"]),
+        "pode_apagar": bool(
+            conta_id and (conta_id == topico["conta_id"]
+                          or _eh_moderador(papel or "jogador"))),
+        "pode_moderar": bool(papel and _eh_moderador(papel)),
+        "pode_responder": bool(
+            conta_id and (not topico["trancado"]
+                          or _eh_moderador(papel or "jogador"))),
+    }
+    if com_texto:
+        dados["texto"] = topico["texto"]
+    return dados
+
+
+def _resposta_dict(con, resposta, conta_id=None, papel=None):
+    return {
+        "id": resposta["id"],
+        "topico_id": resposta["topico_id"],
+        "texto": resposta["texto"],
+        "criado_em": resposta["criado_em"],
+        "atualizado_em": resposta["atualizado_em"],
+        "autor": _autor_publico(con, resposta["conta_id"]),
+        "pode_editar": bool(conta_id
+                            and conta_id == resposta["conta_id"]),
+        "pode_apagar": bool(
+            conta_id and (conta_id == resposta["conta_id"]
+                          or _eh_moderador(papel or "jogador"))),
+    }
+
+
+def forum_categorias(conta_id=None):
+    with _trava, _con() as con:
+        papel = _papel_de(con, conta_id)
+        categorias = []
+        for slug, info in CATEGORIAS_FORUM.items():
+            if info["privada"] and not (papel and _eh_moderador(papel)):
+                if conta_id:
+                    total = con.execute(
+                        "SELECT COUNT(*) AS n FROM forum_topicos "
+                        "WHERE categoria=? AND conta_id=? "
+                        "AND apagado_em IS NULL",
+                        (slug, conta_id)).fetchone()["n"]
+                else:
+                    total = 0
+            else:
+                total = con.execute(
+                    "SELECT COUNT(*) AS n FROM forum_topicos "
+                    "WHERE categoria=? AND apagado_em IS NULL",
+                    (slug,)).fetchone()["n"]
+            pode_criar = bool(conta_id) and (
+                not info["somente_staff_cria"]
+                or (papel and _eh_moderador(papel)))
+            categorias.append({
+                "slug": slug, "nome": info["nome"],
+                "emoji": info["emoji"], "descricao": info["descricao"],
+                "privada": info["privada"],
+                "somente_staff_cria": info["somente_staff_cria"],
+                "topicos": total, "pode_criar": pode_criar,
+            })
+    return {"ok": True, "logado": bool(conta_id), "papel": papel,
+            "categorias": categorias}
+
+
+def forum_topicos(categoria, conta_id=None, limite=50, offset=0):
+    slug = _categoria_forum(categoria)
+    info = CATEGORIAS_FORUM[slug]
+    limite = max(1, min(int(limite or 50), 100))
+    offset = max(0, int(offset or 0))
+    with _trava, _con() as con:
+        papel = _papel_de(con, conta_id)
+        if info["privada"]:
+            if not conta_id:
+                raise ErroConta(
+                    403, "denuncias sao privadas: faca login para ver "
+                         "as suas")
+            if papel and _eh_moderador(papel):
+                rows = con.execute(
+                    "SELECT * FROM forum_topicos WHERE categoria=? "
+                    "AND apagado_em IS NULL ORDER BY fixado DESC,"
+                    "atualizado_em DESC LIMIT ? OFFSET ?",
+                    (slug, limite, offset)).fetchall()
+            else:
+                rows = con.execute(
+                    "SELECT * FROM forum_topicos WHERE categoria=? "
+                    "AND conta_id=? AND apagado_em IS NULL "
+                    "ORDER BY fixado DESC,atualizado_em DESC "
+                    "LIMIT ? OFFSET ?",
+                    (slug, conta_id, limite, offset)).fetchall()
+        else:
+            rows = con.execute(
+                "SELECT * FROM forum_topicos WHERE categoria=? "
+                "AND apagado_em IS NULL ORDER BY fixado DESC,"
+                "atualizado_em DESC LIMIT ? OFFSET ?",
+                (slug, limite, offset)).fetchall()
+        topicos = [_topico_dict(con, r, conta_id, papel, com_texto=False)
+                   for r in rows]
+    return {"ok": True, "categoria": slug, "logado": bool(conta_id),
+            "papel": papel,
+            "pode_criar": bool(conta_id) and (
+                not info["somente_staff_cria"]
+                or (papel and _eh_moderador(papel))),
+            "topicos": topicos}
+
+
+def _topico_visivel(con, topico_id, conta_id, papel):
+    topico = con.execute(
+        "SELECT * FROM forum_topicos WHERE id=? AND apagado_em IS NULL",
+        (str(topico_id or ""),)).fetchone()
+    if not topico:
+        raise ErroConta(404, "topico nao encontrado")
+    if CATEGORIAS_FORUM[topico["categoria"]]["privada"] and not (
+            conta_id == topico["conta_id"]
+            or (papel and _eh_moderador(papel))):
+        raise ErroConta(404, "topico nao encontrado")
+    return topico
+
+
+def forum_topico(topico_id, conta_id=None):
+    with _trava, _con() as con:
+        papel = _papel_de(con, conta_id)
+        topico = _topico_visivel(con, topico_id, conta_id, papel)
+        respostas = con.execute(
+            "SELECT * FROM forum_respostas WHERE topico_id=? "
+            "AND apagado_em IS NULL ORDER BY criado_em ASC",
+            (topico["id"],)).fetchall()
+        return {
+            "ok": True, "logado": bool(conta_id), "papel": papel,
+            "topico": _topico_dict(con, topico, conta_id, papel),
+            "respostas": [_resposta_dict(con, r, conta_id, papel)
+                          for r in respostas],
+        }
+
+
+def forum_perfil_publico(nick):
+    nick = str(nick or "").strip()
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE nick_norm=? "
+            "AND status='ATIVA'", (nick.lower(),)).fetchone()
+        if not conta:
+            raise ErroConta(404, "jogador nao encontrado no forum")
+        topicos = con.execute(
+            "SELECT COUNT(*) AS n FROM forum_topicos WHERE conta_id=? "
+            "AND apagado_em IS NULL AND categoria<>'denuncias'",
+            (conta["id"],)).fetchone()["n"]
+        respostas = con.execute(
+            "SELECT COUNT(*) AS n FROM forum_respostas r "
+            "JOIN forum_topicos t ON t.id=r.topico_id "
+            "WHERE r.conta_id=? AND r.apagado_em IS NULL "
+            "AND t.categoria<>'denuncias'",
+            (conta["id"],)).fetchone()["n"]
+    cor = conta["cor_avatar"] or COR_AVATAR_PADRAO
+    return {"ok": True, "perfil": {
+        "nick": conta["nick"],
+        "papel": _papel_valido(conta["papel"]),
+        "servidor": conta["servidor_principal"],
+        "servidor_nome": SERVIDORES.get(conta["servidor_principal"],
+                                        conta["servidor_principal"]),
+        "bio": conta["bio"] or "",
+        "assinatura": conta["assinatura"] or "",
+        "organizacao": conta["organizacao"] or "",
+        "cor_avatar": cor,
+        "cor": cor,
+        "criado_em": conta["criado_em"],
+        "topicos": topicos,
+        "respostas": respostas,
+    }}
+
+
+def forum_criar_topico(conta_id, categoria, titulo, texto, ip=""):
+    slug = _categoria_forum(categoria)
+    titulo = _texto_campo(titulo, "titulo", 5, 120)
+    texto = _texto_campo(texto, "texto", 1, 5000)
+    _limitar("forum_topico", ip, conta_id, 20, 3600)
+    agora = _agora()
+    topico_id = "BBR-TOP-" + "".join(
+        secrets.choice(ALFABETO_CODIGO) for _ in range(10))
+    with _trava, _con() as con:
+        _, papel = _conta_e_papel(con, conta_id)
+        if CATEGORIAS_FORUM[slug]["somente_staff_cria"] \
+                and not _eh_moderador(papel):
+            raise ErroConta(
+                403, "somente a equipe (moderador+) cria topicos "
+                     "em Novidades")
+        con.execute(
+            "INSERT INTO forum_topicos(id,categoria,conta_id,titulo,"
+            "texto,criado_em,atualizado_em) VALUES(?,?,?,?,?,?,?)",
+            (topico_id, slug, conta_id, titulo, texto, agora, agora))
+        con.commit()
+    return {"ok": True, "topico": forum_topico(topico_id, conta_id)["topico"]}
+
+
+def forum_criar_resposta(conta_id, topico_id, texto, ip=""):
+    texto = _texto_campo(texto, "texto", 1, 5000)
+    _limitar("forum_resposta", ip, conta_id, 60, 3600)
+    agora = _agora()
+    resposta_id = "BBR-RES-" + "".join(
+        secrets.choice(ALFABETO_CODIGO) for _ in range(10))
+    with _trava, _con() as con:
+        _, papel = _conta_e_papel(con, conta_id)
+        topico = _topico_visivel(con, topico_id, conta_id, papel)
+        if topico["trancado"] and not _eh_moderador(papel):
+            raise ErroConta(
+                403, "topico trancado pela moderacao; "
+                     "nao aceita novas respostas")
+        con.execute(
+            "INSERT INTO forum_respostas(id,topico_id,conta_id,texto,"
+            "criado_em,atualizado_em) VALUES(?,?,?,?,?,?)",
+            (resposta_id, topico["id"], conta_id, texto, agora, agora))
+        con.execute(
+            "UPDATE forum_topicos SET atualizado_em=? WHERE id=?",
+            (agora, topico["id"]))
+        con.commit()
+        resposta = con.execute(
+            "SELECT * FROM forum_respostas WHERE id=?",
+            (resposta_id,)).fetchone()
+        return {"ok": True,
+                "resposta": _resposta_dict(con, resposta, conta_id, papel)}
+
+
+def forum_editar(conta_id, tipo, item_id, titulo=None, texto=None):
+    tipo = str(tipo or "").strip().lower()
+    if tipo not in ("topico", "resposta"):
+        raise ErroConta(400, "tipo invalido: use topico ou resposta")
+    agora = _agora()
+    with _trava, _con() as con:
+        _conta_e_papel(con, conta_id)
+        tabela = "forum_topicos" if tipo == "topico" else "forum_respostas"
+        item = con.execute(
+            f"SELECT * FROM {tabela} WHERE id=? AND apagado_em IS NULL",
+            (str(item_id or ""),)).fetchone()
+        if not item:
+            raise ErroConta(404, "publicacao nao encontrada")
+        if item["conta_id"] != conta_id:
+            raise ErroConta(403, "voce so edita as suas publicacoes")
+        novo_texto = _texto_campo(
+            texto if texto is not None else item["texto"],
+            "texto", 1, 5000)
+        if tipo == "topico":
+            novo_titulo = _texto_campo(
+                titulo if titulo is not None else item["titulo"],
+                "titulo", 5, 120)
+            con.execute(
+                "UPDATE forum_topicos SET titulo=?,texto=?,"
+                "atualizado_em=? WHERE id=?",
+                (novo_titulo, novo_texto, agora, item["id"]))
+        else:
+            con.execute(
+                "UPDATE forum_respostas SET texto=?,atualizado_em=? "
+                "WHERE id=?", (novo_texto, agora, item["id"]))
+        con.commit()
+    if tipo == "topico":
+        return {"ok": True,
+                "topico": forum_topico(item_id, conta_id)["topico"]}
+    return {"ok": True}
+
+
+def forum_apagar(conta_id, tipo, item_id):
+    tipo = str(tipo or "").strip().lower()
+    if tipo not in ("topico", "resposta"):
+        raise ErroConta(400, "tipo invalido: use topico ou resposta")
+    with _trava, _con() as con:
+        _, papel = _conta_e_papel(con, conta_id)
+        tabela = "forum_topicos" if tipo == "topico" else "forum_respostas"
+        item = con.execute(
+            f"SELECT * FROM {tabela} WHERE id=? AND apagado_em IS NULL",
+            (str(item_id or ""),)).fetchone()
+        if not item:
+            raise ErroConta(404, "publicacao nao encontrada")
+        if item["conta_id"] != conta_id and not _eh_moderador(papel):
+            raise ErroConta(
+                403, "voce so apaga as suas publicacoes "
+                     "(moderador+ apaga qualquer uma)")
+        con.execute(
+            f"UPDATE {tabela} SET apagado_em=?,atualizado_em=? WHERE id=?",
+            (_agora(), _agora(), item["id"]))
+        con.commit()
+    return {"ok": True, "apagado": True}
+
+
+def forum_moderar(conta_id, topico_id, acao):
+    acao = str(acao or "").strip().lower()
+    if acao not in ("fixar", "desfixar", "trancar", "destrancar"):
+        raise ErroConta(
+            400, "acao invalida: use fixar, desfixar, trancar ou destrancar")
+    with _trava, _con() as con:
+        _, papel = _conta_e_papel(con, conta_id)
+        if not _eh_moderador(papel):
+            raise ErroConta(
+                403, "somente moderador+ fixa ou tranca topicos")
+        topico = con.execute(
+            "SELECT * FROM forum_topicos WHERE id=? "
+            "AND apagado_em IS NULL", (str(topico_id or ""),)).fetchone()
+        if not topico:
+            raise ErroConta(404, "topico nao encontrado")
+        coluna, valor = {
+            "fixar": ("fixado", 1), "desfixar": ("fixado", 0),
+            "trancar": ("trancado", 1), "destrancar": ("trancado", 0),
+        }[acao]
+        con.execute(
+            f"UPDATE forum_topicos SET {coluna}=?,atualizado_em=? "
+            "WHERE id=?", (valor, _agora(), topico["id"]))
+        con.commit()
+    return {"ok": True,
+            "topico": forum_topico(topico_id, conta_id)["topico"]}
+
+
+def atualizar_perfil_forum(conta_id, bio="", assinatura="",
+                           organizacao="", discord="", cor=""):
+    bio = _texto_campo(bio, "bio", 0, 500) if str(bio or "").strip() else ""
+    assinatura = (_texto_campo(assinatura, "assinatura", 0, 200)
+                  if str(assinatura or "").strip() else "")
+    organizacao = (_texto_campo(organizacao, "organizacao", 0, 80)
+                   if str(organizacao or "").strip() else "")
+    discord = (_texto_campo(discord, "discord", 0, 64)
+               if str(discord or "").strip() else "")
+    cor = str(cor or "").strip().lower()
+    if cor and not re.match(r"^#[0-9a-f]{6}$", cor):
+        raise ErroConta(400, "cor invalida: use o formato #rrggbb")
+    cor = cor or COR_AVATAR_PADRAO
+    with _trava, _con() as con:
+        _conta_e_papel(con, conta_id)
+        con.execute(
+            "UPDATE contas_jogador SET bio=?,assinatura=?,organizacao=?,"
+            "discord_nick=?,cor_avatar=?,atualizado_em=? WHERE id=?",
+            (bio, assinatura, organizacao, discord, cor, _agora(),
+             conta_id))
+        con.commit()
+    return {"ok": True, "perfil": perfil(conta_id)}
