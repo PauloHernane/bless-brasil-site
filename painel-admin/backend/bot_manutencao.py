@@ -72,7 +72,7 @@ ORGS = {
                         "ORGANIZAÇÃO OFICIAL", 39),
     "mafia-do-litoral": ("🔵 MÁFIA DO LITORAL", "MÁFIA", 41),
     "hospital": ("🏥 HOSPITAL", "ORGANIZAÇÃO OFICIAL", 42),
-    "rio-news": ("📰 RIO NEWS", "ORGANIZAÇÃO OFICIAL", 43),
+    "bless-news": ("📰 BLESS NEWS", "ORGANIZAÇÃO OFICIAL", 43),
     "bless-linhas-aereas": ("✈️ BLESS LINHAS AÉREAS",
                             "ORGANIZAÇÃO OFICIAL", 49),
 }

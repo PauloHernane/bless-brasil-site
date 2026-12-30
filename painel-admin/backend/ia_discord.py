@@ -292,7 +292,7 @@ PALAVRAS_ORG = {
                             "patrulha", "hierarquia"],
     "hospital": ["paciente", "atendimento", "medico", "socorro", "plantao",
                  "saude"],
-    "rio-news": ["noticia", "reportagem", "jornal", "entrevista", "cidade",
+    "bless-news": ["noticia", "reportagem", "jornal", "entrevista", "cidade",
                  "informacao"],
     "policia-penal": ["presidio", "preso", "escolta", "base", "pena",
                       "seguranca"],
@@ -1694,7 +1694,7 @@ def registrar_convite_saida(guild_id, usuario):
 ORGS_FORMULARIO = {
     "prefeitura": "Prefeitura", "policia-federal": "Polícia Federal",
     "exercito": "Exército Brasileiro", "hospital": "Hospital",
-    "rio-news": "Rio News", "policia-penal": "Polícia Penal",
+    "bless-news": "Bless News", "policia-penal": "Polícia Penal",
     "smt": "SMT", "pmm": "Polícia Militar Municipal",
     "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Mecânica",
     "roxos": "Roxos", "verdes": "Verdes",

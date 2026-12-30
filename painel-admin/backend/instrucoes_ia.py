@@ -58,7 +58,7 @@ ORGS = {
     "policia-federal": "🚔 POLÍCIA FEDERAL",
     "exercito-brasileiro": "🪖 EXÉRCITO BRASILEIRO",
     "hospital": "🏥 HOSPITAL",
-    "rio-news": "📰 RIO NEWS",
+    "bless-news": "📰 BLESS NEWS",
     "policia-penal": "⛓️ POLÍCIA PENAL",
     "smt": "🚦 SMT",
     "policia-militar-municipal": "🚓 POLÍCIA MILITAR MUNICIPAL",
