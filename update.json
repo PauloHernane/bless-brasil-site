@@ -12,11 +12,11 @@
   "cacheSize": 929761368,
   "cacheUrl": "https://drive.usercontent.google.com/download?id=1MLVHH4RM8Fx45TG89ccc8KVsDX2JI8dY&export=download&confirm=t",
   "cacheVersion": 1,
-  "dataSha256": "",
-  "dataUrl": "",
-  "dataVersion": 1,
+  "dataSha256": "603abcd579106eb1cec10bc88e7f35b7abadde662ca35943c68bc3690e9ff87e",
+  "dataUrl": "https://drive.usercontent.google.com/download?id=1rJMi89uRtnfDv7a1ESqG39DWDF8YKaHV&export=download&confirm=t",
+  "dataVersion": 2,
   "mandatory": false,
-  "notes": "Cache da cidade disponivel para baixar pelo botao ATUALIZAR.",
+  "notes": "Cache e dados da cidade disponiveis para baixar pelo app.",
   "versionCode": 114,
   "versionName": "build_1.0.9"
 }
