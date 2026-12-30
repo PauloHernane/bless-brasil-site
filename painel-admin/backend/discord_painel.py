@@ -743,7 +743,7 @@ CARGOS_ORG = {
     "policia-federal": "1586918084864647260",
     "exercito-brasileiro": "1586948807403511838",
     "hospital": "1586918089512067155",
-    "rio-news": "1586918092007538861",
+    "bless-news": "1586918092007538861",
     "policia-penal": "1586948809118978129",
     "smt": "1586918088060829847",
     "policia-militar-municipal": "1586948811178254407",
@@ -4814,7 +4814,7 @@ ORGANIZACOES_LIDER = {
     "policia-federal": ("🚔 POLÍCIA FEDERAL", "ORGANIZAÇÃO OFICIAL"),
     "exercito-brasileiro": ("🪖 EXÉRCITO BRASILEIRO", "ORGANIZAÇÃO OFICIAL"),
     "hospital": ("🏥 HOSPITAL", "ORGANIZAÇÃO OFICIAL"),
-    "rio-news": ("📰 RIO NEWS", "ORGANIZAÇÃO OFICIAL"),
+    "bless-news": ("📰 BLESS NEWS", "ORGANIZAÇÃO OFICIAL"),
     "policia-penal": ("⛓️ POLÍCIA PENAL", "ORGANIZAÇÃO OFICIAL"),
     "smt": ("🚦 SMT", "ORGANIZAÇÃO OFICIAL"),
     "policia-militar-municipal": ("🚓 POLÍCIA MILITAR MUNICIPAL", "ORGANIZAÇÃO OFICIAL"),
@@ -4832,7 +4832,7 @@ APELIDOS_ORGANIZACAO = {
     "pf": "policia-federal", "federal": "policia-federal",
     "eb": "exercito-brasileiro", "exercito": "exercito-brasileiro",
     "hp": "hospital", "hospital central": "hospital",
-    "news": "rio-news", "jornal": "rio-news",
+    "news": "bless-news", "jornal": "bless-news",
     "penal": "policia-penal", "presidio": "policia-penal",
     "transito": "smt",
     "pm": "policia-militar-municipal",
@@ -4886,7 +4886,7 @@ TEMAS_RECRUTAMENTO = {
                             "COMANDAR A BASE, A TROPA E A DEFESA DA CIDADE."),
     "hospital": (0xE53935, "O HOSPITAL CENTRAL PRECISA DE UM LÍDER",
                  "ORGANIZAR A EQUIPE MÉDICA E SALVAR VIDAS TODOS OS DIAS."),
-    "rio-news": (0xFB8C00, "A RIO NEWS ESTÁ ATRÁS DE UM DIRETOR",
+    "bless-news": (0xFB8C00, "A BLESS NEWS ESTÁ ATRÁS DE UM DIRETOR",
                  "COMANDAR AS NOTÍCIAS, AS REPORTAGENS E OS ANÚNCIOS DA CIDADE."),
     "policia-penal": (0x424242, "A POLÍCIA PENAL PROCURA UM LÍDER FIRME",
                       "CUIDAR DO PRESÍDIO, DAS ESCOLTAS E DA DISCIPLINA DOS PRESOS."),
@@ -5116,19 +5116,24 @@ def registrar_comandos_doacoes():
     for comando in comandos:
         if comando["name"] in nomes or comando["name"] in nomes_globais:
             continue
-        if len(nomes) < 100:
-            _discord_rest(
-                "POST",
-                f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
-                comando, "Doacoes: registrar comando")
-            nomes.add(comando["name"])
-        elif len(nomes_globais) < 100:
-            # Guild no teto de 100 comandos: registra global (vale nos
-            # 3 Discords, mesmo endpoint de interacoes).
-            _discord_rest(
-                "POST", f"/applications/{APP_ID}/commands",
-                comando, "Doacoes: registrar comando global")
-            nomes_globais.add(comando["name"])
+        try:
+            if len(nomes) < 100:
+                _discord_rest(
+                    "POST",
+                    f"/applications/{APP_ID}/guilds/{GUILD_ID}/commands",
+                    comando, "Doacoes: registrar comando")
+                nomes.add(comando["name"])
+            elif len(nomes_globais) < 100:
+                # Guild no teto de 100 comandos: registra global (vale nos
+                # 3 Discords, mesmo endpoint de interacoes).
+                _discord_rest(
+                    "POST", f"/applications/{APP_ID}/commands",
+                    comando, "Doacoes: registrar comando global")
+                nomes_globais.add(comando["name"])
+        except Exception as exc:
+            # Um comando recusado nao pode bloquear os demais.
+            print(f"AVISO: comando {comando['name']} nao registrado: "
+                  f"{type(exc).__name__}", flush=True)
     return sorted((nomes | nomes_globais) & {c["name"] for c in comandos})
 
 
