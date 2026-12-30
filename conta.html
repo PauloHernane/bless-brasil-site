@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minha conta — Bless Brasil</title>
+<meta name="description" content="Conta única do Bless Brasil: conecte o site ao APK, veja diamantes, processos e tickets dos servidores Brasília e RJ.">
+<style>
+:root{--bg:#070714;--card:#121226;--card2:#191936;--txt:#f5f3ff;--mut:#b9b4d6;--gold:#f5b921;--teal:#16c2b8;--red:#ff5d73;--line:#2b2b52}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#35206b,transparent),var(--bg);color:var(--txt)}
+a{color:var(--gold)}header,main{max-width:1120px;margin:auto;padding:22px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.logo{font-size:28px;font-weight:900;letter-spacing:.5px}.logo span{color:var(--gold)}.logo small{display:block;font-size:11px;letter-spacing:3px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px #0008}
+h1{font-size:clamp(32px,6vw,54px);margin:18px 0 8px}h2{margin:0 0 14px}h3{margin:18px 0 8px}.sub{color:var(--mut);line-height:1.55}
+label{display:block;font-weight:700;margin:13px 0 6px}input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#08081a;color:var(--txt);font-size:16px}
+button,.btn{display:inline-block;border:0;border-radius:12px;padding:13px 18px;background:var(--gold);color:#1c1200;font-weight:900;cursor:pointer;text-decoration:none;margin-top:14px}
+button.alt,.btn.alt{background:#24244a;color:var(--txt)}button.teal{background:var(--teal);color:#03201e}button.danger{background:#4a1624;color:#ffd7dd}
+.msg{display:none;border-radius:12px;padding:13px 15px;margin:16px 0;line-height:1.5}.msg.ok{display:block;background:#073b2d;border:1px solid #15936f}.msg.erro{display:block;background:#471522;border:1px solid #a52d45}
+.oculto{display:none!important}.pill{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut);margin:3px}.pill b{color:var(--txt)}
+.codigo{font-size:clamp(30px,7vw,46px);letter-spacing:4px;font-weight:950;text-align:center;background:#08081a;border:2px dashed var(--gold);border-radius:16px;padding:18px;margin:14px 0}
+.lista{display:grid;gap:10px}.item{background:#0a0a1f;border:1px solid var(--line);border-radius:13px;padding:13px;line-height:1.45}.item small{color:var(--mut)}
+.codigos{font-family:ui-monospace,monospace;background:#08081a;border:1px solid var(--gold);border-radius:13px;padding:14px;line-height:1.9;word-break:break-all}
+footer{color:var(--mut);text-align:center;padding:28px}.aviso{border-left:4px solid var(--gold);padding-left:13px;color:var(--mut);line-height:1.55}
+@media(max-width:640px){header,main{padding:16px}header{align-items:flex-start}.logo{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">BLESS <span>BRASIL</span><small>MINHA CONTA</small></div>
+  <a class="btn alt" href="index.html">← Site oficial</a>
+</header>
+<main>
+  <h1>Uma conta. Site e APK conectados.</h1>
+  <p class="sub">Cadastre-se uma vez, gere um código curto no site e digite no APK em <b>CONECTAR CONTA DO SITE</b>. A senha nunca vai para o APK: ele recebe um token próprio, que pode ser desconectado.</p>
+  <div id="msg" class="msg" role="status"></div>
+
+  <section id="deslogado" class="grid">
+    <form class="card" id="form-cadastro">
+      <h2>Criar conta</h2>
+      <label for="cad-nick">Nick no jogo</label>
+      <input id="cad-nick" autocomplete="username" maxlength="24" required placeholder="Ex.: Dg_Games">
+      <label for="cad-email">Email</label>
+      <input id="cad-email" type="email" autocomplete="email" required placeholder="voce@email.com">
+      <label for="cad-servidor">Servidor principal</label>
+      <select id="cad-servidor">
+        <option value="brasilia">Brasília — SA-MP</option>
+        <option value="rj">RJ — jogo próprio / Render</option>
+      </select>
+      <label for="cad-senha">Senha (mínimo 10 caracteres)</label>
+      <input id="cad-senha" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <button type="submit">Criar minha conta</button>
+      <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular.</p>
+    </form>
+
+    <form class="card" id="form-login">
+      <h2>Entrar</h2>
+      <label for="login-id">Email ou nick</label>
+      <input id="login-id" autocomplete="username" required>
+      <label for="login-senha">Senha</label>
+      <input id="login-senha" type="password" autocomplete="current-password" required>
+      <button type="submit">Entrar na conta</button>
+      <h3>Esqueci a senha</h3>
+      <p class="sub">Use um código de recuperação guardado no cadastro.</p>
+      <label for="rec-email">Email da conta</label>
+      <input id="rec-email" type="email" autocomplete="email">
+      <label for="rec-codigo">Código de recuperação</label>
+      <input id="rec-codigo" autocomplete="one-time-code" placeholder="BBR-REC-XXXX-XXXX">
+      <label for="rec-nova">Nova senha</label>
+      <input id="rec-nova" type="password" autocomplete="new-password" minlength="10" maxlength="128">
+      <button type="button" class="alt" id="btn-recuperar">Redefinir com código</button>
+      <button type="button" class="alt" id="btn-solicitar">Solicitar ajuda da staff</button>
+    </form>
+  </section>
+
+  <section id="logado" class="oculto">
+    <div class="card">
+      <h2 id="perfil-titulo">Minha conta</h2>
+      <div id="perfil-resumo"></div>
+      <p class="aviso" id="perfil-aviso"></p>
+      <button class="danger" id="btn-sair" type="button">Sair desta conta</button>
+    </div>
+
+    <div class="grid" style="margin-top:18px">
+      <form class="card" id="form-codigo-apk">
+        <h2>Conectar APK</h2>
+        <p class="sub">Escolha o servidor, gere o código e digite no APK. Vale por 10 minutos e só pode ser usado uma vez.</p>
+        <label for="apk-servidor">Servidor</label>
+        <select id="apk-servidor">
+          <option value="brasilia">Brasília — SA-MP</option>
+          <option value="rj">RJ — jogo próprio / Render</option>
+        </select>
+        <button class="teal" type="submit">Gerar código para o APK</button>
+        <div id="codigo-apk" class="oculto">
+          <div class="codigo" id="codigo-apk-texto"></div>
+          <p class="sub" id="codigo-apk-expira"></p>
+        </div>
+      </form>
+
+      <form class="card" id="form-servidor">
+        <h2>Vincular outro servidor</h2>
+        <p class="sub">A mesma conta pode ter nick no Brasília e no RJ.</p>
+        <label for="novo-servidor">Servidor</label>
+        <select id="novo-servidor">
+          <option value="rj">RJ — jogo próprio / Render</option>
+          <option value="brasilia">Brasília — SA-MP</option>
+        </select>
+        <label for="novo-nick">Nick neste servidor</label>
+        <input id="novo-nick" maxlength="24" required>
+        <button type="submit">Vincular servidor</button>
+      </form>
+
+      <form class="card" id="form-senha">
+        <h2>Trocar senha</h2>
+        <label for="senha-atual">Senha atual</label>
+        <input id="senha-atual" type="password" autocomplete="current-password" required>
+        <label for="senha-nova">Nova senha</label>
+        <input id="senha-nova" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+        <button type="submit">Trocar senha</button>
+        <p class="sub">As outras sessões e APKs conectados serão desconectados.</p>
+        <button type="button" class="alt" id="btn-novos-codigos">Gerar novos códigos de recuperação</button>
+      </form>
+    </div>
+
+    <div id="codigos-box" class="card oculto" style="margin-top:18px">
+      <h2>Códigos de recuperação</h2>
+      <p class="sub">Guarde agora. Eles não aparecem de novo e cada um só funciona uma vez.</p>
+      <div class="codigos" id="codigos-lista"></div>
+    </div>
+
+    <div id="perfis" style="margin-top:18px"></div>
+  </section>
+</main>
+<footer>Bless Brasil · Conta única site/APK · Servidores Brasília e RJ</footer>
+<script>
+const API = "https://bless-brasil-painel-admin.onrender.com";
+let csrf = "";
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function mensagem(texto, ok=true){
+  const box=$("msg"); box.textContent=texto; box.className="msg "+(ok?"ok":"erro");
+  box.scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function api(rota, metodo="GET", corpo=null, usarCsrf=false){
+  const headers={"Content-Type":"application/json"};
+  if(usarCsrf) headers["X-CSRF"]=csrf;
+  const r=await fetch(API+rota,{method:metodo,headers,credentials:"include",
+    body:corpo===null?undefined:JSON.stringify(corpo)});
+  let dados={}; try{dados=await r.json()}catch(e){}
+  if(!r.ok) throw new Error(dados.erro||("Erro "+r.status));
+  return dados;
+}
+function dataHora(seg){
+  if(!seg) return "—";
+  return new Date(seg*1000).toLocaleString("pt-BR");
+}
+function mostrarCodigos(codigos){
+  if(!codigos || !codigos.length) return;
+  $("codigos-box").classList.remove("oculto");
+  $("codigos-lista").innerHTML=codigos.map(c=>esc(c)).join("<br>");
+}
+function itemLista(titulo, detalhe){
+  return `<div class="item"><b>${esc(titulo)}</b><br><small>${esc(detalhe)}</small></div>`;
+}
+function renderPerfil(dados){
+  const conta=dados.conta;
+  $("deslogado").classList.add("oculto");
+  $("logado").classList.remove("oculto");
+  $("perfil-titulo").textContent="👤 "+conta.nick;
+  $("perfil-resumo").innerHTML=
+    `<span class="pill">Conta <b>${esc(conta.id)}</b></span>`+
+    `<span class="pill">Email <b>${esc(conta.email_mascarado)}</b></span>`+
+    `<span class="pill">Principal <b>${esc(conta.servidor_principal_nome)}</b></span>`+
+    `<span class="pill">Último login <b>${esc(dataHora(conta.ultimo_login_em))}</b></span>`;
+  $("perfil-aviso").textContent=dados.aviso_banco||"";
+  $("perfis").innerHTML=(dados.perfis||[]).map(p=>{
+    const processos=(p.processos||[]).map(x=>itemLista(
+      x.numero+" · "+(x.status||""),
+      (x.crime||"crime em análise")+" · multa R$ "+(x.multa||0)+" · "+dataHora(x.criado_em))).join("")
+      || itemLista("Nenhum processo","Nada encontrado para este nick.");
+    const tickets=(p.tickets||[]).map(x=>itemLista(
+      (x.protocolo_texto||x.id)+" · "+(x.status||""),
+      (x.tipo||"ticket")+" · prioridade "+(x.prioridade||"—")+" · "+dataHora(x.criado_em))).join("")
+      || itemLista("Nenhum ticket","Nada encontrado para este nick.");
+    const historico=(p.diamantes?.historico||[]).map(x=>itemLista(
+      (x.delta>0?"+":"")+x.delta+" diamantes",
+      (x.motivo||"movimento")+" · "+dataHora(x.criado_em))).join("")
+      || itemLista("Sem movimentos","Nenhum diamante movimentado ainda.");
+    return `<section class="card" style="margin-bottom:18px">
+      <h2>🌐 Servidor ${esc(p.servidor_nome)} — ${esc(p.nick)}</h2>
+      <span class="pill">💎 Diamantes <b>${esc(p.diamantes?.saldo ?? 0)}</b></span>
+      <span class="pill">Último login <b>${esc(dataHora(p.ultimo_login_em))}</b></span>
+      <div class="grid">
+        <div><h3>💎 Diamantes</h3><div class="lista">${historico}</div></div>
+        <div><h3>⚖️ Processos</h3><div class="lista">${processos}</div></div>
+        <div><h3>🎫 Tickets</h3><div class="lista">${tickets}</div></div>
+      </div></section>`;
+  }).join("");
+}
+async function carregarSessao(){
+  try{
+    const dados=await api("/conta/sessao");
+    csrf=dados.csrf||"";
+    renderPerfil(dados.perfil);
+  }catch(e){
+    csrf="";
+    $("deslogado").classList.remove("oculto");
+    $("logado").classList.add("oculto");
+  }
+}
+$("form-cadastro").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const dados=await api("/conta/cadastro","POST",{
+      nick:$("cad-nick").value,email:$("cad-email").value,
+      servidor:$("cad-servidor").value,senha:$("cad-senha").value});
+    csrf=dados.csrf||""; $("cad-senha").value="";
+    renderPerfil(dados.perfil); mostrarCodigos(dados.codigos_recuperacao);
+    mensagem("Conta criada! Guarde os códigos de recuperação e gere o código do APK.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("form-login").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const dados=await api("/conta/login","POST",{
+      identificador:$("login-id").value,senha:$("login-senha").value});
+    csrf=dados.csrf||""; $("login-senha").value="";
+    renderPerfil(dados.perfil); mensagem("Login feito. Bem-vindo de volta!");
+  }catch(err){mensagem(err.message,false)}
+});
+$("btn-recuperar").addEventListener("click",async()=>{
+  try{
+    const dados=await api("/conta/recuperar/codigo","POST",{
+      email:$("rec-email").value,codigo_recuperacao:$("rec-codigo").value,
+      nova_senha:$("rec-nova").value});
+    $("rec-codigo").value="";$("rec-nova").value="";
+    mensagem(dados.mensagem||"Senha redefinida.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("btn-solicitar").addEventListener("click",async()=>{
+  try{
+    const dados=await api("/conta/recuperar/solicitar","POST",{
+      identificador:$("rec-email").value||$("login-id").value});
+    mensagem(dados.mensagem);
+  }catch(err){mensagem(err.message,false)}
+});
+$("form-codigo-apk").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const dados=await api("/conta/apk/codigo","POST",
+      {servidor:$("apk-servidor").value},true);
+    $("codigo-apk").classList.remove("oculto");
+    $("codigo-apk-texto").textContent=dados.codigo;
+    $("codigo-apk-expira").textContent=
+      dados.instrucao+" Expira em "+dataHora(dados.expira_em)+".";
+    mensagem("Código gerado para "+dados.nick+" no servidor "+dados.servidor_nome+".");
+  }catch(err){mensagem(err.message,false)}
+});
+$("form-servidor").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const dados=await api("/conta/perfil/servidor","POST",{
+      servidor:$("novo-servidor").value,nick:$("novo-nick").value},true);
+    renderPerfil(dados.perfil); mensagem("Servidor vinculado à sua conta.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("form-senha").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    await api("/conta/senha","POST",{
+      senha_atual:$("senha-atual").value,nova_senha:$("senha-nova").value},true);
+    $("senha-atual").value="";$("senha-nova").value="";
+    mensagem("Senha trocada. Outras sessões foram desconectadas.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("btn-novos-codigos").addEventListener("click",async()=>{
+  try{
+    const dados=await api("/conta/recuperacao/codigos","POST",{},true);
+    mostrarCodigos(dados.codigos_recuperacao);
+    mensagem("Novos códigos gerados. Os antigos deixaram de valer.");
+  }catch(err){mensagem(err.message,false)}
+});
+$("btn-sair").addEventListener("click",async()=>{
+  try{await api("/conta/logout","POST",{},true)}catch(e){}
+  csrf=""; location.reload();
+});
+carregarSessao();
+</script>
+</body>
+</html>

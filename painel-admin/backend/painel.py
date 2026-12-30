@@ -622,8 +622,88 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    # ---- Conta do jogador (site <-> APK) ----
+    def _conta_origem_permitida(self):
+        origem = self.headers.get("Origin", "").rstrip("/")
+        permitidas = {
+            item.strip().rstrip("/")
+            for item in os.environ.get(
+                "CONTAS_ALLOWED_ORIGINS",
+                "https://paulohernane.github.io,"
+                "http://localhost:8000,http://127.0.0.1:8000").split(",")
+            if item.strip()}
+        return origem if origem in permitidas else ""
+
+    def _conta_cors(self):
+        extras = {"Cache-Control": "no-store", "Vary": "Origin"}
+        origem = self._conta_origem_permitida()
+        if origem:
+            extras.update({
+                "Access-Control-Allow-Origin": origem,
+                "Access-Control-Allow-Credentials": "true",
+                "Access-Control-Allow-Headers":
+                    "Content-Type, Authorization, X-CSRF",
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            })
+        return extras
+
+    def _conta_ip(self):
+        xff = self.headers.get("X-Forwarded-For", "")
+        return (xff.rsplit(",", 1)[-1].strip() if xff.strip()
+                else self.client_address[0])
+
+    def _conta_token(self):
+        autorizacao = self.headers.get("Authorization", "")
+        if autorizacao.lower().startswith("bearer "):
+            return autorizacao[7:].strip()
+        cookie = SimpleCookie(self.headers.get("Cookie", ""))
+        return cookie["conta_sessao"].value if "conta_sessao" in cookie else ""
+
+    def _conta_responder(self, codigo, resultado, cookie_token=None,
+                         limpar_cookie=False):
+        resultado = dict(resultado or {})
+        token_sessao = resultado.pop("_sessao_token", cookie_token)
+        extras = self._conta_cors()
+        if token_sessao:
+            extras["Set-Cookie"] = (
+                f"conta_sessao={token_sessao}; HttpOnly; Secure; "
+                "SameSite=None; Path=/conta; Max-Age=43200")
+        elif limpar_cookie:
+            extras["Set-Cookie"] = (
+                "conta_sessao=; HttpOnly; Secure; SameSite=None; "
+                "Path=/conta; Max-Age=0")
+        return self.responder(codigo, resultado, extras=extras)
+
+    def _conta_erro(self, exc):
+        extras = self._conta_cors()
+        if getattr(exc, "retry_after", None):
+            extras["Retry-After"] = str(exc.retry_after)
+        return self.responder(
+            exc.status, {"erro": exc.mensagem}, extras=extras)
+
+    def do_OPTIONS(self):
+        rota = urlparse(self.path).path
+        if rota.startswith("/conta/"):
+            if self.headers.get("Origin") and not self._conta_origem_permitida():
+                return self.responder(403, {"erro": "origem nao permitida"})
+            return self.responder(204, b"", extras=self._conta_cors())
+        return self.responder(404, {"erro": "nao encontrado"})
+
     def do_GET(self):
         rota = urlparse(self.path).path
+        if rota in ("/conta/sessao", "/conta/perfil", "/conta/apk/sessao"):
+            import contas_jogador
+            try:
+                if rota == "/conta/apk/sessao":
+                    resultado = contas_jogador.sessao_apk(self._conta_token())
+                elif rota == "/conta/perfil":
+                    auth = contas_jogador.autenticar(self._conta_token())
+                    resultado = contas_jogador.perfil(auth["conta_id"])
+                else:
+                    resultado = contas_jogador.sessao_web(self._conta_token())
+            except contas_jogador.ErroConta as exc:
+                return self._conta_erro(exc)
+            return self._conta_responder(200, resultado)
         if rota == "/health":
             return self.responder(200, {
                 "ok": True, "servico": "bless-painel",
@@ -663,6 +743,8 @@ class Handler(BaseHTTPRequestHandler):
                 "apk_log_discord": True,
                 "doacoes_confirmadas": True,
                 "diamantes": True, "mecanica": True, "banker": True,
+                "contas_jogador": True, "conta_site_apk": True,
+                "conta_pareamento_apk": True,
                 "tablet": True, "ticket_categorias": True,
                 "ticket_avaliacao": True,
                 "lojas_postos": True, "economia": True,
@@ -1003,6 +1085,101 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
+        if rota.startswith("/conta/") or rota == "/staff/conta/recuperacao/codigo":
+            import contas_jogador
+            dados = self.corpo_json()
+            try:
+                if rota == "/staff/conta/recuperacao/codigo":
+                    import ia_juiza
+                    ok, codigo, msg = ia_juiza.autorizar(
+                        self.headers.get("Authorization", ""),
+                        self.headers.get("X-Bless-Token", ""),
+                        dados.get("token", ""))
+                    if not ok:
+                        return self.responder(codigo, {"erro": msg})
+                    resultado = contas_jogador.staff_gerar_codigo_reset(
+                        dados.get("identificador") or dados.get("nick")
+                        or dados.get("email"))
+                    auditoria("conta_reset_staff", resultado["conta_id"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/cadastro":
+                    resultado = contas_jogador.registrar(
+                        dados.get("nick"), dados.get("email"),
+                        dados.get("senha"), dados.get("servidor", "brasilia"),
+                        self._conta_ip())
+                    auditoria("conta_cadastro",
+                              resultado["perfil"]["conta"]["id"])
+                    return self._conta_responder(201, resultado)
+                if rota == "/conta/login":
+                    resultado = contas_jogador.login(
+                        dados.get("identificador") or dados.get("email")
+                        or dados.get("nick"), dados.get("senha"),
+                        self._conta_ip())
+                    auditoria("conta_login",
+                              resultado["perfil"]["conta"]["id"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/apk/parear":
+                    resultado = contas_jogador.parear_apk(
+                        dados.get("codigo"), dados.get("dispositivo", ""),
+                        self._conta_ip())
+                    auditoria("conta_apk_pareado",
+                              resultado["perfil"]["conta_id"])
+                    return self._conta_responder(200, resultado)
+                if rota == "/conta/recuperar/codigo":
+                    resultado = contas_jogador.recuperar_com_codigo(
+                        dados.get("email"), dados.get("codigo_recuperacao")
+                        or dados.get("codigo"), dados.get("nova_senha"),
+                        self._conta_ip())
+                    auditoria("conta_recuperada", "codigo")
+                    return self._conta_responder(
+                        200, resultado, limpar_cookie=True)
+                if rota == "/conta/recuperar/solicitar":
+                    resultado = contas_jogador.solicitar_recuperacao(
+                        dados.get("identificador") or dados.get("email")
+                        or dados.get("nick"), self._conta_ip())
+                    auditoria("conta_recuperacao_solicitada", "generico")
+                    return self._conta_responder(200, resultado)
+                if rota in ("/conta/apk/renovar",
+                            "/conta/apk/desconectar"):
+                    if rota.endswith("/renovar"):
+                        resultado = contas_jogador.renovar_apk(
+                            self._conta_token())
+                    else:
+                        resultado = contas_jogador.desconectar_apk(
+                            self._conta_token())
+                    auditoria("conta_apk_sessao", rota)
+                    return self._conta_responder(200, resultado)
+
+                # Daqui em diante: sessao web + CSRF obrigatorio.
+                token = self._conta_token()
+                auth = contas_jogador.autenticar(token, "web")
+                contas_jogador.conferir_csrf(
+                    auth, self.headers.get("X-CSRF", ""))
+                if rota == "/conta/logout":
+                    resultado = contas_jogador.logout(token)
+                    return self._conta_responder(
+                        200, resultado, limpar_cookie=True)
+                if rota == "/conta/perfil/servidor":
+                    resultado = contas_jogador.adicionar_servidor(
+                        auth["conta_id"], dados.get("servidor"),
+                        dados.get("nick"))
+                elif rota == "/conta/senha":
+                    resultado = contas_jogador.trocar_senha(
+                        auth["conta_id"], dados.get("senha_atual"),
+                        dados.get("nova_senha"), token)
+                elif rota == "/conta/apk/codigo":
+                    resultado = contas_jogador.gerar_codigo_apk(
+                        auth["conta_id"], dados.get("servidor", "brasilia"))
+                elif rota == "/conta/recuperacao/codigos":
+                    resultado = contas_jogador.regenerar_codigos_recuperacao(
+                        auth["conta_id"])
+                else:
+                    return self._conta_responder(
+                        404, {"erro": "rota de conta nao encontrada"})
+                auditoria("conta_acao", f"{auth['conta_id']} {rota}")
+                return self._conta_responder(200, resultado)
+            except contas_jogador.ErroConta as exc:
+                return self._conta_erro(exc)
         if rota in ("/ia/mcp", "/ia/v1/cidade/acao"):
             import ia_hub
             dados_hub = self.corpo_json()

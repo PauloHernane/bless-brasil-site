@@ -88,6 +88,10 @@ services:
         sync: false
       - key: IA_JUIZA_TOKEN_QUERY
         value: "0"
+      - key: CONTAS_ALLOWED_ORIGINS
+        value: https://paulohernane.github.io
+      - key: DISCORD_CONTAS_LOG_CHANNEL_ID
+        value: "1586131476238569523"
       - key: IA_JUIZA_LEIS_CLARAS
         value: "rdm,matou sem motivo,assalto,roubou,furto,vdm,atropelou,cheat,hack,bug abuse"
       - key: SUPORTE_IA_COOLDOWN_SEG
