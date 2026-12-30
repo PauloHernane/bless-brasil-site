@@ -7,7 +7,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": false,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     },
     {
@@ -17,7 +17,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     },
     {
@@ -27,7 +27,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     },
     {
@@ -37,7 +37,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     },
     {
@@ -47,7 +47,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     },
     {
@@ -57,7 +57,7 @@
       "host": "144.217.64.5",
       "port": 6797,
       "maintenance": true,
-      "minVersionCode": 149,
+      "minVersionCode": 114,
       "cacheVersion": 1
     }
   ]
