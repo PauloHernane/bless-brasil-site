@@ -94,8 +94,13 @@ def creditar_doacao(nick, valor_centavos, codigo, servidor="brasilia"):
                      int(time.time())))
     return {"ja_creditado": False, "diamantes": q}
 
+ALIASES = {"vip_bronze_30d": "vip_bronze_30", "vip_ouro_30d": "vip_ouro_30",
+           "arma_licenca_kit": "kit_arma",
+           "trocar_10_diamantes_5000": "troca_dinheiro"}
+
 def pedido(nick, item, servidor="brasilia"):
     nick, servidor = _nick(nick), _servidor(servidor)
+    item = ALIASES.get(str(item), item)
     if item not in LOJA: raise ValueError("item nao existe na loja")
     nome, preco = LOJA[item]
     alfabeto = string.ascii_uppercase + string.digits
