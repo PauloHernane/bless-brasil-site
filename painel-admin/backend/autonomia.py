@@ -559,6 +559,23 @@ def ciclo(agora=None):
         for acao in lembrar_tickets_parados(estado, agora):
             mensagens.append(f"🎫 **Autonomia:** {acao}.")
 
+        try:
+            import youtube_oficial
+
+            def _postar(canal, texto):
+                try:
+                    discord_rest("POST", f"/channels/{canal}/messages",
+                                 {"content": texto[:1900],
+                                  "allowed_mentions": {"parse": []}})
+                    return True
+                except Exception:
+                    return False
+
+            youtube_oficial.checar(estado, _postar)
+        except Exception as exc:
+            print(f"[autonomia] youtube falhou {type(exc).__name__}",
+                  flush=True)
+
         _salvar_estado(estado)
         _ultimo["quando"] = agora
         _ultimo["resumo"] = "; ".join(
