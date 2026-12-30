@@ -670,6 +670,9 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_juiza_token_configurado": bool(
                     os.environ.get("IA_JUIZA_TOKEN")
                     or os.environ.get("BLESS_IA_HUB_TOKEN")),
+                "ia_juiza_evento_gamemode": True,
+                "ia_juiza_apelo_reversao": True,
+                "suporte_ia_antibug": True,
                 "autonomia_monitor": True,
                 "autonomia_recuperacao_segura": True,
                 "apk_manutencao_privado_fundador": True,
@@ -850,7 +853,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(codigo, {"erro": msg})
             if rota == "/staff/processos":
                 return self.responder(200, {
-                    "pendentes": ia_juiza.processos_pendentes()})
+                    **ia_juiza.processos_pendentes()})
             nick = (qs.get("nick") or [None])[0]
             fila = ia_juiza.sentencas_pendentes(nick)
             if (qs.get("formato") or [""])[0] == "texto":
@@ -863,6 +866,45 @@ class Handler(BaseHTTPRequestHandler):
                     200, ("\n".join(linhas) + "\n").encode(),
                     "text/plain; charset=utf-8")
             return self.responder(200, {"sentencas": fila})
+        if rota in ("/gamemode/reversoes", "/gamemode/suporte-acoes"):
+            # Filas do gamemode (token): reversoes de sentenca e acoes
+            # seguras do suporte IA anti-bug.
+            import ia_juiza
+            qs = parse_qs(urlparse(self.path).query)
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""),
+                (qs.get("token") or [""])[0])
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            nick = (qs.get("nick") or [None])[0]
+            if rota == "/gamemode/reversoes":
+                fila = ia_juiza.reversoes_pendentes(nick)
+                chave = "reversoes"
+            else:
+                import suporte_ia
+                fila = suporte_ia.acoes_pendentes(
+                    nick, (qs.get("servidor") or [None])[0])
+                chave = "acoes"
+            if (qs.get("formato") or [""])[0] == "texto":
+                linhas = ["|".join(str(x) for x in (
+                    f["id"], f["nick"],
+                    f.get("acao", "soltar_e_devolver_multa"),
+                    f.get("multa_devolver", f.get("item", "")),
+                    f.get("processo", f.get("protocolo", ""))))
+                    for f in fila]
+                return self.responder(
+                    200, ("\n".join(linhas) + "\n").encode(),
+                    "text/plain; charset=utf-8")
+            return self.responder(200, {chave: fila})
+        if rota.startswith("/apk/suporte-ajuda/"):
+            import suporte_ia
+            dados = suporte_ia.consultar(rota[len("/apk/suporte-ajuda/"):])
+            if not dados:
+                return self.responder(404, {"erro": "protocolo nao encontrado"})
+            return self.responder(200, dados, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
         if rota in ("/", "/index.html"):
             arq = STATIC / "index.html"
             return self.responder(200, arq.read_bytes(), "text/html")
@@ -1139,6 +1181,106 @@ class Handler(BaseHTTPRequestHandler):
             auditoria("ia_juiza_veredito",
                       f"{resultado['processo']} {resultado['veredito']}")
             return self.responder(200, resultado)
+        if rota in ("/gamemode/evento-crime",
+                    "/staff/processo/reverter",
+                    "/staff/processo/apelo/decisao",
+                    "/gamemode/reversoes/aplicada",
+                    "/gamemode/suporte-acoes",
+                    "/gamemode/suporte-acoes/aplicada"):
+            # IA juiza reforçada + suporte anti-bug: tudo com token
+            # compartilhado (nunca no APK). Evento do gamemode e a
+            # unica fonte alem da prova autorizada do APK.
+            import ia_juiza
+            dados = self.corpo_json()
+            ok, codigo, msg = ia_juiza.autorizar(
+                self.headers.get("Authorization", ""),
+                self.headers.get("X-Bless-Token", ""),
+                dados.get("token", ""))
+            if not ok:
+                return self.responder(codigo, {"erro": msg})
+            try:
+                if rota == "/gamemode/evento-crime":
+                    resultado = ia_juiza.abrir_processo_evento(dados)
+                    auditoria("ia_juiza_evento_crime",
+                              f"{resultado['processo']} "
+                              f"{resultado['status']}")
+                    return self.responder(200, resultado)
+                if rota == "/staff/processo/reverter":
+                    resultado = ia_juiza.reverter_sentenca(
+                        dados.get("processo"),
+                        dados.get("staff") or dados.get("juiz", "staff"),
+                        dados.get("motivo", ""))
+                    auditoria("ia_juiza_reversao", resultado["processo"])
+                    return self.responder(200, resultado)
+                if rota == "/staff/processo/apelo/decisao":
+                    resultado = ia_juiza.decidir_apelo(
+                        dados.get("processo"), dados.get("decisao"),
+                        dados.get("staff") or dados.get("juiz", "staff"),
+                        dados.get("motivo", ""))
+                    auditoria("ia_juiza_apelo_decisao",
+                              f"{resultado['processo']} "
+                              f"{resultado.get('apelo_status')}")
+                    return self.responder(200, resultado)
+                if rota == "/gamemode/reversoes/aplicada":
+                    ident = dados.get("id") or dados.get("processo") or ""
+                    if not ia_juiza.marcar_reversao_aplicada(ident):
+                        return self.responder(404, {
+                            "erro": "reversao pendente nao encontrada"})
+                    return self.responder(200, {"ok": True,
+                                                "revertida": str(ident)})
+                import suporte_ia
+                if rota == "/gamemode/suporte-acoes":
+                    # Buscar via POST (Pawn a_http sem header de query).
+                    return self.responder(200, {"acoes":
+                        suporte_ia.acoes_pendentes(
+                            dados.get("nick"), dados.get("servidor"))})
+                ident = dados.get("id") or dados.get("protocolo") or ""
+                if not suporte_ia.marcar_aplicada(
+                        ident, dados.get("resultado", ""),
+                        sucesso=dados.get("sucesso", True) is not False):
+                    return self.responder(404, {
+                        "erro": "acao de suporte pendente nao encontrada"})
+                return self.responder(200, {"ok": True,
+                                            "aplicada": str(ident)})
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)})
+        if rota in ("/apk/processo/apelo", "/processo/apelo"):
+            # Defesa/apelo do acusado (publico; so o nick acusado,
+            # um por processo; continua no ticket do Discord).
+            import ia_juiza
+            dados = self.corpo_json()
+            try:
+                resultado = ia_juiza.registrar_apelo(
+                    dados.get("processo"), dados.get("nick"),
+                    dados.get("defesa"), dados.get("ticket", ""))
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)},
+                                      extras={"Access-Control-Allow-Origin": "*"})
+            return self.responder(200, resultado, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
+        if rota == "/apk/suporte-ajuda":
+            # Suporte IA anti-bug (publico, com cooldown nick/IP).
+            import suporte_ia
+            dados = self.corpo_json()
+            xff = self.headers.get("X-Forwarded-For", "")
+            ip = (xff.rsplit(",", 1)[-1].strip() if xff.strip()
+                  else self.client_address[0])
+            try:
+                resultado = suporte_ia.criar_ajuda(dados, ip)
+            except suporte_ia.Cooldown as exc:
+                return self.responder(429, {
+                    "erro": "cooldown anti-abuso: aguarde antes de "
+                            "pedir ajuda de novo",
+                    "retry_after_seg": exc.retry_after},
+                    extras={"Access-Control-Allow-Origin": "*",
+                            "Retry-After": str(exc.retry_after)})
+            except (ValueError, TypeError) as exc:
+                return self.responder(400, {"erro": str(exc)},
+                                      extras={"Access-Control-Allow-Origin": "*"})
+            return self.responder(200, resultado, extras={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "no-store"})
         if rota == "/stone/webhook":
             # Autenticacao opcional configurada no dashboard Stone/Pagar.me.
             usuario = os.environ.get("STONE_WEBHOOK_USER", "")

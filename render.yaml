@@ -88,3 +88,9 @@ services:
         sync: false
       - key: IA_JUIZA_TOKEN_QUERY
         value: "0"
+      - key: IA_JUIZA_LEIS_CLARAS
+        value: "rdm,matou sem motivo,assalto,roubou,furto,vdm,atropelou,cheat,hack,bug abuse"
+      - key: SUPORTE_IA_COOLDOWN_SEG
+        value: "300"
+      - key: DISCORD_SUPORTE_IA_CHANNEL_ID
+        value: "1586131476238569523"
