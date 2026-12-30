@@ -27,7 +27,7 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 <div class="hero">
 <h1>📝 Recrutamento Bless Brasil</h1>
 <p>Servidor <b>Brasília</b> · Formulário por organização · 18 organizações</p>
-<p class="mut">Escolha sua organização, responda o formulário e envie no Discord de Organizações (canal de recrutamento da org) ou abra um ticket. Só líder, vice-líder e administração aprovam ou reprovam.</p>
+<p class="mut">Escolha sua organização e responda o formulário: ele vai direto para a equipe com <b>código BBR-REC</b> e botões de aprovar/recusar. Aprovado na fase 1, você é chamado para a <b>fase 2 em call de áudio</b> do cargo. Guarde seu código.</p>
 <p><a class="btn" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
 <a class="btn alt" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>
 <a class="btn alt" href="index.html">Site oficial</a></p>
@@ -43,8 +43,11 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 <h2>Formulário de recrutamento</h2>
 <p class="aviso">🔐 <b>Nunca informe senha, CPF, endereço, telefone ou qualquer dado pessoal.</b> Só nick do jogo/Discord e respostas de roleplay. A equipe nunca pede senha.</p>
 <label>Organização ou facção</label><select id="org" required></select>
+<label>Seu nick no jogo</label><input id="nick" required maxlength="32" placeholder="Ex.: Dg_Games">
+<label>Seu nick no Discord (só nick)</label><input id="discord-nick" maxlength="60" placeholder="Ex.: dg_games">
+<p class="mut">Logado em <a style="color:#f5c542" href="conta.html">Minha conta</a> com Discord vinculado, o resultado e a call chegam no seu privado.</p>
 <div id="perguntas"></div>
-<button type="submit">✅ Gerar formulário para enviar no Discord</button>
+<button type="submit" id="enviar">✅ Enviar candidatura e gerar meu código</button>
 <p id="resultado" aria-live="polite"></p>
 </form>
 
@@ -119,14 +122,22 @@ document.getElementById("perguntas").innerHTML=perguntas.map((p,i)=>
 `<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}" maxlength="1500"></textarea>`).join("");
 document.getElementById("form").onsubmit=async e=>{e.preventDefault();
 const org=ORGS.find(o=>o[0]===sel.value);
-const protocolo="BBR-REC-"+Math.random().toString(36).slice(2,8).toUpperCase();
-const respostas=[...new FormData(e.target).entries()].map(([k,v],i)=>`${i+1}. ${perguntas[i]}\n${String(v).trim()}`).join("\n\n");
-const texto=`📝 RECRUTAMENTO ${org[1]} [${org[0]}]\nProtocolo: ${protocolo}\nServidor: Brasília\n\n${respostas}\n\n— Enviado pelo site oficial. Sem senha/dados pessoais.`;
-let copiado=false;
-try{await navigator.clipboard.writeText(texto);copiado=true;}catch(_){}
-document.getElementById("resultado").innerHTML=
-`✅ Formulário pronto. Protocolo <b>${protocolo}</b> — ${copiado?"respostas <b>copiadas</b>":"copie o texto abaixo"}. Cole no canal de <b>recrutamento da ${org[1]}</b> no <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a> ou abra um ticket no <a style="color:#f5c542" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>.<br><textarea readonly rows="10" style="margin-top:12px">${texto.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea>`;
-document.getElementById("resultado").scrollIntoView({behavior:"smooth"});};
+const respostas={};perguntas.forEach((p,i)=>{respostas["p"+(i+1)+" "+p]=e.target.elements["p"+(i+1)].value.trim()});
+const btn=document.getElementById("enviar");btn.disabled=true;btn.textContent="⏳ Enviando… (servidor pode acordar)";
+const res=document.getElementById("resultado");
+try{
+const r=await fetch("https://bless-brasil-painel-admin.onrender.com/conta/recrutamento/candidaturas",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({organizacao:org[0],nick:document.getElementById("nick").value.trim(),discord_nick:document.getElementById("discord-nick").value.trim(),respostas})});
+const j=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(j.erro||("erro "+r.status));
+res.innerHTML=`✅ <b>Candidatura enviada!</b> Seu código é <button type="button" id="copiar-codigo" style="padding:8px 14px">${j.codigo}</button> (toque para copiar).<br>Organização: <b>${org[1]}</b> · Status: <b>pendente</b>.<br>${j.discord_vinculado?"Resultado e fase 2 (call) chegam no seu Discord privado.":"Guarde o código e acompanhe no Discord da organização; vincule seu Discord em Minha conta para receber no privado."}`;
+document.getElementById("copiar-codigo").onclick=async ev=>{try{await navigator.clipboard.writeText(j.codigo);ev.target.textContent=j.codigo+" ✅ copiado"}catch(_){}};
+}catch(err){
+const texto=`📝 RECRUTAMENTO ${org[1]} [${org[0]}]\nNick: ${document.getElementById("nick").value.trim()}\nServidor: Brasília\n\n`+Object.entries(respostas).map(([k,v])=>k+"\n"+v).join("\n\n")+"\n\n— Site oficial (envio direto falhou: "+err.message+"). Sem senha/dados pessoais.";
+try{await navigator.clipboard.writeText(texto)}catch(_){}
+res.innerHTML=`⚠️ Envio direto falhou (${err.message}). Suas respostas foram copiadas: cole no canal de <b>recrutamento da ${org[1]}</b> no <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a> ou abra um ticket.<br><textarea readonly rows="10" style="margin-top:12px">${texto.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea>`;
+}
+btn.disabled=false;btn.textContent="✅ Enviar candidatura e gerar meu código";
+res.scrollIntoView({behavior:"smooth"});};
 </script>
 <script src="patroa.js" defer></script>
 </body></html>

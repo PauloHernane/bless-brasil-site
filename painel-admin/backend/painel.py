@@ -763,7 +763,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         rota = urlparse(self.path).path
-        if rota.startswith("/conta/"):
+        if rota.startswith(("/conta/", "/recrutamento/")):
             if self.headers.get("Origin") and not self._conta_origem_permitida():
                 return self.responder(403, {"erro": "origem nao permitida"})
             return self.responder(204, b"", extras=self._conta_cors())
@@ -870,6 +870,9 @@ class Handler(BaseHTTPRequestHandler):
                 "admin_contas_primeiro_acesso": True,
                 "admin_papeis_permissoes": True,
                 "liberacao_contas_painel": True,
+                "recrutamento_codigo_botoes": True,
+                "recrutamento_fase2_call": True,
+                "recrutamento_setagem_paulo": True,
                 "persistencia_backup": True,
                 "sistema_so_desliga_fundador": True,
                 "senhas_salvas_backup": True,
@@ -1270,6 +1273,23 @@ class Handler(BaseHTTPRequestHandler):
                 "pedidos_discord": pedidos_discord,
                 "auditoria": admin_contas.auditoria(50)},
                 extras={"Cache-Control": "no-store"})
+        if rota == "/api/recrutamento/candidaturas":
+            if not self._pode(s, "recrutamento.gerenciar"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import recrutamento
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                resultado = recrutamento.listar_candidaturas(
+                    status=(qs.get("status") or [""])[0],
+                    organizacao=(qs.get("organizacao") or [""])[0])
+                codigo = (qs.get("codigo") or [""])[0]
+                if codigo:
+                    resultado["detalhe"] = \
+                        recrutamento.historico_codigo(codigo)
+            except recrutamento.ErroRecrutamento as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            return self.responder(
+                200, resultado, extras={"Cache-Control": "no-store"})
         if rota == "/api/resumo":
             return self.responder(200, resumo())
         if rota == "/api/recrutamento":
@@ -1315,6 +1335,58 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
                 "manutencao": True})
+        if rota in ("/recrutamento/candidaturas",
+                    "/conta/recrutamento/candidaturas"):
+            # Publico (site): codigo sequencial BBR-REC-000001.
+            # Nunca aceita discord_user_id do navegador (sem prova);
+            # se logado na conta do site com Discord vinculado, usa o
+            # vinculo verificado para avisar o candidato no privado.
+            if self.headers.get("Origin") and \
+                    not self._conta_origem_permitida():
+                return self.responder(403, {"erro": "origem nao permitida"})
+            ip = self._conta_ip()
+            agora = time.time()
+            recentes = [t for t in tentativas.get("rec:" + ip, [])
+                        if agora - t < 3600]
+            if len(recentes) >= 5:
+                return self.responder(429, {
+                    "erro": "muitas candidaturas; espere 1 hora"},
+                    extras=self._conta_cors())
+            dados = self.corpo_json()
+            discord_user_id, discord_nick = "", ""
+            try:
+                import contas_jogador, cadastro_discord
+                auth = contas_jogador.autenticar(self._conta_token(), "web")
+                discord_user_id, discord_nick = \
+                    cadastro_discord.discord_user_id_conta(auth["conta_id"])
+            except Exception:
+                pass
+            import recrutamento
+            try:
+                candidatura = recrutamento.criar_candidatura(
+                    dados.get("organizacao"), dados.get("nick"),
+                    dados.get("respostas") or {},
+                    discord_user_id=discord_user_id,
+                    discord_nick=discord_nick or dados.get("discord_nick", ""))
+            except recrutamento.ErroRecrutamento as exc:
+                return self.responder(
+                    exc.status, {"erro": exc.mensagem},
+                    extras=self._conta_cors())
+            tentativas["rec:" + ip] = recentes + [agora]
+            auditoria("recrutamento_candidatura", candidatura["codigo"])
+            try:
+                import persistencia
+                persistencia.agendar_backup("recrutamento")
+            except Exception:
+                pass
+            return self.responder(201, {
+                "ok": True, "codigo": candidatura["codigo"],
+                "organizacao": candidatura["organizacao"],
+                "nick": candidatura["nick"], "status": "pendente",
+                "aviso_staff_enviado":
+                    candidatura.get("aviso_staff_enviado", False),
+                "discord_vinculado": bool(discord_user_id)},
+                extras=self._conta_cors())
         if rota.startswith("/conta/") or rota in (
                 "/staff/conta/recuperacao/codigo", "/staff/conta/papel"):
             import contas_jogador
@@ -2072,12 +2144,16 @@ class Handler(BaseHTTPRequestHandler):
                 "bbr_rec_legal", "bbr_rec_ilegal", "bbr_rec_lider",
                 "bbr_divulgar_recrutamento", "bbr_bug_aprovar",
                 "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
-                ("bbr_form_", "bbr_ponto_"))
+                ("bbr_form_", "bbr_ponto_", "bbr_recrutamento_"))
             try:
                 if (interacao.get("type") == 3 and interacao.get("token")
                         and bbr_lento):
+                    import recrutamento as _rec
+                    _funcao = (_rec.tratar_interacao
+                               if custom_id.startswith("bbr_recrutamento_")
+                               else discord_painel.tratar_interacao)
                     resultado = discord_painel._responder_depois(
-                        interacao, discord_painel.tratar_interacao)
+                        interacao, _funcao)
                     print(f"[discord] tipo=3 interacao={custom_id} "
                           "resposta=deferida", flush=True)
                     return self.responder(200, resultado)
@@ -2085,9 +2161,18 @@ class Handler(BaseHTTPRequestHandler):
                 # comando que nao e da IA (None) cai para o bot
                 # antigo, sem quebrar nada.
                 resultado = None
+                if custom_id.startswith("bbr_recrutamento_"):
+                    import recrutamento as _rec
+                    resultado = _rec.tratar_interacao(interacao)
+                    try:
+                        import persistencia
+                        persistencia.agendar_backup("recrutamento")
+                    except Exception:
+                        pass
                 try:
                     import sistema_ia
-                    resultado = sistema_ia.tratar_interacao(interacao)
+                    if resultado is None:
+                        resultado = sistema_ia.tratar_interacao(interacao)
                 except Exception:
                     resultado = None
                 if resultado is None:
@@ -2341,6 +2426,51 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(exc.status,
                                       {"erro": exc.mensagem})
             return self.responder(404, {"erro": "nao encontrado"})
+        if rota.startswith("/api/recrutamento/candidaturas/"):
+            if not self._pode(s, "recrutamento.gerenciar"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import recrutamento
+            ator_id = str(s.get("usuario_id") or s["usuario"])
+            ator_nome = s.get("nome") or s["usuario"]
+            try:
+                if rota == "/api/recrutamento/candidaturas/decidir":
+                    resultado = recrutamento.decidir_candidatura(
+                        dados.get("codigo"), bool(dados.get("aprovar")),
+                        ator_id, ator_nome, dados.get("motivo", ""))
+                elif rota == "/api/recrutamento/candidaturas/fase2":
+                    resultado = recrutamento.convocar_fase2(
+                        dados.get("codigo"), ator_id, ator_nome,
+                        cargo_nome=dados.get("cargo_nome", ""),
+                        cargo_role_id=dados.get("cargo_role_id", ""))
+                elif rota == "/api/recrutamento/candidaturas/fase2-decidir":
+                    resultado = recrutamento.decidir_fase2(
+                        dados.get("codigo"), bool(dados.get("aprovar")),
+                        ator_id, ator_nome, dados.get("motivo", ""))
+                elif rota == "/api/recrutamento/candidaturas/setagem":
+                    # Prepara e manda ao Paulo conferir; nada automatico.
+                    resultado = recrutamento.preparar_setagem_cargo(
+                        dados.get("codigo"), ator_id, ator_nome,
+                        cargo_nome=dados.get("cargo_nome", ""),
+                        cargo_role_id=dados.get("cargo_role_id", ""))
+                elif rota == "/api/recrutamento/candidaturas/vincular":
+                    resultado = recrutamento.vincular_discord(
+                        dados.get("codigo"), dados.get("discord_user_id"),
+                        ator_id, ator_nome,
+                        discord_nick=dados.get("discord_nick", ""))
+                else:
+                    return self.responder(404, {"erro": "nao encontrado"})
+            except recrutamento.ErroRecrutamento as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            auditoria("recrutamento_" + rota.rsplit("/", 1)[-1],
+                      f"{s['usuario']}->{dados.get('codigo')}")
+            try:
+                import persistencia
+                persistencia.agendar_backup("recrutamento")
+            except Exception:
+                pass
+            return self.responder(200, {"ok": True,
+                                        "candidatura": resultado},
+                                  extras={"Cache-Control": "no-store"})
         if rota == "/api/recrutamento":
             import discord_painel
             try:

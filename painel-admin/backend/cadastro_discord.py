@@ -348,6 +348,17 @@ def status_conta(conta_id):
             "vinculado_em": row["vinculado_em"]}
 
 
+def discord_user_id_conta(conta_id):
+    """ID do Discord vinculado a conta do site (verificado por codigo)."""
+    with _con() as con:
+        row = con.execute(
+            "SELECT discord_user_id, discord_nick FROM "
+            "conta_discord_vinculo WHERE conta_id=?", (conta_id,)).fetchone()
+    if not row:
+        return "", ""
+    return row["discord_user_id"], row["discord_nick"]
+
+
 def _modal(tipo):
     titulo = ("Cadastro Administração" if tipo == "admin"
               else "Cadastro Player Bless Brasil")

@@ -282,14 +282,19 @@ def contas_locais():
             STATE / "contas-jogador.db", "contas_jogador"),
         "admins": _contar_contas_db(
             STATE / "admin-contas.db", "admin_usuarios"),
+        # Recrutamento: contador BBR-REC nao pode voltar em restart.
+        "recrutamento": _contar_contas_db(
+            STATE / "recrutamento.db", "recrutamento_candidaturas"),
     }
 
 
 def _contas_no_zip(dados_zip):
     """Conta jogadores/admins dentro de um snapshot, sem restaurar."""
-    total = {"jogadores": 0, "admins": 0}
+    total = {"jogadores": 0, "admins": 0, "recrutamento": 0}
     alvos = {"contas-jogador.db": ("jogadores", "contas_jogador"),
-             "admin-contas.db": ("admins", "admin_usuarios")}
+             "admin-contas.db": ("admins", "admin_usuarios"),
+             "recrutamento.db": ("recrutamento",
+                                 "recrutamento_candidaturas")}
     try:
         with zipfile.ZipFile(io.BytesIO(dados_zip)) as zf:
             nomes = set(zf.namelist())
@@ -304,7 +309,7 @@ def _contas_no_zip(dados_zip):
                 finally:
                     tmp.unlink(missing_ok=True)
     except Exception:
-        return {"jogadores": 0, "admins": 0}
+        return {"jogadores": 0, "admins": 0, "recrutamento": 0}
     return total
 
 
@@ -336,7 +341,7 @@ def enviar_backup(motivo="automatico"):
     global _ultimo_hash, _ultimo_backup_em, _ultimo_erro
     with _trava:
         contas = contas_locais()
-        if not contas["jogadores"] and not contas["admins"]:
+        if not any(contas.values()):
             # Nunca deixar um estado vazio (disco apagado / restore
             # falhou) virar o backup mais recente e esconder o backup
             # bom que ainda tem as contas e as senhas (hash).
@@ -432,12 +437,16 @@ def restaurar_se_preciso():
     """
     global _restaurado_em, _ultimo_erro
     locais = contas_locais()
-    faltando = {chave for chave, total in locais.items() if not total}
+    # Recrutamento volta no restore completo (disco apagado); sozinho
+    # ele nao dispara download de backup a cada boot sem candidaturas.
+    faltando = {chave for chave in ("jogadores", "admins")
+                if not locais.get(chave)}
     if not faltando:
         return {"ok": True, "restaurado": False, "motivo": "estado local",
                 "contas": locais}
     arquivos_por_conta = {"jogadores": "contas-jogador.db",
-                          "admins": "admin-contas.db"}
+                          "admins": "admin-contas.db",
+                          "recrutamento": "recrutamento.db"}
     restaurados = []
     ignorados = 0
     try:
@@ -455,7 +464,7 @@ def restaurar_se_preciso():
                 ignorados += 1
                 continue
             if not locais["jogadores"] and not locais["admins"] \
-                    and uteis == {"jogadores", "admins"}:
+                    and {"jogadores", "admins"} <= uteis:
                 # Disco apagado e backup completo: volta tudo.
                 restaurados += _restaurar_zip(dados_zip)
             else:

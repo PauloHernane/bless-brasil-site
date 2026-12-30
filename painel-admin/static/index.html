@@ -119,7 +119,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='monitor', RECRUT=null, STREAM=null, PONTO=null, PONTO_PERIODO='semana';
+let CSRF=null, D=null, ABA='monitor', RECRUT=null, CAND=null, CAND_FILTRO='', STREAM=null, PONTO=null, PONTO_PERIODO='semana';
 let EU=null, MON=null, ADM=null, CONTAS=null, CONTA_FILTRO='', CONTA_BUSCA='';
 function pode(p){const ps=(EU&&EU.permissoes)||[];return ps.includes('*')||ps.includes(p)}
 const $=id=>document.getElementById(id);
@@ -169,6 +169,7 @@ async function carregar(){
     ADM=(pode('admin.gerenciar')||pode('admin.aprovar'))?await api('/api/admin/usuarios').catch(()=>null):null;
     CONTAS=pode('contas.ver')?await api('/api/contas'+(CONTA_FILTRO||CONTA_BUSCA?('?status='+encodeURIComponent(CONTA_FILTRO)+'&busca='+encodeURIComponent(CONTA_BUSCA)):'' )).catch(()=>null):null;
     RECRUT=await api('/api/recrutamento').catch(()=>null);
+    CAND=pode('recrutamento.gerenciar')?await api('/api/recrutamento/candidaturas'+(CAND_FILTRO?'?status='+CAND_FILTRO:'')).catch(()=>null):null;
     STREAM=await api('/api/streamers').catch(()=>null);
     PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);
     montarAbas();render()}
@@ -343,6 +344,7 @@ function render(){
     🔴 <b>FECHAR</b> bloqueia o formulário e para os anúncios.</p>
     ${RECRUT&&!RECRUT.bot_token_configurado?'<p style="color:var(--org)"><b>⚠️ Falta o token do bot nas variáveis do Render (DISCORD_BOT_TOKEN) para os anúncios saírem.</b></p>':''}
     </div>
+    ${renderCandidaturas()}
     ${orgs.map(o=>`<div class="card"><h3>${esc(o.nome)} <span class="mut">(${esc(o.tipo)})</span></h3>
       <p>${o.aberto?'🟢 <b>ABERTO</b>':'🔴 <b>FECHADO</b>'} · ${o.anunciar?'📢 <b>ANUNCIANDO a cada 30 min</b>':'🔇 sem anúncio'}
       ${o.ultimo_anuncio?`<br><span class="mut">último anúncio: ${new Date(o.ultimo_anuncio*1000).toLocaleString('pt-BR')}</span>`:''}</p>
@@ -420,6 +422,74 @@ async function reenviarDiamantes(codigo){
     aviso(`💎 ${r.enviados}/${r.pendentes} recompensas enviadas ao jogo`);setTimeout(carregar,600)}
   catch(e){aviso('⚠️ '+e.message)}
 }
+function renderCandidaturas(){
+  if(!pode('recrutamento.gerenciar'))return '<div class="card">🔒 Sem permissão de recrutamento.</div>';
+  const c=(CAND&&CAND.contagens)||{},lista=(CAND&&CAND.candidaturas)||[];
+  const botoes=cand=>{
+    let b='';
+    if(cand.status==='pendente'&&!(cand.fase2&&cand.fase2.status==='aguardando_call'))
+      b+=`<button class="acao" onclick="candDecidir('${cand.codigo}',true)">✅ Aprovar</button>
+          <button class="acao perigo" onclick="candDecidir('${cand.codigo}',false)">❌ Recusar</button>`;
+    if(cand.status==='pendente'&&!cand.fase2)
+      b+=`<button class="acao sec" onclick="candFase2('${cand.codigo}')">🎙️ Fase 2 / Call</button>`;
+    if(cand.fase2&&cand.fase2.status==='aguardando_call')
+      b+=`<button class="acao" onclick="candFase2Decidir('${cand.codigo}',true)">✅ Aprovar fase 2</button>
+          <button class="acao perigo" onclick="candFase2Decidir('${cand.codigo}',false)">❌ Recusar fase 2</button>`;
+    if(cand.status==='aprovado'&&!(cand.setagem_cargo&&cand.setagem_cargo.status==='executado'))
+      b+=`<button class="acao sec" onclick="candSetagem('${cand.codigo}')">🏷️ Preparar setagem (Paulo aprova)</button>`;
+    if(!cand.discord_user_id)
+      b+=`<button class="acao sec" onclick="candVincular('${cand.codigo}')">🔗 Vincular Discord</button>`;
+    b+=`<button class="acao sec" onclick="candHistorico('${cand.codigo}')">📋 Histórico</button>`;
+    return b};
+  return `<div class="card"><h3>📝 Candidaturas do site — código BBR-REC</h3>
+  <p><b>${c.pendentes??0}</b> pendentes · <b>${c.aprovadas??0}</b> aprovadas · <b>${c.recusadas??0}</b> recusadas · <b>${c.fase2_aguardando_call??0}</b> aguardando call</p>
+  <p>${['','pendente','aprovado','recusado'].map(f=>`<button class="acao ${CAND_FILTRO===f?'':'sec'}" onclick="CAND_FILTRO='${f}';carregar()">${f||'todas'}</button>`).join(' ')}</p>
+  <div id="cand-detalhe"></div>
+  ${lista.map(cand=>`<div class="card"><h3><code>${esc(cand.codigo)}</code> · ${esc(cand.nick)} · ${esc(cand.organizacao)}
+    <span class="tag ${cand.status==='pendente'?'media':cand.status==='aprovado'?'baixa':'alta'}">${esc(cand.status.toUpperCase())}</span></h3>
+    <p class="mut">Discord: ${cand.discord_user_id?esc(cand.discord_nick||cand.discord_user_id):'não vinculado'} · ${new Date(cand.criado_em*1000).toLocaleString('pt-BR')}
+    ${cand.decidido_por_nome?'· decidido por '+esc(cand.decidido_por_nome):''}${cand.motivo?' · '+esc(cand.motivo):''}</p>
+    ${cand.fase2?`<p>🎙️ Fase 2: <b>${esc(cand.fase2.status)}</b> · cargo ${esc(cand.fase2.cargo_nome||'')} ${cand.fase2.link_voz?'· <a href="'+esc(cand.fase2.link_voz)+'" target="_blank" rel="noopener">call</a>':''} ${cand.fase2.link_texto?'· <a href="'+esc(cand.fase2.link_texto)+'" target="_blank" rel="noopener">canal fechado</a>':''}</p>`:''}
+    ${cand.setagem_cargo?`<p>🏷️ Setagem: <b>${esc(cand.setagem_cargo.status)}</b> · ${esc(cand.setagem_cargo.cargo_nome||'')}<br><code>${esc(cand.setagem_cargo.comando||'')}</code></p>`:''}
+    <details><summary>Respostas</summary>${Object.entries(cand.respostas||{}).map(([k,v])=>`<p><b>${esc(k)}</b><br>${esc(v)}</p>`).join('')}</details>
+    <p>${botoes(cand)}</p></div>`).join('')||'<p class="mut">Nenhuma candidatura neste filtro.</p>'}
+  </div>`;
+}
+async function candPost(rota,corpo,msg){
+  try{const r=await api(rota,'POST',corpo);aviso(msg(r));setTimeout(carregar,700)}
+  catch(e){aviso('⚠️ '+e.message)}}
+async function candDecidir(codigo,aprovar){
+  const motivo=prompt((aprovar?'Aprovar ':'Recusar ')+codigo+' — motivo (opcional):','');
+  if(motivo===null)return;
+  candPost('/api/recrutamento/candidaturas/decidir',{codigo,aprovar,motivo},
+    ()=>aprovar?'✅ Aprovada '+codigo+' (cargo não setado automaticamente)':'❌ Recusada '+codigo)}
+async function candFase2(codigo){
+  const cargo_nome=prompt('Cargo específico da call (ex.: Comandante BOPE):','');if(cargo_nome===null)return;
+  const cargo_role_id=prompt('ID do cargo no Discord (só números; vazio usa o configurado):','');if(cargo_role_id===null)return;
+  candPost('/api/recrutamento/candidaturas/fase2',{codigo,cargo_nome,cargo_role_id},
+    r=>'🎙️ Fase 2 convocada '+codigo+' — admin e candidato avisados')}
+async function candFase2Decidir(codigo,aprovar){
+  const motivo=prompt((aprovar?'Aprovar fase 2 ':'Recusar fase 2 ')+codigo+' — motivo (opcional):','');
+  if(motivo===null)return;
+  candPost('/api/recrutamento/candidaturas/fase2-decidir',{codigo,aprovar,motivo},
+    ()=>aprovar?'✅ Fase 2 aprovada '+codigo:'❌ Fase 2 recusada '+codigo)}
+async function candSetagem(codigo){
+  const cargo_nome=prompt('Cargo a setar (nome):','');if(cargo_nome===null)return;
+  const cargo_role_id=prompt('ID do cargo no Discord (só números; vazio usa o da fase 2/config):','');if(cargo_role_id===null)return;
+  candPost('/api/recrutamento/candidaturas/setagem',{codigo,cargo_nome,cargo_role_id},
+    r=>'🏷️ Comando enviado ao Paulo conferir: '+((r.candidatura.setagem_cargo||{}).comando||codigo))}
+async function candVincular(codigo){
+  const discord_user_id=prompt('ID do Discord do candidato (conferido, só números):','');
+  if(!discord_user_id)return;
+  candPost('/api/recrutamento/candidaturas/vincular',{codigo,discord_user_id},
+    ()=>'🔗 Discord vinculado em '+codigo)}
+async function candHistorico(codigo){
+  try{const r=await api('/api/recrutamento/candidaturas?codigo='+encodeURIComponent(codigo));
+    const d=r.detalhe||{};
+    $('cand-detalhe').innerHTML='<div class="card"><h3>📋 Histórico '+esc(codigo)+'</h3>'+
+      (d.historico||[]).map(e=>`<p>• <b>${esc(e.evento)}</b> — ${esc(e.ator_nome||'sistema')} · ${new Date(e.criado_em*1000).toLocaleString('pt-BR')}${e.detalhe?' · '+esc(e.detalhe):''}</p>`).join('')+'</div>';
+    $('cand-detalhe').scrollIntoView({behavior:'smooth'})}
+  catch(e){aviso('⚠️ '+e.message)}}
 async function recrutar(org,aberto,anunciar){
   try{const r=await api('/api/recrutamento','POST',{organizacao:org,aberto,anunciar});
     aviso('✅ '+r.organizacao.nome+(aberto?' solto':' fechado'));setTimeout(carregar,800)}

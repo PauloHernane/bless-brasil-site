@@ -110,3 +110,9 @@ services:
         value: "1587782029536264313"
       - key: BLESS_BACKUP_INTERVALO_SEG
         value: "300"
+      - key: DISCORD_RECRUTAMENTO_STAFF_CHANNEL_ID
+        value: "1587818287629213756"
+      - key: DISCORD_RECRUTAMENTO_CARGOS_JSON
+        sync: false
+      - key: DISCORD_RECRUTAMENTO_FASE2_CATEGORY_ID
+        sync: false
