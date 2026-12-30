@@ -76,6 +76,42 @@ class TestContasJogador(unittest.TestCase):
             "seis@example.com", codigo, "abcdef", "10.0.1.4")
         contas.login("Seis", "abcdef", "10.0.1.4")
 
+
+    def test_sessao_web_30_dias_deslizante_e_recuperacao_fundador(self):
+        criado = self.cadastrar()
+        token = criado["_sessao_token"]
+        self.assertGreater(
+            criado["sessao_expira_em"] - contas._agora(),
+            29 * 24 * 3600)
+        # Simula sessao antiga de 12h quase vencendo: autenticar renova.
+        with sqlite3.connect(contas.DB_PATH) as con:
+            con.execute(
+                "UPDATE conta_sessoes SET expira_em=? WHERE tipo='web'",
+                (contas._agora() + 3600,))
+            con.commit()
+        sessao = contas.sessao_web(token)
+        self.assertGreater(
+            sessao["sessao_expira_em"] - contas._agora(),
+            29 * 24 * 3600)
+
+        capturado = {}
+        original = contas._postar_codigo_recuperacao_privado
+        contas._postar_codigo_recuperacao_privado = (
+            lambda codigo: capturado.update(codigo=codigo) or True)
+        try:
+            resposta = contas.solicitar_recuperacao(
+                "Dg_Games", "10.0.0.9")
+        finally:
+            contas._postar_codigo_recuperacao_privado = original
+        self.assertTrue(resposta["ok"])
+        self.assertIn("codigo", capturado)
+        contas.recuperar_com_codigo(
+            "paulo@example.com", capturado["codigo"],
+            "senha-recuperada-6", "10.0.0.10")
+        contas.login("Dg_Games", "senha-recuperada-6", "10.0.0.11")
+        with self.assertRaises(contas.ErroConta):
+            contas.sessao_web(token)
+
     def test_pareamento_apk_uso_unico_e_renovacao(self):
         criado = self.cadastrar()
         conta_id = criado["perfil"]["conta"]["id"]

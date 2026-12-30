@@ -73,6 +73,7 @@ _ultimo_hash = ""
 _ultimo_backup_em = 0
 _ultimo_erro = ""
 _restaurado_em = 0
+_backup_agendado = False
 
 
 # ---------------- criptografia (stdlib, encrypt-then-MAC) ----------------
@@ -212,11 +213,13 @@ def _snapshot_zip():
     return memoria.getvalue(), manifesto
 
 
-def _restaurar_zip(dados_zip):
+def _restaurar_zip(dados_zip, somente=None):
     restaurados = []
     with zipfile.ZipFile(io.BytesIO(dados_zip)) as zf:
         for nome in zf.namelist():
             if nome == "manifesto.json":
+                continue
+            if somente is not None and nome not in somente:
                 continue
             destino = (STATE / nome).resolve()
             if STATE.resolve() not in destino.parents and \
@@ -254,6 +257,57 @@ def estado_local_vazio():
     return True
 
 
+def _contar_contas_db(caminho, tabela):
+    try:
+        con = sqlite3.connect(f"file:{caminho}?mode=ro", uri=True,
+                              timeout=3)
+        try:
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name=?", (tabela,)).fetchone()
+            if not existe:
+                return 0
+            return int(con.execute(
+                f"SELECT COUNT(*) FROM {tabela}").fetchone()[0])
+        finally:
+            con.close()
+    except Exception:
+        return 0
+
+
+def contas_locais():
+    """Quantidade de contas reais no estado local (sem dados pessoais)."""
+    return {
+        "jogadores": _contar_contas_db(
+            STATE / "contas-jogador.db", "contas_jogador"),
+        "admins": _contar_contas_db(
+            STATE / "admin-contas.db", "admin_usuarios"),
+    }
+
+
+def _contas_no_zip(dados_zip):
+    """Conta jogadores/admins dentro de um snapshot, sem restaurar."""
+    total = {"jogadores": 0, "admins": 0}
+    alvos = {"contas-jogador.db": ("jogadores", "contas_jogador"),
+             "admin-contas.db": ("admins", "admin_usuarios")}
+    try:
+        with zipfile.ZipFile(io.BytesIO(dados_zip)) as zf:
+            nomes = set(zf.namelist())
+            for arquivo, (chave, tabela) in alvos.items():
+                if arquivo not in nomes:
+                    continue
+                tmp = STATE / f".inspect-{uuid.uuid4().hex}.db"
+                try:
+                    STATE.mkdir(parents=True, exist_ok=True)
+                    tmp.write_bytes(zf.read(arquivo))
+                    total[chave] = _contar_contas_db(tmp, tabela)
+                finally:
+                    tmp.unlink(missing_ok=True)
+    except Exception:
+        return {"jogadores": 0, "admins": 0}
+    return total
+
+
 # ---------------- Discord (canal privado) ----------------
 
 def _canal():
@@ -281,6 +335,14 @@ def enviar_backup(motivo="automatico"):
     """Criptografa o estado e posta no canal privado. Retorna resumo."""
     global _ultimo_hash, _ultimo_backup_em, _ultimo_erro
     with _trava:
+        contas = contas_locais()
+        if not contas["jogadores"] and not contas["admins"]:
+            # Nunca deixar um estado vazio (disco apagado / restore
+            # falhou) virar o backup mais recente e esconder o backup
+            # bom que ainda tem as contas e as senhas (hash).
+            return {"ok": True, "enviado": False,
+                    "motivo": "estado sem contas; backup bom preservado",
+                    "contas": contas}
         dados_zip, manifesto = _snapshot_zip()
         pacote = criptografar(dados_zip)
         if len(pacote) > LIMITE_ANEXO:
@@ -323,44 +385,101 @@ def enviar_backup(motivo="automatico"):
                 "em": _ultimo_backup_em}
 
 
+def _baixar_backups(limite_mensagens=1000):
+    """Backups do canal privado, do mais novo ao mais antigo.
+
+    Pagina o historico: com backup a cada poucos minutos, o backup
+    bom pode sair das 50 mensagens recentes.
+    """
+    antes = None
+    lidas = 0
+    while lidas < limite_mensagens:
+        caminho = f"/channels/{_canal()}/messages?limit=100"
+        if antes:
+            caminho += f"&before={antes}"
+        mensagens = _discord("GET", caminho)
+        if not mensagens:
+            return
+        lidas += len(mensagens)
+        antes = mensagens[-1].get("id")
+        for msg in mensagens:
+            if MARCA not in str(msg.get("content", "")):
+                continue
+            for anexo in msg.get("attachments", []):
+                if str(anexo.get("filename", "")).endswith(".bbrbk"):
+                    req = urllib.request.Request(
+                        anexo["url"],
+                        headers={"User-Agent": "BlessBrasilPainel/1.0"})
+                    with urllib.request.urlopen(req, timeout=60) as resp:
+                        yield resp.read()
+        if len(mensagens) < 100:
+            return
+
+
 def _baixar_backup_mais_recente():
-    mensagens = _discord(
-        "GET", f"/channels/{_canal()}/messages?limit=50")
-    for msg in mensagens:
-        if MARCA not in str(msg.get("content", "")):
-            continue
-        for anexo in msg.get("attachments", []):
-            if str(anexo.get("filename", "")).endswith(".bbrbk"):
-                req = urllib.request.Request(
-                    anexo["url"],
-                    headers={"User-Agent": "BlessBrasilPainel/1.0"})
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    return resp.read()
+    for pacote in _baixar_backups(limite_mensagens=100):
+        return pacote
     return None
 
 
 def restaurar_se_preciso():
-    """Boot: se o disco apagou, restaura contas/admin do backup.
+    """Boot: restaura contas que faltam a partir do backup privado.
 
-    Chamar no inicio do painel.py, antes de importar modulos que abrem
-    banco. Nunca apaga estado local existente.
+    Nunca sobrescreve banco de contas que ja existe localmente. Se so
+    faltar jogador ou so faltar admin, restaura somente esse banco do
+    backup mais novo que o contenha. Backup vazio nunca esconde um
+    backup bom mais antigo: o historico do canal e paginado.
     """
     global _restaurado_em, _ultimo_erro
-    if not estado_local_vazio():
-        return {"ok": True, "restaurado": False, "motivo": "estado local"}
+    locais = contas_locais()
+    faltando = {chave for chave, total in locais.items() if not total}
+    if not faltando:
+        return {"ok": True, "restaurado": False, "motivo": "estado local",
+                "contas": locais}
+    arquivos_por_conta = {"jogadores": "contas-jogador.db",
+                          "admins": "admin-contas.db"}
+    restaurados = []
+    ignorados = 0
     try:
-        pacote = _baixar_backup_mais_recente()
-        if not pacote:
-            return {"ok": True, "restaurado": False,
-                    "motivo": "sem backup ainda (primeira vez)"}
-        dados_zip = descriptografar(pacote)
-        arquivos = _restaurar_zip(dados_zip)
-        _restaurado_em = int(time.time())
-        _ultimo_erro = ""
-        print(f"Persistencia: {len(arquivos)} arquivo(s) restaurado(s) "
-              f"do backup privado; contas e senhas preservadas.",
-              flush=True)
-        return {"ok": True, "restaurado": True, "arquivos": arquivos}
+        for pacote in _baixar_backups():
+            if not faltando:
+                break
+            try:
+                dados_zip = descriptografar(pacote)
+            except Exception:
+                ignorados += 1
+                continue
+            contas = _contas_no_zip(dados_zip)
+            uteis = {chave for chave in faltando if contas[chave]}
+            if not uteis:
+                ignorados += 1
+                continue
+            if not locais["jogadores"] and not locais["admins"] \
+                    and uteis == {"jogadores", "admins"}:
+                # Disco apagado e backup completo: volta tudo.
+                restaurados += _restaurar_zip(dados_zip)
+            else:
+                restaurados += _restaurar_zip(
+                    dados_zip,
+                    somente={arquivos_por_conta[chave] for chave in uteis})
+            faltando -= uteis
+            locais = contas_locais()
+        if restaurados:
+            _restaurado_em = int(time.time())
+            _ultimo_erro = ""
+            print(f"Persistencia: {len(restaurados)} arquivo(s) "
+                  f"restaurado(s) do backup privado "
+                  f"({locais['jogadores']} jogador(es), "
+                  f"{locais['admins']} admin(s)); contas e senhas "
+                  f"preservadas.", flush=True)
+            return {"ok": True, "restaurado": True,
+                    "arquivos": restaurados, "contas": locais,
+                    "ainda_faltando": sorted(faltando),
+                    "backups_vazios_ignorados": ignorados}
+        return {"ok": True, "restaurado": False,
+                "motivo": "sem backup com contas ainda",
+                "contas": locais, "ainda_faltando": sorted(faltando),
+                "backups_vazios_ignorados": ignorados}
     except Exception as exc:
         _ultimo_erro = type(exc).__name__
         print(f"AVISO persistencia: nao restaurou ({_ultimo_erro}); "
@@ -375,6 +494,7 @@ def status():
             "restaurado_em": _restaurado_em,
             "ultimo_erro": _ultimo_erro,
             "manutencao": manutencao_estado(),
+            "contas": contas_locais(),
             "segredo_configurado": bool(_segredo()),
             "chave_propria": bool(
                 os.environ.get("BLESS_BACKUP_CHAVE", "").strip())}
@@ -398,3 +518,35 @@ def iniciar_agendador():
 
     threading.Thread(target=laco, daemon=True,
                      name="persistencia-backup").start()
+
+
+def agendar_backup(motivo="conta"):
+    """Backup quase imediato apos cadastro/login/senha/APK.
+
+    Sem isso, um deploy/restart do Render minutos depois do cadastro
+    restaurava um backup anterior e a conta recem-criada sumia
+    (sessao deslogava e a senha era recusada). Debounce de poucos
+    segundos para agrupar mudancas seguidas; nunca bloqueia a rota.
+    """
+    global _backup_agendado
+    if os.environ.get("BLESS_BACKUP_ATIVO", "1") == "0":
+        return False
+    with _trava:
+        if _backup_agendado:
+            return False
+        _backup_agendado = True
+
+    def _enviar():
+        global _backup_agendado, _ultimo_erro
+        try:
+            time.sleep(3)
+            enviar_backup(motivo)
+        except Exception as exc:
+            _ultimo_erro = type(exc).__name__
+        finally:
+            with _trava:
+                _backup_agendado = False
+
+    threading.Thread(target=_enviar, daemon=True,
+                     name="persistencia-backup-imediato").start()
+    return True

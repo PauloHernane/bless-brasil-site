@@ -24,10 +24,9 @@ Seguranca:
 - Registro duravel no Discord (canal de logs/staff) somente com
   conta_id, nick e servidor. Nunca email, senha, codigo ou token.
 
-ATENCAO Render free: o SQLite fica em disco efemero e pode sumir em
-deploy/restart. O Discord guarda o rastro dos eventos, mas nao e um
-banco de contas: para contas permanentes e preciso disco persistente
-ou banco externo. A pagina da conta avisa isso ao jogador.
+Persistencia: cadastro/login/senha/APK agendam backup criptografado
+quase imediato (persistencia.py) para um deploy/restart do Render nao
+restaurar um estado anterior e apagar a conta recem-criada.
 """
 import hashlib
 import hmac
@@ -56,7 +55,7 @@ NICK_OK = re.compile(r"^[A-Za-z0-9_.\[\]]{3,24}$")
 EMAIL_OK = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PBKDF2_ITERACOES = 310000
-SESSAO_WEB_SEG = 12 * 3600
+SESSAO_WEB_SEG = 30 * 24 * 3600  # Minha conta: 30 dias, renovavel
 SESSAO_APK_SEG = 30 * 24 * 3600
 CODIGO_APK_SEG = 10 * 60
 CODIGO_RESET_SEG = 30 * 60
@@ -424,8 +423,18 @@ def _auditar(con, ator, evento, conta_id="", detalhe=""):
          str(conta_id or "")[:64], str(detalhe or "")[:300]))
 
 
+def _backup_conta(motivo):
+    """Agenda backup criptografado sem bloquear nem quebrar a rota."""
+    try:
+        import persistencia
+        persistencia.agendar_backup(motivo)
+    except Exception:
+        pass
+
+
 def _registrar_discord(evento, conta_id="", nick="", servidor=""):
     """Rastro duravel sem dado sensivel. Falha aqui nao quebra a conta."""
+    _backup_conta("conta")
     if os.environ.get("CONTAS_DISCORD_LOG", "1") == "0":
         return False
     token = os.environ.get("DISCORD_BOT_TOKEN", "")
@@ -753,8 +762,8 @@ def perfil(conta_id):
         "aparelhos": [_aparelho_dict(d) for d in aparelhos],
         "sessoes": [dict(s) for s in sessoes],
         "aviso_banco": (
-            "Banco atual em SQLite no Render free: pode reiniciar em "
-            "deploy/restart. Guarde os codigos de recuperacao."),
+            "Conta com backup criptografado automatico. Guarde os "
+            "codigos de recuperacao e nunca mande print deles."),
     }
 
 
@@ -822,6 +831,7 @@ def login(identificador, senha, ip=""):
             "WHERE id=?", (agora, agora, conta["id"]))
         token, csrf, expira = _nova_sessao(con, conta["id"], "web")
         con.commit()
+    _backup_conta("login-conta")
     return {
         "ok": True,
         "csrf": csrf,
@@ -847,11 +857,22 @@ def autenticar(token, tipo=None):
                 or sessao["status"] != "ATIVA"
                 or (tipo and sessao["tipo"] != tipo)):
             raise ErroConta(401, "sessao expirada; faca login de novo")
+        agora = _agora()
+        expira_em = sessao["expira_em"]
+        # Sessao longa deslizante: quem usa a Minha conta nao e
+        # deslogado so porque passaram 12h; renova para 30 dias
+        # quando falta menos da metade. APK mantem rotacao propria.
+        if sessao["tipo"] == "web" and expira_em - agora < SESSAO_WEB_SEG // 2:
+            expira_em = agora + SESSAO_WEB_SEG
         con.execute(
-            "UPDATE conta_sessoes SET ultimo_uso_em=? WHERE token_hash=?",
-            (_agora(), _hash_valor(token)))
+            "UPDATE conta_sessoes SET ultimo_uso_em=?,expira_em=? "
+            "WHERE token_hash=?",
+            (agora, expira_em, _hash_valor(token)))
         con.commit()
-        return dict(sessao)
+        resultado = dict(sessao)
+        resultado["expira_em"] = expira_em
+        resultado["ultimo_uso_em"] = agora
+        return resultado
 
 
 def sessao_web(token):
@@ -1154,6 +1175,68 @@ def recuperar_com_codigo(email, codigo, nova_senha, ip=""):
         email, codigo, nova_senha, ip, ("recuperacao", "reset_staff"))
 
 
+def _postar_codigo_recuperacao_privado(codigo):
+    """Codigo so no canal privado do Paulo; nunca em canal publico."""
+    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    canal = (os.environ.get("DISCORD_ADMIN_SETUP_CHANNEL_ID", "").strip()
+             or "1587782029536264313")
+    if not token or not canal:
+        return False
+    dono = os.environ.get("DISCORD_OWNER_ID", "").strip()
+    texto = ((f"<@{dono}> " if dono else "") +
+        "🔐 **Recuperação da Minha conta (site)**\n"
+        "Paulo, foi pedida recuperação da sua conta do site. Use este "
+        "código **uma única vez** em Minha conta → Recuperar senha, "
+        "com seu email e uma senha nova (mínimo 6):\n"
+        f"**`{codigo}`**\n"
+        "Vale por 30 minutos. Se não foi você, ignore: ele expira "
+        "sozinho e a senha atual continua valendo.")
+    req = urllib.request.Request(
+        f"https://discord.com/api/v10/channels/{canal}/messages",
+        data=json.dumps({"content": texto,
+                         "allowed_mentions": (
+                             {"users": [dono]} if dono
+                             else {"parse": []})}).encode(),
+        headers={"Authorization": f"Bot {token}",
+                 "Content-Type": "application/json",
+                 "User-Agent": "BlessBrasilContas/1.0"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
+
+
+def _recuperacao_fundador_privada(conta):
+    """Fundador recupera sem depender de painel admin configurado.
+
+    So a conta do fundador (nick configuravel, padrao Dg_Games) recebe
+    codigo, e somente no canal privado dele. Resposta da rota segue
+    generica para nao revelar se a conta existe.
+    """
+    fundador = os.environ.get(
+        "CONTA_FUNDADOR_NICK", "Dg_Games").strip().lower()
+    if not fundador or conta["nick"].lower() != fundador:
+        return False
+    agora = _agora()
+    codigo = "BBR-RESET-" + _gerar_codigo(8)
+    with _trava, _con() as con:
+        con.execute(
+            "UPDATE conta_codigos_recuperacao SET usado_em=? "
+            "WHERE conta_id=? AND tipo='reset_staff' AND usado_em IS NULL",
+            (agora, conta["id"]))
+        con.execute(
+            "INSERT INTO conta_codigos_recuperacao(codigo_hash,conta_id,"
+            "tipo,criado_em,expira_em) VALUES(?,?,?,?,?)",
+            (_hash_valor(_normalizar_codigo(codigo)), conta["id"],
+             "reset_staff", agora, agora + CODIGO_RESET_SEG))
+        con.commit()
+    enviado = _postar_codigo_recuperacao_privado(codigo)
+    _backup_conta("recuperacao-conta")
+    return enviado
+
+
 def solicitar_recuperacao(identificador, ip=""):
     identificador = str(identificador or "").strip()
     _limitar("solicitar_recuperacao", ip, identificador, 5, 3600)
@@ -1171,6 +1254,7 @@ def solicitar_recuperacao(identificador, ip=""):
         _registrar_discord(
             f"recuperacao solicitada {pedido_id}", conta["id"],
             conta["nick"], conta["servidor_principal"])
+        _recuperacao_fundador_privada(conta)
     return {
         "ok": True,
         "mensagem": (

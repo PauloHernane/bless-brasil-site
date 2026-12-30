@@ -26,9 +26,9 @@ def criar_contas():
                 "'pbkdf2_sha256$310000$aa$bb','fundador')")
     con.commit(); con.close()
     con = sqlite3.connect(estado / "contas-jogador.db")
-    con.execute("CREATE TABLE contas(id INTEGER PRIMARY KEY,"
+    con.execute("CREATE TABLE contas_jogador(id TEXT PRIMARY KEY,"
                 " nick TEXT, senha_hash TEXT)")
-    con.execute("INSERT INTO contas VALUES(1,'Jogador1',"
+    con.execute("INSERT INTO contas_jogador VALUES('BBR-ACC-1','Jogador1',"
                 "'pbkdf2_sha256$310000$cc$dd')")
     con.commit(); con.close()
 
@@ -74,8 +74,8 @@ class PersistenciaTest(unittest.TestCase):
             arquivo.unlink()
         self.assertTrue(persistencia.estado_local_vazio())
         with mock.patch.object(persistencia,
-                               "_baixar_backup_mais_recente",
-                               return_value=pacote):
+                               "_baixar_backups",
+                               return_value=iter([pacote])):
             restauracao = persistencia.restaurar_se_preciso()
         self.assertTrue(restauracao["restaurado"])
         con = sqlite3.connect(Path(TMP) / "admin-contas.db")
@@ -88,7 +88,7 @@ class PersistenciaTest(unittest.TestCase):
     def test_nao_sobrescreve_estado_existente(self):
         criar_contas()
         with mock.patch.object(persistencia,
-                               "_baixar_backup_mais_recente") as baixar:
+                               "_baixar_backups") as baixar:
             resultado = persistencia.restaurar_se_preciso()
         self.assertFalse(resultado["restaurado"])
         baixar.assert_not_called()
@@ -109,11 +109,42 @@ class PersistenciaTest(unittest.TestCase):
 
     def test_sem_backup_primeira_vez_nao_quebra(self):
         with mock.patch.object(persistencia,
-                               "_baixar_backup_mais_recente",
-                               return_value=None):
+                               "_baixar_backups",
+                               return_value=iter([])):
             resultado = persistencia.restaurar_se_preciso()
         self.assertTrue(resultado["ok"])
         self.assertFalse(resultado["restaurado"])
+
+
+
+class PersistenciaContaSiteTest(unittest.TestCase):
+    def setUp(self):
+        for arquivo in Path(TMP).glob("*"):
+            arquivo.unlink()
+        persistencia._ultimo_hash = ""
+
+    def test_backup_vazio_nao_esconde_backup_com_conta(self):
+        # Estado vazio nao posta backup novo.
+        with mock.patch.object(persistencia, "_discord") as discord:
+            resultado = persistencia.enviar_backup("automatico")
+        self.assertFalse(resultado["enviado"])
+        discord.assert_not_called()
+
+        # Backup bom antigo + backup vazio mais novo: restaura o bom.
+        criar_contas()
+        dados_bom, _ = persistencia._snapshot_zip()
+        pacote_bom = persistencia.criptografar(dados_bom)
+        for arquivo in Path(TMP).glob("*.db"):
+            arquivo.unlink()
+        dados_vazio, _ = persistencia._snapshot_zip()
+        pacote_vazio = persistencia.criptografar(dados_vazio)
+        with mock.patch.object(
+                persistencia, "_baixar_backups",
+                return_value=iter([pacote_vazio, pacote_bom])):
+            restauracao = persistencia.restaurar_se_preciso()
+        self.assertTrue(restauracao["restaurado"])
+        self.assertEqual(restauracao["contas"]["jogadores"], 1)
+        self.assertEqual(restauracao["backups_vazios_ignorados"], 1)
 
 
 if __name__ == "__main__":

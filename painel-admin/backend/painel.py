@@ -746,11 +746,12 @@ class Handler(BaseHTTPRequestHandler):
         if token_sessao:
             extras["Set-Cookie"] = (
                 f"conta_sessao={token_sessao}; HttpOnly; Secure; "
-                "SameSite=None; Path=/conta; Max-Age=43200")
+                "SameSite=None; Partitioned; Path=/conta; "
+                "Max-Age=2592000")
         elif limpar_cookie:
             extras["Set-Cookie"] = (
                 "conta_sessao=; HttpOnly; Secure; SameSite=None; "
-                "Path=/conta; Max-Age=0")
+                "Partitioned; Path=/conta; Max-Age=0")
         return self.responder(codigo, resultado, extras=extras)
 
     def _conta_erro(self, exc):
@@ -811,7 +812,8 @@ class Handler(BaseHTTPRequestHandler):
                     resultado = contas_jogador.sessao_web(self._conta_token())
             except contas_jogador.ErroConta as exc:
                 return self._conta_erro(exc)
-            return self._conta_responder(200, resultado)
+            return self._conta_responder(
+                200, resultado, cookie_token=self._conta_token())
         if rota == "/health":
             try:
                 import contas_jogador
@@ -823,6 +825,9 @@ class Handler(BaseHTTPRequestHandler):
                 "codigos_expostos_invalidados":
                     codigos_expostos_invalidados,
                 "conta_codigos_clicaveis": True,
+                "conta_sessao_30_dias": True,
+                "conta_backup_imediato": True,
+                "conta_restauracao_sem_vazio": True,
                 "ok": True, "servico": "bless-painel",
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
@@ -1489,7 +1494,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._conta_responder(
                         404, {"erro": "rota de conta nao encontrada"})
                 auditoria("conta_acao", f"{auth['conta_id']} {rota}")
-                return self._conta_responder(200, resultado)
+                return self._conta_responder(
+                    200, resultado, cookie_token=token)
             except contas_jogador.ErroConta as exc:
                 return self._conta_erro(exc)
         if rota in ("/ia/mcp", "/ia/v1/cidade/acao"):
