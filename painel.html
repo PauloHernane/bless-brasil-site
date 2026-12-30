@@ -3,56 +3,130 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Painel / Monitor — Bless Brasil</title>
+<title>Monitoração — Bless Brasil</title>
 <meta name="description" content="Monitor público do Bless Brasil: status do servidor Brasília, APK, Discords, economia, tickets e processos. Sem senhas — só leitura.">
 <style>
-:root{--bg:#0a0906;--bg2:#12100a;--card:#171410;--card2:#1d1912;--line:#3a2f1a;--gold:#d4af37;--gold2:#f5d76e;--txt:#f5efe0;--mut:#b8ab8d;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+:root{--bg:#0d0618;--bg2:#150a28;--card:rgba(32,16,58,.82);--card2:rgba(46,22,84,.9);
+--line:rgba(245,197,66,.28);--line2:rgba(168,85,247,.45);--gold:#f5c542;--gold2:#ffe08a;
+--violet:#8b5cf6;--violet2:#c084fc;--txt:#f7f2ff;--mut:#c9b8e8;--ok:#4ade80;--warn:#fbbf24;--bad:#fb7185}
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.55}
+html{scroll-behavior:smooth}
+body{background:
+ radial-gradient(1000px 520px at 85% -10%,rgba(124,58,237,.5),transparent 60%),
+ radial-gradient(800px 460px at -10% 30%,rgba(245,197,66,.14),transparent 55%),
+ linear-gradient(180deg,#120826,var(--bg) 40%,#09040f);
+ color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.55}
 a{color:var(--gold2);text-decoration:none}
-.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
-header{position:sticky;top:0;z-index:50;background:rgba(10,9,6,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.nav{display:flex;align-items:center;gap:16px;padding:12px 0;flex-wrap:wrap}
-.logo{font-weight:900;letter-spacing:2px;font-size:20px;color:#fff}
-.logo span{color:var(--gold)}
-.logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--mut);font-weight:600}
-nav{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
-nav a{color:var(--txt)}nav a:hover{color:var(--gold2)}
-.hero{padding:44px 0 10px}
-.kicker{color:var(--gold2);letter-spacing:4px;font-weight:700;font-size:12px;text-transform:uppercase}
-h1{font-size:clamp(32px,6vw,52px);font-weight:900;line-height:1.05;margin:8px 0}
-h1 span{color:var(--gold)}
-.sub{color:var(--mut);max-width:700px}
+img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:50;background:rgba(13,6,24,.88);backdrop-filter:blur(14px);
+ border-bottom:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.nav{display:flex;align-items:center;gap:14px;padding:12px 0;flex-wrap:wrap}
+.logo{font-weight:950;letter-spacing:2px;font-size:21px;color:#fff;text-shadow:0 2px 18px rgba(139,92,246,.8)}
+.logo span{background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--mut);font-weight:700}
+nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;font-size:14px}
+nav a{color:var(--txt);padding:8px 11px;border-radius:999px;border:1px solid transparent;font-weight:650}
+nav a:hover{border-color:var(--line2);background:rgba(124,58,237,.22);color:#fff}
+nav a.destaque{border-color:var(--line);background:linear-gradient(180deg,rgba(245,197,66,.22),rgba(245,197,66,.08));color:var(--gold2)}
+nav a.admin{border-color:var(--line2);background:linear-gradient(180deg,rgba(168,85,247,.35),rgba(124,58,237,.15));color:#fff}
+.btn{display:inline-block;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241300;font-weight:900;
+ padding:13px 24px;border-radius:12px;border:1px solid #a97b12;box-shadow:0 8px 28px rgba(245,197,66,.35)}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.alt{background:linear-gradient(180deg,rgba(168,85,247,.35),rgba(124,58,237,.18));color:#fff;border:1px solid var(--line2);box-shadow:0 8px 28px rgba(124,58,237,.35)}
+.btn.small{padding:9px 16px;font-size:14px}
+.hero{position:relative;padding:84px 0 64px;background:
+ linear-gradient(180deg,rgba(13,6,24,.35),rgba(13,6,24,.88) 78%,var(--bg)),
+ linear-gradient(100deg,rgba(76,29,149,.55),transparent 55%),
+ url('fotos/capa-servidor-1.jpg') center/cover}
+.hero .kicker{color:var(--gold2);letter-spacing:4px;font-weight:800;font-size:13px;text-transform:uppercase}
+.hero h1{font-size:clamp(44px,8vw,80px);line-height:1.0;font-weight:950;letter-spacing:1px;margin:10px 0;
+ text-shadow:0 6px 40px rgba(0,0,0,.8)}
+.hero h1 span{background:linear-gradient(90deg,var(--gold),var(--gold2),var(--violet2));
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{max-width:660px;color:#efe7ff;font-size:18px;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.pill{border:1px solid var(--line2);background:rgba(21,10,40,.82);color:var(--mut);padding:6px 12px;border-radius:999px;font-size:13px}
+.pill b{color:var(--gold2)}
+section{padding:52px 0}
+section.alt{background:linear-gradient(180deg,rgba(46,22,84,.35),rgba(21,10,40,.2));
+ border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+h2{font-size:clamp(26px,4vw,38px);font-weight:950}
+h2 span{background:linear-gradient(90deg,var(--gold),var(--violet2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:6px 0 26px;max-width:700px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card,.step,.org{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line2);
+ border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+.card:hover,.org:hover{border-color:var(--line);transform:translateY(-2px)}
+.card,.org{transition:transform .15s ease,border-color .15s ease}
+.card h3{margin:8px 0 6px;font-size:18px}
+.card p,.org p,.step p{color:var(--mut);font-size:15px}
+.tag{display:inline-block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#241300;
+ background:linear-gradient(90deg,var(--gold),var(--gold2));font-weight:900;padding:3px 9px;border-radius:999px}
+.ico{font-size:30px;filter:drop-shadow(0 4px 12px rgba(168,85,247,.7))}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;counter-reset:passo}
+.step::before{counter-increment:passo;content:counter(passo);display:flex;align-items:center;justify-content:center;
+ width:38px;height:38px;border-radius:50%;background:linear-gradient(180deg,var(--gold2),var(--gold));
+ color:#241300;font-weight:950;font-size:18px;margin-bottom:12px;box-shadow:0 6px 20px rgba(245,197,66,.4)}
+.step h3{margin-bottom:6px}
+.galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.galeria figure{border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:var(--card);
+ box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.galeria img{width:100%;height:190px;object-fit:cover;filter:saturate(1.15) contrast(1.05)}
+.galeria figcaption{padding:10px 14px;color:var(--mut);font-size:14px}
+.orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.org h3{font-size:17px;margin:6px 0 4px}
+.meta{background:linear-gradient(180deg,rgba(76,29,149,.55),rgba(32,16,58,.9));border:1px solid var(--gold);
+ border-radius:20px;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(124,58,237,.35)}
+.meta .valor{font-size:46px;font-weight:950;color:var(--gold2);text-shadow:0 4px 24px rgba(245,197,66,.5)}
+.barra{height:14px;background:#1c0f38;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:16px auto;max-width:560px}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--gold))}
+footer{border-top:1px solid var(--line);padding:36px 0 28px;background:rgba(9,4,15,.9)}
+.foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px}
+footer h4{color:var(--gold2);margin-bottom:10px}
+footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
+footer a:hover{color:#fff}
+.copy{color:#8f7bb8;font-size:13px;margin-top:26px;text-align:center}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--warn);margin-right:6px}
+.status-dot.ok{background:var(--ok);box-shadow:0 0 12px rgba(74,222,128,.9)}
+.status-dot.bad{background:var(--bad);box-shadow:0 0 12px rgba(251,113,133,.9)}
+input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!important}
+@media(max-width:760px){
+ nav{order:3;width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ nav::-webkit-scrollbar{display:none}
+ nav a{flex:0 0 auto;font-size:13px;padding:8px 10px}
+ .hero{padding:52px 0 44px}
+}
+
 .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0 6px}
-.btn{display:inline-block;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1405;font-weight:800;padding:11px 20px;border-radius:10px;border:1px solid #8a6d1f;cursor:pointer;font-size:15px}
-.btn.alt{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
-.btn.small{padding:8px 14px;font-size:14px}
 #atualizado{color:var(--mut);font-size:14px}
-section{padding:30px 0}
-h2{font-size:26px;font-weight:900;margin-bottom:6px}h2 span{color:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-.card h3{font-size:18px;margin:6px 0}
-.card p{color:var(--mut);font-size:15px}
-.tag{display:inline-block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#1a1405;background:var(--gold);font-weight:800;padding:3px 9px;border-radius:999px}
-.status{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
-.dot{width:11px;height:11px;border-radius:50%;background:var(--warn);flex:none}
-.dot.ok{background:var(--ok);box-shadow:0 0 10px rgba(74,222,128,.7)}
-.dot.bad{background:var(--bad);box-shadow:0 0 10px rgba(248,113,113,.7)}
 .kv{margin:12px 0;font-size:14px}
-.kv div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px dashed #2a2317}
+.kv div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px dashed rgba(245,197,66,.25)}
 .kv dt{color:var(--mut)} .kv dd{font-weight:700;text-align:right;word-break:break-all}
 .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-pre{background:#0d0b07;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px;overflow:auto;max-height:220px;color:#d8cba6;margin-top:12px;white-space:pre-wrap;word-break:break-word}
-footer{border-top:1px solid var(--line);padding:28px 0;background:#070605;color:var(--mut);font-size:14px;text-align:center}
-@media(max-width:640px){nav{display:none}}
+pre{background:rgba(9,4,15,.85);border:1px solid var(--line2);border-radius:12px;padding:12px;
+ font-size:12.5px;overflow:auto;max-height:220px;color:#e9dcff;margin-top:12px;
+ white-space:pre-wrap;word-break:break-word}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--warn);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 12px rgba(74,222,128,.9)}
+.dot.bad{background:var(--bad);box-shadow:0 0 12px rgba(251,113,133,.9)}
+.hero{padding:48px 0 10px;background:none}
+.kicker{color:var(--gold2);letter-spacing:4px;font-weight:800;font-size:12px;text-transform:uppercase}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
 <a class="logo" href="index.html">BLESS <span>BRASIL</span><small>BRASÍLIA · PAINEL</small></a>
 <nav>
-<a href="index.html">Site oficial</a><a href="index.html#organizacoes">Organizações</a><a href="index.html#noticias">Notícias</a>
+<a href="index.html">Site oficial</a><a href="index.html#servidores">Servidores</a>
+<a class="destaque" href="conta.html">👤 Minha conta</a>
+<a class="destaque" href="painel.html">📡 Monitoração</a>
+<a class="admin" href="admin.html">👑 Administração</a>
+<a href="index.html#organizacoes">Organizações</a><a href="index.html#noticias">Notícias</a>
 <a href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Fórum</a>
 <a href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord</a>
 </nav>
@@ -60,11 +134,13 @@ footer{border-top:1px solid var(--line);padding:28px 0;background:#070605;color:
 
 <div class="hero"><div class="wrap">
 <p class="kicker">Monitor público · somente leitura</p>
-<h1>Painel <span>Bless Brasil</span></h1>
+<h1>Monitoração <span>Bless Brasil</span></h1>
 <p class="sub">Status ao vivo do servidor, do APK e dos sistemas da cidade. Esta página não pede senha e não altera nada: ela apenas consulta os endereços públicos oficiais.</p>
 <div class="bar">
 <button class="btn" id="btnAtualizar" type="button">↻ Atualizar agora</button>
 <a class="btn alt" href="index.html#download">Baixar APK oficial</a>
+<a class="btn alt" href="conta.html">👤 Minha conta</a>
+<a class="btn" href="admin.html">👑 Administração (login)</a>
 <span id="atualizado">Ainda não verificado nesta visita.</span>
 </div>
 </div></div>
@@ -124,6 +200,24 @@ footer{border-top:1px solid var(--line);padding:28px 0;background:#070605;color:
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
+
+<div class="grid" style="margin-bottom:18px">
+<div class="card"><span class="tag">Servidor RJ</span>
+<h3>🎮 RJ — jogo próprio</h3>
+<p><span class="status"><span class="dot" id="dotRj"></span><span id="txtRj">Verificando…</span></span></p>
+<dl class="kv"><div><dt>Entrada</dt><dd>APK → ONLINE ou OFFLINE</dd></div>
+<div><dt>Endereço</dt><dd>pronto na tela, sem digitar</dd></div></dl>
+<div class="links"><a class="btn small" href="conta.html">Criar conta</a>
+<a class="btn small alt" href="index.html#servidores">Ver servidores</a></div></div>
+<div class="card"><span class="tag">Conta única</span>
+<h3>👤 Minha conta</h3>
+<p>Conta do site conectada ao APK: diamantes, processos, tickets, Brasília e RJ.</p>
+<div class="links"><a class="btn small" href="conta.html">Entrar na minha conta</a></div></div>
+<div class="card"><span class="tag">Administração</span>
+<h3>👑 Painel de monitoração geral</h3>
+<p>Cidade, APK, Discord, sites, doações e alertas — com login da administração e ações com aprovação.</p>
+<div class="links"><a class="btn small" href="admin.html">Entrar na administração</a></div></div>
+</div>
 <h2>Sistemas da <span>cidade</span></h2>
 <div class="grid">
 
@@ -260,6 +354,17 @@ footer{border-top:1px solid var(--line);padding:28px 0;background:#070605;color:
   verificarTudo();
   setInterval(verificarTudo, 120000);
 })();
+</script>
+
+<script>
+fetch('servidor-godot.json',{cache:'no-store'}).then(function(r){return r.json();})
+.then(function(c){var on=!!(c&&c.online&&c.endereco);
+ document.getElementById('dotRj').className='dot '+(on?'ok':'bad');
+ document.getElementById('txtRj').textContent=on?
+  ('Online'+(c.jogadores!=null?' · '+c.jogadores+' jogador(es)':'')):
+  'Ainda não ligado para todos — offline já funciona';})
+.catch(function(){document.getElementById('dotRj').className='dot bad';
+ document.getElementById('txtRj').textContent='Status indisponível agora';});
 </script>
 </body>
 </html>

@@ -16,6 +16,12 @@ services:
         value: paulo
       - key: PAINEL_SENHA_HASH
         sync: false
+      - key: ADMIN_SETUP_CODIGO
+        sync: false
+      - key: DISCORD_ADMIN_SETUP_CHANNEL_ID
+        value: "1587782029536264313"
+      - key: ADMIN_SESSAO_HORAS
+        value: "8"
       - key: OPTIKLINK_API_KEY
         sync: false
       - key: OPTIKLINK_SERVER_ID

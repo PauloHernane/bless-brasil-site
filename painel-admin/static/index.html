@@ -5,51 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel Admin — Bless Brasil Roleplay</title>
 <style>
-:root{--bg:#12081f;--card:#1e1033;--card2:#2a1747;--txt:#f5efff;--mut:#b9a8d9;--acc:#00c2a8;--gold:#ffd700;--red:#ff4757;--org:#ffa502}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--txt)}
-header{position:sticky;top:0;background:#1a0b2e;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:5;border-bottom:2px solid var(--acc)}
-h1{font-size:19px;margin:0}h2{font-size:20px;margin:4px 0 12px}h3{margin:14px 0 8px}
-.mut{color:var(--mut);font-size:14px}.wrap{max-width:1100px;margin:auto;padding:14px}
-nav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:#170a2a;position:sticky;top:53px;z-index:4}
-nav button{flex:0 0 auto;background:var(--card2);color:var(--txt);border:2px solid transparent;border-radius:999px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
-nav button.ativo{border-color:var(--acc);background:#123f38}
-.card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.num{font-size:34px;font-weight:900;color:var(--gold)}
-button.acao{background:var(--acc);color:#04231e;border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:800;cursor:pointer;margin:4px 4px 4px 0}
-button.perigo{background:var(--red);color:#fff}button.sec{background:var(--card2);color:var(--txt)}
-input,select,textarea{width:100%;padding:14px;border-radius:12px;border:2px solid #4a2d7a;background:#140826;color:var(--txt);font-size:17px;margin:6px 0}
-table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 6px;border-bottom:1px solid #37205c;text-align:left;vertical-align:top}
-.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:13px}
-.critica{background:var(--red);color:#fff}.alta{background:#ff6b35;color:#fff}.media{background:var(--org);color:#231300}.baixa{background:#3d2a63;color:var(--txt)}
-pre{white-space:pre-wrap;word-break:break-word;background:#0d0518;padding:12px;border-radius:12px;font-size:13px;max-height:320px;overflow:auto}
-#login{max-width:420px;margin:8vh auto;padding:16px}
-#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#123f38;border:2px solid var(--acc);padding:14px;border-radius:14px;display:none;z-index:9;font-weight:700}
-.oculto{display:none}.linha{display:flex;gap:8px;flex-wrap:wrap}.linha>*{flex:1 1 180px}
+:root{--bg:#0d0618;--card:rgba(32,16,58,.88);--card2:rgba(46,22,84,.92);
+--txt:#f7f2ff;--mut:#c9b8e8;--acc:#a855f7;--gold:#f5c542;--gold2:#ffe08a;
+--red:#fb7185;--org:#fbbf24;--ok:#4ade80;--line:rgba(168,85,247,.45)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt);
+ background:radial-gradient(1000px 520px at 85% -10%,rgba(124,58,237,.55),transparent 60%),
+ radial-gradient(800px 460px at -10% 30%,rgba(245,197,66,.14),transparent 55%),
+ linear-gradient(180deg,#120826,var(--bg) 45%,#09040f);min-height:100vh}
+a{color:var(--gold2)}
+header{position:sticky;top:0;background:rgba(13,6,24,.92);backdrop-filter:blur(14px);
+ padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;
+ flex-wrap:wrap;z-index:5;border-bottom:1px solid rgba(245,197,66,.35)}
+h1{font-size:19px;margin:0}
+h1 span{background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:22px;margin:4px 0 12px}h3{margin:14px 0 8px}
+.mut{color:var(--mut);font-size:14px}.wrap{max-width:1160px;margin:auto;padding:14px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:rgba(21,10,40,.9);
+ position:sticky;top:57px;z-index:4;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:rgba(46,22,84,.9);color:var(--txt);
+ border:1px solid var(--line);border-radius:999px;padding:11px 15px;font-size:15px;
+ font-weight:750;cursor:pointer}
+nav button.ativo{border-color:var(--gold);background:linear-gradient(180deg,rgba(245,197,66,.3),rgba(245,197,66,.1));color:var(--gold2)}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+ border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.num{font-size:32px;font-weight:950;color:var(--gold2)}
+button.acao{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241300;border:1px solid #a97b12;
+ border-radius:12px;padding:12px 15px;font-size:15px;font-weight:900;cursor:pointer;margin:4px 4px 4px 0}
+button.acao:hover{filter:brightness(1.07)}
+button.perigo{background:rgba(251,113,133,.2);color:#ffd7dd;border-color:rgba(251,113,133,.55)}
+button.sec{background:rgba(124,58,237,.3);color:#fff;border-color:var(--line)}
+input,select,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);
+ background:#140826;color:var(--txt);font-size:16px;margin:6px 0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold)}
+label{display:block;font-weight:700;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:9px 6px;border-bottom:1px solid rgba(168,85,247,.3);text-align:left;vertical-align:top}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:850;font-size:13px}
+.critica{background:var(--red);color:#2b000a}.alta{background:#ff6b35;color:#2b1000}
+.media{background:var(--org);color:#2b1c00}.baixa{background:rgba(124,58,237,.45);color:#fff}
+.ok-tag{background:rgba(74,222,128,.25);color:#bbf7d0;border:1px solid rgba(74,222,128,.5)}
+pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
+ border:1px solid var(--line);padding:12px;border-radius:12px;font-size:13px;max-height:320px;overflow:auto}
+#login{max-width:460px;margin:6vh auto;padding:16px}
+#login .logo{font-size:30px;font-weight:950;letter-spacing:1px}
+#login .logo span{background:linear-gradient(90deg,var(--gold),#c084fc);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:rgba(46,22,84,.97);
+ border:1px solid var(--gold);padding:14px;border-radius:14px;display:none;z-index:9;font-weight:750}
+.oculto{display:none!important}.linha{display:flex;gap:8px;flex-wrap:wrap}.linha>*{flex:1 1 180px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--org);margin-right:6px}
+.dot.ok{background:var(--ok);box-shadow:0 0 12px rgba(74,222,128,.9)}
+.dot.bad{background:var(--red);box-shadow:0 0 12px rgba(251,113,133,.9)}
+.alerta{border-left:5px solid var(--org)}
+.alerta.critica-b{border-left-color:var(--red)}
+.alerta.alta-b{border-left-color:#ff6b35}
 </style>
 </head>
 <body>
 <div id="login" class="oculto">
-  <div class="card">
-    <h1>👑 Painel Admin</h1><p class="mut">Bless Brasil Roleplay — só administração.</p>
-    <input id="usuario" placeholder="Usuário" autocomplete="username">
-    <input id="senha" type="password" placeholder="Senha" autocomplete="current-password">
+  <div class="card" id="card-login">
+    <div class="logo">👑 BLESS <span>BRASIL</span></div>
+    <p class="mut">Painel de monitoração geral — só administração.</p>
+    <label for="usuario">Login</label>
+    <input id="usuario" placeholder="Seu login" autocomplete="username">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" placeholder="Sua senha" autocomplete="current-password">
     <button class="acao" style="width:100%" onclick="entrar()">ENTRAR</button>
-    <p id="loginErro" style="color:var(--red);font-weight:700"></p>
+    <p id="loginErro" style="color:var(--red);font-weight:750"></p>
+    <p class="mut">Primeiro acesso? Se a administração ainda não foi
+    configurada, a tela de criação aparece aqui automaticamente.</p>
+    <p class="mut"><a href="https://paulohernane.github.io/bless-brasil-site/">Site oficial</a> ·
+    <a href="https://paulohernane.github.io/bless-brasil-site/conta.html">Minha conta</a> ·
+    <a href="https://paulohernane.github.io/bless-brasil-site/painel.html">Monitoração pública</a></p>
+  </div>
+  <div class="card oculto" id="card-setup">
+    <div class="logo">👑 BLESS <span>BRASIL</span></div>
+    <h2>Criar meu acesso de administração</h2>
+    <p class="mut" id="setup-instrucao">Primeiro acesso do fundador:
+    escolha seu login e sua senha. Ninguém mais consegue criar esta
+    conta sem o código de instalação.</p>
+    <label for="setup-nome">Seu nome</label>
+    <input id="setup-nome" placeholder="Ex.: Paulo" autocomplete="name">
+    <label for="setup-login">Login que você quer usar</label>
+    <input id="setup-login" placeholder="Ex.: paulo" autocomplete="username">
+    <label for="setup-senha">Senha (mínimo 6 caracteres)</label>
+    <input id="setup-senha" type="password" placeholder="Crie uma senha forte" autocomplete="new-password" minlength="6">
+    <label for="setup-senha2">Repita a senha</label>
+    <input id="setup-senha2" type="password" placeholder="Repita a senha" autocomplete="new-password" minlength="6">
+    <label for="setup-codigo">Código de instalação</label>
+    <input id="setup-codigo" placeholder="BBR-ADMIN-XXXX-XXXX" autocomplete="one-time-code">
+    <button class="acao" style="width:100%" onclick="criarAcesso()">CRIAR MEU ACESSO</button>
+    <p id="setupErro" style="color:var(--red);font-weight:750"></p>
+    <p class="mut">O código fica no canal privado de acessos do Discord
+    (só você e o bot veem) ou na variável ADMIN_SETUP_CODIGO do Render.
+    Nunca mande senha ou código no chat.</p>
   </div>
 </div>
 
 <div id="app" class="oculto">
-<header><h1>👑 Bless Brasil — Painel Admin</h1>
-<div><button class="acao sec" onclick="carregar()">↻ Atualizar</button>
+<header><h1>👑 Bless <span>BRASIL</span> — Monitoração Geral</h1>
+<div><span class="mut" id="quem-sou"></span>
+<a class="acao sec" style="text-decoration:none;display:inline-block" href="https://paulohernane.github.io/bless-brasil-site/conta.html">👤 Conta</a>
+<a class="acao sec" style="text-decoration:none;display:inline-block" href="https://paulohernane.github.io/bless-brasil-site/painel.html">📡 Monitoração pública</a>
+<button class="acao sec" onclick="carregar()">↻ Atualizar</button>
 <button class="acao sec" onclick="sair()">Sair</button></div></header>
+<div class="wrap" id="banner-senha"></div>
 <nav id="abas"></nav>
 <main class="wrap" id="conteudo"><p class="mut">Carregando a cidade…</p></main>
 </div>
 <div id="msg"></div>
 
 <script>
-let CSRF=null, D=null, ABA='visao', RECRUT=null, STREAM=null, PONTO=null, PONTO_PERIODO='semana';
+let CSRF=null, D=null, ABA='monitor', RECRUT=null, STREAM=null, PONTO=null, PONTO_PERIODO='semana';
+let EU=null, MON=null, ADM=null;
+function pode(p){const ps=(EU&&EU.permissoes)||[];return ps.includes('*')||ps.includes(p)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function aviso(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',6000)}
@@ -62,8 +134,29 @@ async function api(rota,metodo='GET',corpo){
 }
 async function sessao(){
   const s=await api('/api/sessao');
-  if(s.logado){CSRF=s.csrf;$('login').classList.add('oculto');$('app').classList.remove('oculto');carregar()}
-  else{$('login').classList.remove('oculto');$('app').classList.add('oculto')}
+  if(s.logado){CSRF=s.csrf;EU=s;$('login').classList.add('oculto');$('app').classList.remove('oculto');
+    $('quem-sou').textContent='👤 '+(s.nome||s.usuario)+' · '+s.papel+' ';
+    $('banner-senha').innerHTML=s.senha_temporaria?
+      '<div class="card alerta"><b>🔐 Senha temporária:</b> troque sua senha na aba Administração → Minha senha.</div>':'';
+    carregar()}
+  else{$('login').classList.remove('oculto');$('app').classList.add('oculto');
+    try{const e=await api('/api/admin/estado');
+      if(!e.configurado&&e.setup_disponivel){
+        $('card-login').classList.add('oculto');
+        $('card-setup').classList.remove('oculto');
+        if(e.instrucao)$('setup-instrucao').textContent=e.instrucao;
+      }}catch(_){}}
+}
+async function criarAcesso(){
+  const senha=$('setup-senha').value;
+  if(senha.length<6){$('setupErro').textContent='Senha muito curta: mínimo de 6 caracteres.';return}
+  if(senha!==$('setup-senha2').value){$('setupErro').textContent='As senhas não conferem.';return}
+  try{const r=await api('/api/admin/setup','POST',{
+      nome:$('setup-nome').value,login:$('setup-login').value,
+      senha:senha,codigo:$('setup-codigo').value});
+    CSRF=r.csrf;$('setup-senha').value='';$('setup-senha2').value='';$('setup-codigo').value='';
+    aviso('👑 Acesso de fundador criado. Bem-vindo, Paulo!');sessao()}
+  catch(e){$('setupErro').textContent=e.message}
 }
 async function entrar(){
   try{const r=await api('/api/login','POST',{usuario:$('usuario').value,senha:$('senha').value});
@@ -71,15 +164,27 @@ async function entrar(){
 }
 async function sair(){await api('/api/logout','POST',{});location.reload()}
 async function carregar(){
-  try{D=await api('/api/resumo');RECRUT=await api('/api/recrutamento').catch(()=>null);STREAM=await api('/api/streamers').catch(()=>null);PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);montarAbas();render()}
+  try{D=await api('/api/resumo');
+    MON=await api('/api/monitor-geral').catch(()=>null);
+    ADM=pode('admin.gerenciar')?await api('/api/admin/usuarios').catch(()=>null):null;
+    RECRUT=await api('/api/recrutamento').catch(()=>null);
+    STREAM=await api('/api/streamers').catch(()=>null);
+    PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);
+    montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
 function montarAbas(){
-  $('abas').innerHTML=D.categorias.map(c=>
+  const cats=D.categorias.filter(c=>c.id!=='administracao'||pode('admin.gerenciar'));
+  if(!cats.some(c=>c.id===ABA))ABA='monitor';
+  $('abas').innerHTML=cats.map(c=>
     `<button class="${ABA===c.id?'ativo':''}" onclick="ABA='${c.id}';montarAbas();render()">${c.icone} ${esc(c.nome)}</button>`).join('');
 }
 async function acao(acao,alvo='',valor='',motivo=''){
-  const perigosas=['ban','set_admin','reiniciar_servidor','dar_dinheiro','dar_coins','dar_diamantes','cadeia'];
+  const perigosas=['ban','set_admin','reiniciar_servidor','dar_dinheiro','dar_coins','dar_diamantes','cadeia','corrigir_nick','resetar_senha'];
+  const permissao=acao==='reiniciar_servidor'?'sistema.reiniciar':
+    ['dar_dinheiro','dar_coins','dar_diamantes','set_level','set_admin'].includes(acao)?'economia.gerenciar':
+    perigosas.includes(acao)?'cidade.perigosas':'cidade.acoes';
+  if(!pode(permissao)){aviso('🔒 Seu papel não permite esta ação. Peça aprovação ao fundador.');return}
   let confirmar=false;
   if(perigosas.includes(acao)){
     if(!confirm(`Confirmar ${acao} ${alvo?('em '+alvo):''}?`))return;
@@ -99,7 +204,7 @@ function jogadores(){
   if(D.ponte&&D.ponte.players.length)return D.ponte.players;
   return (D.servidor.lista_query||[]).map(p=>({nome:p.nome,id:'-',level:p.score,admin:0,org:'—',ping:'-',vida:'-',preso:false,logado:true}));
 }
-function tabelaJogadores(comAcoes){
+function tabelaJogadores(comAcoes){comAcoes=comAcoes&&pode('cidade.acoes');
   const js=jogadores();
   if(!js.length)return '<p class="mut">Nenhum jogador online agora.</p>';
   return '<table><tr><th>Jogador</th><th>Level</th><th>Org</th><th>Ping</th><th>Vida</th>'+(comAcoes?'<th>Ações</th>':'')+'</tr>'+
@@ -120,6 +225,8 @@ function tabelaJogadores(comAcoes){
    </td>`:''}</tr>`).join('')+'</table>';
 }
 function render(){
+  if(ABA==='monitor'){$('conteudo').innerHTML=renderMonitor();return}
+  if(ABA==='administracao'){$('conteudo').innerHTML=renderAdmin();return}
   const s=D.servidor,r=D.recursos||{},q=D.sqlite||{};
   const online=D.ponte?D.ponte.online:(s.players??0);
   let h='';
@@ -330,6 +437,200 @@ async function verAuditoria(){
   $('auditoria').textContent=r.auditoria.map(a=>
     new Date(a.hora*1000).toLocaleString('pt-BR')+' · '+a.evento+' · '+a.detalhe).join('\n')||'Sem registros.';
 }
+function reais(cent){return 'R$ '+(Number(cent||0)/100).toFixed(2).replace('.',',')}
+function quando(seg){return seg?new Date(seg*1000).toLocaleString('pt-BR'):'—'}
+function dot(ok){return `<span class="dot ${ok?'ok':'bad'}"></span>`}
+function renderMonitor(){
+  if(!MON)return '<div class="card">📡 Monitoração carregando… toque em Atualizar.</div>';
+  const g=MON.resumo_geral,bsb=MON.servidores.brasilia,rj=MON.servidores.rj;
+  const apk=MON.apk,dc=MON.discord,eco=MON.economia;
+  let h=`<h2>📡 Monitoração Geral</h2>
+  <p class="mut">Atualizado em ${quando(MON.hora)} · atualiza sozinho a cada 30s.
+  Número que a fonte não confirma aparece como “—”, nunca inventado.</p>
+  <div class="grid">
+    <div class="card"><div class="num">${dot(bsb.online)}${bsb.jogadores_online}</div>
+      jogadores no <b>Brasília</b> (máx ${esc(bsb.jogadores_max??'—')})<br>
+      <span class="mut">${esc(bsb.hostname||'')} · ${esc(bsb.gamemode||'')}</span></div>
+    <div class="card"><div class="num">${dot(rj.online)}${rj.online?rj.jogadores_online:'—'}</div>
+      jogadores no <b>RJ</b><br><span class="mut">${esc(rj.detalhe)}</span></div>
+    <div class="card"><div class="num">${g.alertas_total}</div>alertas
+      (${g.alertas_criticos} críticos)</div>
+    <div class="card"><div class="num">${g.sites_online}/${g.sites_total}</div>
+      sites e serviços respondendo</div>
+    <div class="card"><div class="num">${dc.tickets.abertos??'—'}</div>
+      tickets abertos · Patroa ${dc.patroa.ativa?'🟢 ligada':'🔴 desligada'}</div>
+    <div class="card"><div class="num">${apk.erros.ultimas_24h}</div>
+      erros de APK nas últimas 24h</div>
+  </div>`;
+  h+=`<h3>🚨 Alertas</h3>`+((MON.alertas||[]).map(a=>`
+    <div class="card alerta ${esc(a.nivel)}-b">
+      <span class="tag ${esc(a.nivel)}">${esc(a.nivel.toUpperCase())}</span>
+      <b>${esc(a.titulo)}</b><br><span class="mut">${esc(a.detalhe)}</span>
+      ${a.acao_segura&&pode('ia.aprovar')?`<br><button class="acao" onclick="aprovarIA('${esc(a.acao_segura)}')">APROVAR AÇÃO SEGURA (${esc(a.acao_segura)})</button>`:''}
+    </div>`).join('')||'<div class="card">✅ Nenhum alerta agora.</div>');
+  h+=`<div class="grid">
+  <div class="card"><h3>🏙️ Servidor Brasília</h3>
+    <p>${dot(bsb.online)}${bsb.online?'Online':'Sem resposta'} · ${esc(bsb.detalhe)}</p>
+    <p class="mut">Ponte com o jogo: ${bsb.ponte_ligada?'🟢 ligada':'🟡 sem chave do host'} ·
+    memória ${esc(bsb.recursos?.memoria_mb??'—')} MB · CPU ${esc(bsb.recursos?.cpu??'—')}%</p>
+    <h3>👥 Jogadores online</h3>${tabelaJogadores(false)}</div>
+  <div class="card"><h3>🎮 Servidor RJ</h3>
+    <p>${dot(rj.online)}${rj.online?'Online':'Ainda não ligado'} · ${esc(rj.tipo)}</p>
+    <p class="mut">${esc(rj.detalhe)}</p>
+    <p class="mut">Configuração oficial publicada: ${rj.config_publicada?'✅ sim':'❌ não'} ·
+    endereço configurado: ${rj.endereco_configurado?'✅ sim':'❌ não'}</p></div>
+  </div>`;
+  h+=`<div class="grid">
+  <div class="card"><h3>📱 APK</h3>
+    <p>Versão oficial: <b>${esc(apk.versao_oficial??'—')}</b>
+    (código ${esc(apk.version_code??'—')}) · cache v${esc(apk.cache_versao??'—')} ·
+    dados v${esc(apk.dados_versao??'—')}</p>
+    <p class="mut">${esc(apk.detalhe)} · erros 24h: ${apk.erros.ultimas_24h} ·
+    7 dias: ${apk.erros.ultimos_7d}</p>
+    ${(apk.erros.recentes||[]).map(e=>`<p>⚠️ ${esc(e.aparelho)} · Android ${esc(e.android)}<br>
+      <span class="mut">${esc(e.causa)} · ${quando(e.quando)}</span></p>`).join('')||
+      '<p class="mut">Sem erros recentes registrados.</p>'}</div>
+  <div class="card"><h3>💬 Discord & Patroa</h3>
+    ${dc.servidores.map(s=>`<p>${dot(s.estado==='conectado')}<b>${esc(s.nome)}</b>:
+      ${s.membros??'—'} membros · ${s.online_aproximado??'—'} online aprox.<br>
+      <span class="mut">${esc(s.detalhe)}</span></p>`).join('')}
+    <p>🎫 Tickets: ${dc.tickets.abertos??'—'} abertos ·
+    ${dc.tickets.em_atendimento??'—'} em atendimento ·
+    ${dc.tickets.fechados??'—'} fechados ·
+    ${dc.tickets.parados_24h??'—'} parados +24h</p>
+    <p>👑 Patroa: ${dc.patroa.ativa?'🟢 ligada':'🔴 desligada'}
+    <span class="mut">${esc(dc.patroa.detalhe)}${dc.patroa.gateway?' · gateway '+esc(dc.patroa.gateway):''}</span></p>
+    ${(dc.tickets.recentes||[]).map(t=>`<p class="mut">🎫 #${esc(t.protocolo??t.id??'')} ${esc(t.tipo||'')} ·
+      ${esc(t.nick||'')} · ${esc(t.status||'')} · ${quando(t.criado_em)}</p>`).join('')}</div>
+  </div>`;
+  h+=`<div class="card"><h3>🌐 Sites e serviços</h3>
+    <table><tr><th>Serviço</th><th>Status</th><th>Tempo</th><th>Link</th></tr>
+    ${MON.sites.map(s=>`<tr><td><b>${esc(s.nome)}</b></td>
+      <td>${dot(s.online)}${s.online?'online':'sem resposta'} ${s.status_http?'('+s.status_http+')':''}</td>
+      <td>${s.ms} ms</td><td><a href="${esc(s.url)}" target="_blank" rel="noopener">abrir</a></td></tr>`).join('')}
+    </table></div>`;
+  const doa=eco.doacoes,dia=eco.diamantes,pro=eco.processos,con=eco.contas;
+  h+=`<div class="grid">
+  <div class="card"><h3>💜 Doações</h3>
+    <div class="num">${doa.total_centavos==null?'—':reais(doa.total_centavos)}</div>
+    <p class="mut">meta ${doa.meta_centavos==null?'—':reais(doa.meta_centavos)} ·
+    ${doa.confirmadas??'—'} confirmadas · ${doa.pendentes??'—'} pendentes</p>
+    ${(doa.recentes||[]).map(x=>`<p class="mut">${esc(x.codigo)} · ${esc(x.nick)} ·
+      ${reais(x.valor_centavos)} · ${esc(x.status)}</p>`).join('')}</div>
+  <div class="card"><h3>💎 Diamantes</h3>
+    <div class="num">${dia.saldo_total??'—'}</div>
+    <p class="mut">${dia.movimentos??'—'} movimentos ·
+    ${dia.pedidos_pendentes??'—'} pedidos pendentes de entrega</p>
+    ${(dia.recentes||[]).map(x=>`<p class="mut">${esc(x.nick)} (${esc(x.servidor)}):
+      ${x.delta>0?'+':''}${x.delta} · ${esc(x.motivo||'')}</p>`).join('')}</div>
+  <div class="card"><h3>⚖️ Processos</h3>
+    <div class="num">${pro.abertos??'—'}</div>
+    <p class="mut">abertos de ${pro.total??'—'} no total</p>
+    ${(pro.recentes||[]).map(x=>`<p class="mut">${esc(x.protocolo)} · ${esc(x.nick||'')} ·
+      ${esc(x.crime||'')} · ${esc(x.status||'')}</p>`).join('')}</div>
+  <div class="card"><h3>👤 Contas site ↔ APK</h3>
+    <div class="num">${con.total??'—'}</div>
+    <p class="mut">Brasília ${con.brasilia??'—'} · RJ ${con.rj??'—'} ·
+    APKs conectados ${con.sessoes_apk_ativas??'—'} ·
+    recuperações abertas ${con.recuperacoes_abertas??'—'}</p>
+    <p><a href="https://paulohernane.github.io/bless-brasil-site/conta.html" target="_blank" rel="noopener">Abrir Minha conta</a></p></div>
+  </div>
+  <p class="mut">⚠️ ${esc(MON.avisos_banco)}</p>`;
+  if(pode('cidade.acoes')){
+    h+=`<div class="card"><h3>✅ Ações seguras (com aprovação)</h3>
+      <p class="mut">Nada aqui roda sozinho: cada ação pede confirmação e fica na auditoria.</p>
+      <button class="acao sec" onclick="pedir('anuncio','', 'Texto do anúncio para a cidade:')">📣 Anunciar na cidade</button>
+      <button class="acao sec" onclick="acao('respawn_veiculos')">🚗 Respawnar veículos livres</button>
+      ${pode('sistema.reiniciar')?`<button class="acao perigo" onclick="acao('reiniciar_servidor')">🖥️ Reiniciar servidor Brasília</button>`:''}
+    </div>`;
+  }
+  return h;
+}
+function renderAdmin(){
+  if(!pode('admin.gerenciar'))return '<div class="card">🔒 Somente o fundador gerencia administradores.</div>';
+  const usuarios=(ADM&&ADM.usuarios)||[],sessoes=(ADM&&ADM.sessoes)||[],aud=(ADM&&ADM.auditoria)||[];
+  return `<h2>👑 Administração</h2>
+  <p class="mut">Contas com login próprio, papéis e permissões. Senha mínima de 6 caracteres,
+  guardada só como hash. Quem você criar entra com senha temporária e troca na primeira entrada.</p>
+  <div class="card"><h3>➕ Criar administrador</h3>
+    <div class="linha">
+      <input id="adm-login" placeholder="Login (sem espaço)">
+      <input id="adm-nome" placeholder="Nome">
+      <input id="adm-senha" type="password" placeholder="Senha temporária (mín. 6)">
+      <select id="adm-papel">
+        <option value="observador">Observador — só monitora</option>
+        <option value="moderador">Moderador — ações da cidade</option>
+        <option value="administrador">Administrador — punições e economia</option>
+        <option value="fundador">Fundador — tudo</option>
+      </select>
+    </div>
+    <button class="acao" onclick="criarAdmin()">CRIAR ADMINISTRADOR</button></div>
+  <div class="card"><h3>👥 Administradores (${usuarios.length})</h3>
+    <table><tr><th>Login</th><th>Papel</th><th>Status</th><th>Sessões</th><th>Último login</th><th>Ações</th></tr>
+    ${usuarios.map(u=>`<tr><td><b>${esc(u.login)}</b><br><span class="mut">${esc(u.nome)}</span></td>
+      <td>${esc(u.papel)}</td>
+      <td>${u.ativo?'<span class="tag ok-tag">ativo</span>':'<span class="tag critica">desativado</span>'}
+      ${u.senha_temporaria?'<br><span class="mut">senha temporária</span>':''}</td>
+      <td>${u.sessoes_ativas}</td><td>${quando(u.ultimo_login_em)}</td>
+      <td>
+        <button class="acao sec" onclick="alterarAdmin(${u.id},'papel')">Papel</button>
+        <button class="acao sec" onclick="alterarAdmin(${u.id},'ativo',${u.ativo?'false':'true'})">${u.ativo?'Desativar':'Ativar'}</button>
+        <button class="acao sec" onclick="resetAdmin(${u.id},'${esc(u.login)}')">Nova senha</button>
+        <button class="acao sec" onclick="revogarAdmin(${u.id})">Revogar sessões</button>
+      </td></tr>`).join('')}</table></div>
+  <div class="card"><h3>🔐 Minha senha</h3>
+    <div class="linha">
+      <input id="minha-atual" type="password" placeholder="Senha atual" autocomplete="current-password">
+      <input id="minha-nova" type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password">
+    </div>
+    <button class="acao" onclick="trocarMinhaSenha()">TROCAR MINHA SENHA</button>
+    <p class="mut">Outras sessões suas são desconectadas.</p></div>
+  <div class="card"><h3>🖥️ Sessões ativas (${sessoes.length})</h3>
+    ${sessoes.map(s=>`<p><b>${esc(s.login)}</b> · ${esc(s.papel)} ·
+      <span class="mut">desde ${quando(s.criado_em)} · expira ${quando(s.expira_em)} ·
+      sessão ${esc(s.sessao)}…</span></p>`).join('')||'<p class="mut">Nenhuma sessão ativa.</p>'}</div>
+  <div class="card"><h3>📜 Auditoria da administração</h3>
+    <pre>${esc(aud.map(a=>quando(a.hora)+' · '+a.ator+' · '+a.evento+' · '+a.detalhe).join('\n')||'Sem registros.')}</pre></div>`;
+}
+async function criarAdmin(){
+  try{const r=await api('/api/admin/usuarios/criar','POST',{
+      login:$('adm-login').value,nome:$('adm-nome').value,
+      senha:$('adm-senha').value,papel:$('adm-papel').value});
+    aviso('✅ Administrador '+r.usuario.login+' criado ('+r.usuario.papel+')');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function alterarAdmin(id,campo,valor){
+  let corpo={id};
+  if(campo==='papel'){
+    const papel=prompt('Novo papel: fundador, administrador, moderador ou observador','moderador');
+    if(!papel)return;corpo.papel=papel.trim().toLowerCase();
+  }else corpo.ativo=valor;
+  if(!confirm('Confirmar alteração deste administrador?'))return;
+  try{await api('/api/admin/usuarios/alterar','POST',corpo);
+    aviso('✅ Administrador atualizado');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function resetAdmin(id,login){
+  const nova=prompt('Nova senha temporária para '+login+' (mínimo 6):','');
+  if(!nova)return;
+  try{await api('/api/admin/usuarios/reset-senha','POST',{id,nova_senha:nova});
+    aviso('✅ Senha temporária definida; sessões revogadas');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function revogarAdmin(id){
+  if(!confirm('Revogar todas as sessões deste administrador?'))return;
+  try{const r=await api('/api/admin/sessoes/revogar','POST',{usuario_id:id});
+    aviso('✅ '+r.revogadas+' sessão(ões) revogadas');carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function trocarMinhaSenha(){
+  try{await api('/api/admin/minha-senha','POST',{
+      senha_atual:$('minha-atual').value,nova_senha:$('minha-nova').value});
+    $('minha-atual').value='';$('minha-nova').value='';
+    aviso('✅ Senha trocada');sessao()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+
 sessao();
 setInterval(()=>{if(D&&!$('app').classList.contains('oculto'))carregar()},30000);
 </script>

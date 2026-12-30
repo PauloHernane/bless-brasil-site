@@ -438,6 +438,9 @@ def ia_observar(info, ponte, sqlite_dados, log_txt):
 
 # ---------- Catalogo de categorias/opcoes do RP ----------
 CATEGORIAS = [
+    {"id": "monitor", "nome": "Monitoração Geral", "icone": "📡",
+     "descricao": "Cidade, APK, Discord, sites, servidores Brasília/RJ, "
+                  "doações, diamantes, processos, contas e alertas."},
     {"id": "visao", "nome": "Visao Geral", "icone": "🏙️",
      "descricao": "Players online, servidor, cidade e acontecimentos ao vivo."},
     {"id": "jogadores", "nome": "Jogadores Online", "icone": "👥",
@@ -464,6 +467,9 @@ CATEGORIAS = [
      "descricao": "Bugs e erros detectados, severidade e solucao segura com aprovacao."},
     {"id": "seguranca", "nome": "Seguranca & Auditoria", "icone": "🔐",
      "descricao": "Quem fez o que no painel, sessoes e travas de protecao."},
+    {"id": "administracao", "nome": "Administração", "icone": "👑",
+     "descricao": "Contas de administração, papéis, permissões e sessões "
+                  "(só fundador)."},
 ]
 
 
@@ -605,13 +611,62 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
-    def sessao(self):
+    def sessao(self, rotacionar_csrf=False):
         cookie = SimpleCookie(self.headers.get("Cookie", ""))
         token = cookie["sessao"].value if "sessao" in cookie else ""
+        if not token:
+            return None, None
+        try:
+            import admin_contas
+            auth = admin_contas.autenticar(
+                token, rotacionar_csrf=rotacionar_csrf)
+        except Exception:
+            auth = None
+        if auth:
+            return token, {
+                "usuario": auth["usuario"], "nome": auth["nome"],
+                "papel": auth["papel"],
+                "permissoes": auth["permissoes"],
+                "usuario_id": auth["usuario_id"],
+                "senha_temporaria": auth["senha_temporaria"],
+                "csrf": auth.get("csrf"), "expira": auth["expira_em"],
+                "admin_conta": True}
         s = sessoes.get(token)
         if s and s["expira"] > time.time():
+            s.setdefault("papel", "fundador")
+            s.setdefault("permissoes", ["*"])
+            s.setdefault("nome", s["usuario"])
             return token, s
         return None, None
+
+    def _csrf_ok(self, token, s):
+        enviado = self.headers.get("X-CSRF", "")
+        if s.get("admin_conta"):
+            try:
+                import admin_contas
+                return admin_contas.conferir_csrf(token, enviado)
+            except Exception:
+                return False
+        return hmac.compare_digest(enviado, s.get("csrf") or "")
+
+    def _pode(self, s, permissao):
+        perms = (s or {}).get("permissoes") or []
+        return "*" in perms or permissao in perms
+
+    def _cookie_sessao(self, token, max_age=28800):
+        seguro = "; Secure" if self.headers.get(
+            "X-Forwarded-Proto") == "https" else ""
+        return (f"sessao={token}; HttpOnly; SameSite=Strict; "
+                f"Path=/{seguro}; Max-Age={max_age}")
+
+    def _responder_login(self, resultado):
+        token = resultado.pop("_sessao_token")
+        corpo = {"ok": True, "csrf": resultado.get("csrf"),
+                 "usuario": resultado.get("usuario")}
+        return self.responder(
+            200, corpo,
+            extras={"Set-Cookie": self._cookie_sessao(token),
+                    "Cache-Control": "no-store"})
 
     def corpo_json(self):
         n = int(self.headers.get("Content-Length", 0))
@@ -744,6 +799,9 @@ class Handler(BaseHTTPRequestHandler):
                 "doacoes_confirmadas": True,
                 "diamantes": True, "mecanica": True, "banker": True,
                 "contas_jogador": True, "conta_site_apk": True,
+                "painel_monitoracao_geral": True,
+                "admin_contas_primeiro_acesso": True,
+                "admin_papeis_permissoes": True,
                 "conta_pareamento_apk": True,
                 "tablet": True, "ticket_categorias": True,
                 "ticket_avaliacao": True,
@@ -1043,27 +1101,72 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, dados, extras={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "no-store"})
-        if rota in ("/", "/index.html"):
+        if rota in ("/", "/index.html", "/admin", "/monitor"):
             arq = STATIC / "index.html"
-            return self.responder(200, arq.read_bytes(), "text/html")
+            return self.responder(200, arq.read_bytes(), "text/html",
+                                  extras={"Cache-Control": "no-store"})
+        if rota == "/api/admin/estado":
+            import admin_contas
+            try:
+                estado = admin_contas.estado_setup()
+            except Exception:
+                estado = {"configurado": False,
+                          "setup_disponivel": False}
+            estado["login_legado_disponivel"] = bool(SENHA_HASH or DEMO)
+            return self.responder(200, estado,
+                                  extras={"Cache-Control": "no-store"})
         if rota == "/api/sessao":
-            _, s = self.sessao()
-            return self.responder(200, {"logado": bool(s),
-                                        "usuario": s["usuario"] if s else None,
-                                        "csrf": s["csrf"] if s else None,
-                                        "demo": DEMO})
+            _, s = self.sessao(rotacionar_csrf=True)
+            return self.responder(200, {
+                "logado": bool(s),
+                "usuario": s["usuario"] if s else None,
+                "nome": s.get("nome") if s else None,
+                "papel": s.get("papel") if s else None,
+                "permissoes": s.get("permissoes") if s else [],
+                "senha_temporaria": bool(
+                    s.get("senha_temporaria")) if s else False,
+                "csrf": s.get("csrf") if s else None,
+                "demo": DEMO},
+                extras={"Cache-Control": "no-store"})
         token, s = self.sessao()
         if not s:
             return self.responder(401, {"erro": "faca login"})
+        if rota == "/api/monitor-geral":
+            if not self._pode(s, "monitor.ver"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import monitor_geral
+            return self.responder(
+                200, monitor_geral.coletar(resumo()),
+                extras={"Cache-Control": "no-store"})
+        if rota == "/api/admin/usuarios":
+            if not self._pode(s, "admin.gerenciar"):
+                return self.responder(
+                    403, {"erro": "somente o fundador gerencia "
+                                 "administradores"})
+            import admin_contas
+            return self.responder(200, {
+                "usuarios": admin_contas.listar_usuarios(),
+                "sessoes": admin_contas.listar_sessoes(),
+                "auditoria": admin_contas.auditoria(50)},
+                extras={"Cache-Control": "no-store"})
         if rota == "/api/resumo":
             return self.responder(200, resumo())
         if rota == "/api/recrutamento":
+            if not self._pode(s, "recrutamento.gerenciar"):
+                return self.responder(403, {"erro": "sem permissao"})
             import discord_painel
             return self.responder(200, {
                 "organizacoes": discord_painel.recrutamento_status(),
                 "bot_token_configurado": bool(discord_painel.BOT_TOKEN),
                 "intervalo_min": discord_painel.RECRUTAMENTO_INTERVALO_SEG // 60})
         if rota == "/api/streamers":
+            if dados.get("acao") == "pagar_comissao" and not self._pode(
+                    s, "streamers.pagar"):
+                return self.responder(
+                    403, {"erro": "somente o fundador marca comissao "
+                                 "como paga"})
+            if not self._pode(s, "cidade.acoes"):
+                return self.responder(403, {"erro": "sem permissao"})
             import discord_painel
             return self.responder(200, discord_painel.streamers_status())
         if rota == "/api/ponto":
@@ -1076,6 +1179,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, bate_ponto.relatorio(
                 periodo=periodo, org_id=org))
         if rota == "/api/auditoria":
+            if not self._pode(s, "auditoria.ver"):
+                return self.responder(403, {"erro": "sem permissao"})
             linhas = []
             arq = STATE / "auditoria.jsonl"
             if arq.exists():
@@ -1800,6 +1905,22 @@ class Handler(BaseHTTPRequestHandler):
                   f"{int((time.time() - inicio) * 1000)}ms", flush=True)
             return self.responder(200, resultado)
         dados = self.corpo_json()
+        if rota == "/api/admin/setup":
+            import admin_contas
+            try:
+                resultado = admin_contas.criar_fundador(
+                    dados.get("login"), dados.get("nome"),
+                    dados.get("senha"), dados.get("codigo"),
+                    self.client_address[0])
+            except admin_contas.ErroAdmin as exc:
+                extras = {}
+                if exc.retry_after:
+                    extras["Retry-After"] = str(exc.retry_after)
+                return self.responder(exc.status, {"erro": exc.mensagem},
+                                      extras=extras)
+            auditoria("admin_setup_fundador",
+                      resultado["usuario"]["login"])
+            return self._responder_login(resultado)
         if rota == "/api/login":
             ip = self.client_address[0]
             agora = time.time()
@@ -1809,6 +1930,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(429, {"erro": "muitas tentativas; espere 15 minutos"})
             usuario = str(dados.get("usuario", ""))
             senha = str(dados.get("senha", ""))
+            # 1) Conta de administracao criada no painel (admin_contas).
+            try:
+                import admin_contas
+                resultado = admin_contas.login(
+                    usuario, senha, self.client_address[0])
+                auditoria("login_ok", usuario)
+                return self._responder_login(resultado)
+            except Exception:
+                pass
+            # 2) Login legado por variavel de ambiente (reserva).
             if hmac.compare_digest(usuario, USUARIO) and conferir_senha(senha) and (SENHA_HASH or DEMO):
                 token = secrets.token_urlsafe(32)
                 sessoes[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(24),
@@ -1818,7 +1949,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 seguro = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
                 self.send_header("Set-Cookie",
-                                 f"sessao={token}; HttpOnly; SameSite=Strict; Path=/{seguro}; Max-Age=28800")
+                                 self._cookie_sessao(token))
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(corpo)))
                 self.end_headers(); self.wfile.write(corpo)
@@ -1829,8 +1960,61 @@ class Handler(BaseHTTPRequestHandler):
         token, s = self.sessao()
         if not s:
             return self.responder(401, {"erro": "faca login"})
-        if not hmac.compare_digest(self.headers.get("X-CSRF", ""), s["csrf"]):
+        if not self._csrf_ok(token, s):
             return self.responder(403, {"erro": "token CSRF invalido; recarregue a pagina"})
+        if rota.startswith("/api/admin/"):
+            import admin_contas
+            try:
+                if rota == "/api/admin/minha-senha":
+                    if not s.get("admin_conta"):
+                        return self.responder(400, {
+                            "erro": "login legado: troque a senha nas "
+                                    "variaveis do Render"})
+                    return self.responder(200, admin_contas.trocar_minha_senha(
+                        s["usuario_id"], dados.get("senha_atual"),
+                        dados.get("nova_senha"), token))
+                if not self._pode(s, "admin.gerenciar"):
+                    return self.responder(
+                        403, {"erro": "somente o fundador gerencia "
+                                     "administradores"})
+                if rota == "/api/admin/usuarios/criar":
+                    novo = admin_contas.criar_usuario(
+                        s["usuario"], dados.get("login"),
+                        dados.get("nome"), dados.get("senha"),
+                        dados.get("papel", "observador"))
+                    auditoria("admin_usuario_criado", novo["login"])
+                    return self.responder(200, {"ok": True,
+                                                "usuario": novo})
+                if rota == "/api/admin/usuarios/alterar":
+                    alterado = admin_contas.alterar_usuario(
+                        s["usuario"], dados.get("id"),
+                        papel=dados.get("papel"),
+                        ativo=dados.get("ativo"),
+                        nome=dados.get("nome"))
+                    auditoria("admin_usuario_alterado",
+                              alterado["login"])
+                    return self.responder(200, {"ok": True,
+                                                "usuario": alterado})
+                if rota == "/api/admin/usuarios/reset-senha":
+                    resultado = admin_contas.resetar_senha(
+                        s["usuario"], dados.get("id"),
+                        dados.get("nova_senha"))
+                    auditoria("admin_senha_resetada",
+                              resultado["login"])
+                    return self.responder(200, resultado)
+                if rota == "/api/admin/sessoes/revogar":
+                    resultado = admin_contas.revogar_sessoes(
+                        s["usuario"], dados.get("usuario_id"),
+                        manter_token=token
+                        if dados.get("usuario_id") == s.get("usuario_id")
+                        else "")
+                    auditoria("admin_sessoes_revogadas",
+                              str(dados.get("usuario_id")))
+                    return self.responder(200, resultado)
+            except admin_contas.ErroAdmin as exc:
+                return self.responder(exc.status,
+                                      {"erro": exc.mensagem})
+            return self.responder(404, {"erro": "nao encontrado"})
         if rota == "/api/recrutamento":
             import discord_painel
             try:
@@ -1866,10 +2050,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(400, {"erro": "acao invalida"})
         if rota == "/api/logout":
             sessoes.pop(token, None)
+            if s.get("admin_conta"):
+                try:
+                    import admin_contas
+                    admin_contas.logout(token)
+                except Exception:
+                    pass
             auditoria("logout", s["usuario"])
-            return self.responder(200, {"ok": True})
+            return self.responder(
+                200, {"ok": True},
+                extras={"Set-Cookie": self._cookie_sessao("", 0)})
         if rota == "/api/acao":
             acao = str(dados.get("acao", ""))
+            if acao == "reiniciar_servidor":
+                permissao = "sistema.reiniciar"
+            elif acao in ("dar_dinheiro", "dar_coins", "dar_diamantes",
+                          "set_level", "set_admin"):
+                permissao = "economia.gerenciar"
+            elif acao in ACOES_PERIGOSAS:
+                permissao = "cidade.perigosas"
+            else:
+                permissao = "cidade.acoes"
+            if not self._pode(s, permissao):
+                return self.responder(
+                    403, {"erro": "seu papel nao permite esta acao; "
+                                 "peca aprovacao ao fundador"})
             if acao in ACOES_PERIGOSAS and dados.get("confirmar") is not True:
                 return self.responder(400, {"erro": "acao perigosa exige confirmacao"})
             try:
@@ -1881,6 +2086,12 @@ class Handler(BaseHTTPRequestHandler):
                 auditoria("acao_erro", f"{acao} {type(e).__name__}")
                 return self.responder(502, {"erro": "falha na ponte com o servidor; tente de novo"})
         if rota == "/api/ia/aprovar":
+            if not self._pode(s, "ia.aprovar"):
+                return self.responder(403, {"erro": "sem permissao"})
+            if dados.get("acao_segura") == "reiniciar_servidor" \
+                    and not self._pode(s, "sistema.reiniciar"):
+                return self.responder(
+                    403, {"erro": "reiniciar e somente do fundador"})
             # aprovacao de solucao sugerida pela IA observadora
             acao = str(dados.get("acao_segura", ""))
             alvo = str(dados.get("alvo", ""))
@@ -1899,7 +2110,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     if not SENHA_HASH and not DEMO:
-        print("AVISO: defina PAINEL_SENHA_HASH (senha escolhida em texto ou hash) ou PAINEL_DEMO=1")
+        print("AVISO: login legado desligado; primeiro acesso do "
+              "fundador pela tela do painel com codigo no canal "
+              "privado do Discord ou ADMIN_SETUP_CODIGO no Render")
     print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
           f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
     def iniciar_background():

@@ -6,76 +6,111 @@
 <title>Bless Brasil | Site Oficial</title>
 <meta name="description" content="Bless Brasil: roleplay brasileiro no celular, servidor Brasília. Baixe o APK oficial, entre nos Discords, conheça as 18 organizações, Bless News e Jornal News.">
 <style>
-:root{--bg:#0a0906;--bg2:#12100a;--card:#171410;--card2:#1d1912;--line:#3a2f1a;--gold:#d4af37;--gold2:#f5d76e;--txt:#f5efe0;--mut:#b8ab8d;--ok:#4ade80}
+:root{--bg:#0d0618;--bg2:#150a28;--card:rgba(32,16,58,.82);--card2:rgba(46,22,84,.9);
+--line:rgba(245,197,66,.28);--line2:rgba(168,85,247,.45);--gold:#f5c542;--gold2:#ffe08a;
+--violet:#8b5cf6;--violet2:#c084fc;--txt:#f7f2ff;--mut:#c9b8e8;--ok:#4ade80;--warn:#fbbf24;--bad:#fb7185}
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.55}
+body{background:
+ radial-gradient(1000px 520px at 85% -10%,rgba(124,58,237,.5),transparent 60%),
+ radial-gradient(800px 460px at -10% 30%,rgba(245,197,66,.14),transparent 55%),
+ linear-gradient(180deg,#120826,var(--bg) 40%,#09040f);
+ color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.55}
 a{color:var(--gold2);text-decoration:none}
 img{max-width:100%;display:block}
-.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
-header{position:sticky;top:0;z-index:50;background:rgba(10,9,6,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.nav{display:flex;align-items:center;gap:16px;padding:12px 0;flex-wrap:wrap}
-.logo{font-weight:900;letter-spacing:2px;font-size:20px;color:#fff}
-.logo span{color:var(--gold)}
-.logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--mut);font-weight:600}
-nav{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
-nav a{color:var(--txt)}
-nav a:hover{color:var(--gold2)}
-.btn{display:inline-block;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1405;font-weight:800;padding:13px 24px;border-radius:10px;border:1px solid #8a6d1f;box-shadow:0 4px 18px rgba(212,175,55,.25)}
-.btn:hover{filter:brightness(1.07)}
-.btn.alt{background:transparent;color:var(--gold2);border:1px solid var(--gold);box-shadow:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:50;background:rgba(13,6,24,.88);backdrop-filter:blur(14px);
+ border-bottom:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.nav{display:flex;align-items:center;gap:14px;padding:12px 0;flex-wrap:wrap}
+.logo{font-weight:950;letter-spacing:2px;font-size:21px;color:#fff;text-shadow:0 2px 18px rgba(139,92,246,.8)}
+.logo span{background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--mut);font-weight:700}
+nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;font-size:14px}
+nav a{color:var(--txt);padding:8px 11px;border-radius:999px;border:1px solid transparent;font-weight:650}
+nav a:hover{border-color:var(--line2);background:rgba(124,58,237,.22);color:#fff}
+nav a.destaque{border-color:var(--line);background:linear-gradient(180deg,rgba(245,197,66,.22),rgba(245,197,66,.08));color:var(--gold2)}
+nav a.admin{border-color:var(--line2);background:linear-gradient(180deg,rgba(168,85,247,.35),rgba(124,58,237,.15));color:#fff}
+.btn{display:inline-block;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241300;font-weight:900;
+ padding:13px 24px;border-radius:12px;border:1px solid #a97b12;box-shadow:0 8px 28px rgba(245,197,66,.35)}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.alt{background:linear-gradient(180deg,rgba(168,85,247,.35),rgba(124,58,237,.18));color:#fff;border:1px solid var(--line2);box-shadow:0 8px 28px rgba(124,58,237,.35)}
 .btn.small{padding:9px 16px;font-size:14px}
-.hero{position:relative;padding:72px 0 56px;background:linear-gradient(180deg,rgba(10,9,6,.55),rgba(10,9,6,.94)),url('fotos/capa-servidor-1.jpg') center/cover}
-.hero .kicker{color:var(--gold2);letter-spacing:4px;font-weight:700;font-size:13px;text-transform:uppercase}
-.hero h1{font-size:clamp(42px,8vw,76px);line-height:1.02;font-weight:900;letter-spacing:1px;margin:10px 0}
-.hero h1 span{color:var(--gold)}
-.hero p.lead{max-width:640px;color:#e8dfc8;font-size:18px}
+.hero{position:relative;padding:84px 0 64px;background:
+ linear-gradient(180deg,rgba(13,6,24,.35),rgba(13,6,24,.88) 78%,var(--bg)),
+ linear-gradient(100deg,rgba(76,29,149,.55),transparent 55%),
+ url('fotos/capa-servidor-1.jpg') center/cover}
+.hero .kicker{color:var(--gold2);letter-spacing:4px;font-weight:800;font-size:13px;text-transform:uppercase}
+.hero h1{font-size:clamp(44px,8vw,80px);line-height:1.0;font-weight:950;letter-spacing:1px;margin:10px 0;
+ text-shadow:0 6px 40px rgba(0,0,0,.8)}
+.hero h1 span{background:linear-gradient(90deg,var(--gold),var(--gold2),var(--violet2));
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{max-width:660px;color:#efe7ff;font-size:18px;text-shadow:0 2px 14px rgba(0,0,0,.8)}
 .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
 .pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
-.pill{border:1px solid var(--line);background:rgba(23,20,16,.85);color:var(--mut);padding:6px 12px;border-radius:999px;font-size:13px}
+.pill{border:1px solid var(--line2);background:rgba(21,10,40,.82);color:var(--mut);padding:6px 12px;border-radius:999px;font-size:13px}
 .pill b{color:var(--gold2)}
 section{padding:52px 0}
-section.alt{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-h2{font-size:clamp(26px,4vw,36px);font-weight:900}
-h2 span{color:var(--gold)}
-.sub{color:var(--mut);margin:6px 0 26px;max-width:680px}
+section.alt{background:linear-gradient(180deg,rgba(46,22,84,.35),rgba(21,10,40,.2));
+ border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+h2{font-size:clamp(26px,4vw,38px);font-weight:950}
+h2 span{background:linear-gradient(90deg,var(--gold),var(--violet2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:6px 0 26px;max-width:700px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card,.step,.org{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line2);
+ border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+.card:hover,.org:hover{border-color:var(--line);transform:translateY(-2px)}
+.card,.org{transition:transform .15s ease,border-color .15s ease}
 .card h3{margin:8px 0 6px;font-size:18px}
-.card p{color:var(--mut);font-size:15px}
-.tag{display:inline-block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#1a1405;background:var(--gold);font-weight:800;padding:3px 9px;border-radius:999px}
-.ico{font-size:30px}
+.card p,.org p,.step p{color:var(--mut);font-size:15px}
+.tag{display:inline-block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#241300;
+ background:linear-gradient(90deg,var(--gold),var(--gold2));font-weight:900;padding:3px 9px;border-radius:999px}
+.ico{font-size:30px;filter:drop-shadow(0 4px 12px rgba(168,85,247,.7))}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;counter-reset:passo}
-.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-.step::before{counter-increment:passo;content:counter(passo);display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:var(--gold);color:#1a1405;font-weight:900;font-size:18px;margin-bottom:12px}
-.step h3{margin-bottom:6px}.step p{color:var(--mut);font-size:15px}
+.step::before{counter-increment:passo;content:counter(passo);display:flex;align-items:center;justify-content:center;
+ width:38px;height:38px;border-radius:50%;background:linear-gradient(180deg,var(--gold2),var(--gold));
+ color:#241300;font-weight:950;font-size:18px;margin-bottom:12px;box-shadow:0 6px 20px rgba(245,197,66,.4)}
+.step h3{margin-bottom:6px}
 .galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.galeria figure{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
-.galeria img{width:100%;height:190px;object-fit:cover}
+.galeria figure{border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:var(--card);
+ box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.galeria img{width:100%;height:190px;object-fit:cover;filter:saturate(1.15) contrast(1.05)}
 .galeria figcaption{padding:10px 14px;color:var(--mut);font-size:14px}
 .orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.org{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 .org h3{font-size:17px;margin:6px 0 4px}
-.org p{color:var(--mut);font-size:14px}
-.meta{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--gold);border-radius:16px;padding:28px;text-align:center}
-.meta .valor{font-size:44px;font-weight:900;color:var(--gold2)}
-.barra{height:14px;background:#2a2317;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:16px auto;max-width:560px}
-.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2))}
-footer{border-top:1px solid var(--line);padding:36px 0 28px;background:#070605}
+.meta{background:linear-gradient(180deg,rgba(76,29,149,.55),rgba(32,16,58,.9));border:1px solid var(--gold);
+ border-radius:20px;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(124,58,237,.35)}
+.meta .valor{font-size:46px;font-weight:950;color:var(--gold2);text-shadow:0 4px 24px rgba(245,197,66,.5)}
+.barra{height:14px;background:#1c0f38;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:16px auto;max-width:560px}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--gold))}
+footer{border-top:1px solid var(--line);padding:36px 0 28px;background:rgba(9,4,15,.9)}
 .foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px}
 footer h4{color:var(--gold2);margin-bottom:10px}
 footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
-.copy{color:#7d7259;font-size:13px;margin-top:26px;text-align:center}
-@media(max-width:640px){nav{display:none}.hero{padding:48px 0 40px}}
+footer a:hover{color:#fff}
+.copy{color:#8f7bb8;font-size:13px;margin-top:26px;text-align:center}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--warn);margin-right:6px}
+.status-dot.ok{background:var(--ok);box-shadow:0 0 12px rgba(74,222,128,.9)}
+.status-dot.bad{background:var(--bad);box-shadow:0 0 12px rgba(251,113,133,.9)}
+input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!important}
+@media(max-width:760px){
+ nav{order:3;width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ nav::-webkit-scrollbar{display:none}
+ nav a{flex:0 0 auto;font-size:13px;padding:8px 10px}
+ .hero{padding:52px 0 44px}
+}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
 <a class="logo" href="#">BLESS <span>BRASIL</span><small>BRASÍLIA · ROLEPLAY</small></a>
 <nav>
-<a href="#download">Download</a><a href="#como-entrar">Como entrar</a><a href="#noticias">Notícias</a>
-<a href="#organizacoes">Organizações</a><a href="#doacoes">Doações</a><a href="conta.html">Minha conta</a><a href="painel.html">Painel</a>
+<a href="#download">Download</a><a href="#como-entrar">Como entrar</a><a href="#servidores">Servidores</a>
+<a class="destaque" href="conta.html">👤 Minha conta</a>
+<a class="destaque" href="painel.html">📡 Monitoração</a>
+<a class="admin" href="admin.html">👑 Administração</a>
+<a href="#noticias">Notícias</a><a href="#organizacoes">Organizações</a><a href="#doacoes">Doações</a>
 <a href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Fórum</a>
 <a href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord</a>
 </nav>
@@ -110,6 +145,31 @@ footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
 <div class="card"><span class="tag">Discord</span><h3>Principal</h3><p>Comunidade, avisos, loja e conversa da cidade.</p><p style="margin-top:12px"><a class="btn small" href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Entrar</a></p></div>
 <div class="card"><span class="tag">Discord</span><h3>Organizações</h3><p>Recrutamento e vida interna das 18 organizações.</p><p style="margin-top:12px"><a class="btn small" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Entrar</a></p></div>
 <div class="card"><span class="tag">Discord</span><h3>Tickets</h3><p>Suporte, denúncias e atendimento da equipe.</p><p style="margin-top:12px"><a class="btn small" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Entrar</a></p></div>
+</div>
+</div></section>
+
+
+<section id="servidores"><div class="wrap">
+<h2>Servidores &amp; <span>sua conta</span></h2>
+<p class="sub">Dois servidores, uma conta só: crie sua conta no site, conecte o APK com um código curto e acompanhe a cidade pelo painel de monitoração.</p>
+<div class="grid">
+<div class="card"><span class="tag">Servidor Brasília</span><h3>🏙️ Brasília — SA-MP / open.mp</h3>
+<p><span class="status-dot" id="dot-brasilia"></span><span id="status-brasilia">Verificando status…</span></p>
+<p style="margin-top:10px">Cidade principal: 18 organizações, empregos, empresas, justiça e eventos.</p>
+<p style="margin-top:12px"><a class="btn small" href="#download">Baixar APK</a>
+<a class="btn small alt" href="painel.html">Ver monitoração</a></p></div>
+<div class="card"><span class="tag">Servidor RJ</span><h3>🎮 RJ — jogo próprio</h3>
+<p><span class="status-dot" id="dot-rj"></span><span id="status-rj">Verificando status…</span></p>
+<p style="margin-top:10px">Jogo próprio Bless Brasil: entre online com amigos ou offline sozinho, sem digitar endereço.</p>
+<p style="margin-top:12px"><a class="btn small" href="conta.html">Criar conta</a>
+<a class="btn small alt" href="painel.html">Ver monitoração</a></p></div>
+<div class="card"><span class="tag">Conta única</span><h3>👤 Minha conta</h3>
+<p>Mesma conta no site e no APK: diamantes, processos, tickets e servidores Brasília e RJ. Senha mínima de 6 caracteres e nunca vai para o APK.</p>
+<p style="margin-top:12px"><a class="btn small" href="conta.html">Entrar na minha conta</a></p></div>
+<div class="card"><span class="tag">Administração</span><h3>📡 Monitoração geral</h3>
+<p>Cidade, APK, Discord, sites, doações e alertas em um painel só, protegido por login da administração.</p>
+<p style="margin-top:12px"><a class="btn small alt" href="painel.html">Monitoração pública</a>
+<a class="btn small" href="admin.html">👑 Área da administração</a></p></div>
 </div>
 </div></section>
 
@@ -191,14 +251,14 @@ footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
 <div class="card"><div class="ico">▶️</div><h3>YouTube</h3><p>@BLESSBRASILBRASILOFICIAL — vídeos e lives da cidade. Inscreva-se e ative o sininho.</p><p style="margin-top:12px"><a class="btn small" href="https://youtube.com/@BLESSBRASILBRASILOFICIAL" target="_blank" rel="noopener">Assistir</a></p></div>
 <div class="card"><div class="ico">🎵</div><h3>TikTok</h3><p>@dggamesbrasiloficia — cortes, momentos e novidades rápidas do Bless.</p><p style="margin-top:12px"><a class="btn small" href="https://www.tiktok.com/@dggamesbrasiloficia" target="_blank" rel="noopener">Seguir</a></p></div>
 <div class="card"><div class="ico">💬</div><h3>Fórum oficial</h3><p>Regras, guias, recrutamento e discussões da comunidade.</p><p style="margin-top:12px"><a class="btn small" href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Abrir fórum</a></p></div>
-<div class="card"><div class="ico">📊</div><h3>Painel / Monitor</h3><p>Status do servidor, APK, Discords e sistemas da cidade.</p><p style="margin-top:12px"><a class="btn small alt" href="painel.html">Ver painel</a></p></div>
+<div class="card"><div class="ico">📊</div><h3>Painel / Monitor</h3><p>Status do servidor, APK, Discords e sistemas da cidade.</p><p style="margin-top:12px"><a class="btn small alt" href="painel.html">📡 Ver monitoração</a><a class="btn small" href="admin.html">👑 Administração</a></p></div>
 </div>
 </div></section>
 
 <footer><div class="wrap">
 <div class="foot">
 <div><a class="logo" href="#">BLESS <span>BRASIL</span></a><p style="color:var(--mut);margin-top:10px;font-size:15px">Roleplay brasileiro no celular, feito pela comunidade. Servidor: Brasília.</p></div>
-<div><h4>Jogo</h4><a href="https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk">Download APK 1.4.4</a><a href="#como-entrar">Como entrar</a><a href="#organizacoes">Organizações</a><a href="painel.html">Painel / Monitor</a></div>
+<div><h4>Jogo</h4><a href="https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk">Download APK 1.4.4</a><a href="#como-entrar">Como entrar</a><a href="#organizacoes">Organizações</a><a href="conta.html">Minha conta</a><a href="painel.html">Monitoração</a><a href="admin.html">Administração</a></div>
 <div><h4>Comunidade</h4><a href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord Principal</a><a href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a><a href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a><a href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Fórum oficial</a></div>
 <div><h4>Redes e jornal</h4><a href="https://youtube.com/@BLESSBRASILBRASILOFICIAL" target="_blank" rel="noopener">YouTube</a><a href="https://www.tiktok.com/@dggamesbrasiloficia" target="_blank" rel="noopener">TikTok</a><a href="#noticias">Bless News / Jornal News</a><a href="#doacoes">Doações</a></div>
 </div>
@@ -227,6 +287,25 @@ footer a{display:block;color:var(--mut);margin:6px 0;font-size:15px}
   q.addEventListener('keydown',function(e){if(e.key==='Enter')carregar();});
   sel.addEventListener('change',carregar);
   carregar();
+})();
+</script>
+
+<script>
+(function(){
+  function marca(dotId,txtId,ok,texto){
+    var d=document.getElementById(dotId),t=document.getElementById(txtId);
+    if(!d||!t)return; d.className='status-dot '+(ok?'ok':'bad'); t.textContent=texto;
+  }
+  fetch('https://bless-brasil-painel-admin.onrender.com/health',{cache:'no-store'})
+    .then(function(r){marca('dot-brasilia','status-brasilia',r.ok,
+      r.ok?'Painel e sistemas respondendo — veja jogadores na monitoração':'Sem resposta agora; pode estar acordando');})
+    .catch(function(){marca('dot-brasilia','status-brasilia',false,'Sem resposta agora; veja a monitoração');});
+  fetch('servidor-godot.json',{cache:'no-store'}).then(function(r){return r.json();})
+    .then(function(c){
+      var on=!!(c&&c.online&&c.endereco);
+      marca('dot-rj','status-rj',on,on?('Online'+(c.jogadores!=null?' · '+c.jogadores+' jogador(es)':'')):
+        'Ainda não ligado para todos — offline já funciona no APK');
+    }).catch(function(){marca('dot-rj','status-rj',false,'Status indisponível agora');});
 })();
 </script>
 </body>
