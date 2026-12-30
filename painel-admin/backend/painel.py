@@ -656,6 +656,27 @@ class Handler(BaseHTTPRequestHandler):
         perms = (s or {}).get("permissoes") or []
         return "*" in perms or permissao in perms
 
+    def _manutencao_bloqueia(self, rota):
+        """Interruptor do fundador: desligado so se ele apertar.
+
+        Desligado = jogadores/publico recebem manutencao; o fundador
+        continua entrando (login, sessao, interruptor e health livres)
+        para religar quando quiser.
+        """
+        liberadas = ("/health", "/", "/index.html", "/admin", "/monitor",
+                     "/api/login", "/api/logout", "/api/admin/setup",
+                     "/api/admin/estado", "/api/sessao")
+        if rota in liberadas or rota.startswith("/api/sistema/"):
+            return False
+        try:
+            import persistencia
+            if not persistencia.sistema_desligado():
+                return False
+        except Exception:
+            return False
+        _token, s = self.sessao()
+        return not (s and s.get("papel") == "fundador")
+
     def _cookie_sessao(self, token, max_age=28800):
         seguro = "; Secure" if self.headers.get(
             "X-Forwarded-Proto") == "https" else ""
@@ -749,6 +770,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         rota = urlparse(self.path).path
+        if self._manutencao_bloqueia(rota):
+            return self.responder(503, {
+                "erro": "sistema em manutencao pelo fundador",
+                "manutencao": True})
         if rota in ("/conta/sessao", "/conta/perfil", "/conta/apk/sessao") \
                 or rota.startswith("/conta/forum/"):
             import contas_jogador
@@ -840,6 +865,9 @@ class Handler(BaseHTTPRequestHandler):
                 "admin_contas_primeiro_acesso": True,
                 "admin_papeis_permissoes": True,
                 "liberacao_contas_painel": True,
+                "persistencia_backup": True,
+                "sistema_so_desliga_fundador": True,
+                "senhas_salvas_backup": True,
                 "novos_admins_so_administracao_alta": True,
                 "player_conta_site_acesso_direto": True,
                 "conta_pareamento_apk": True,
@@ -1173,6 +1201,11 @@ class Handler(BaseHTTPRequestHandler):
         token, s = self.sessao()
         if not s:
             return self.responder(401, {"erro": "faca login"})
+        if rota == "/api/sistema/status":
+            import persistencia
+            return self.responder(
+                200, persistencia.status(),
+                extras={"Cache-Control": "no-store"})
         if rota == "/api/monitor-geral":
             if not self._pode(s, "monitor.ver"):
                 return self.responder(403, {"erro": "sem permissao"})
@@ -1273,6 +1306,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
+        if self._manutencao_bloqueia(rota):
+            return self.responder(503, {
+                "erro": "sistema em manutencao pelo fundador",
+                "manutencao": True})
         if rota.startswith("/conta/") or rota in (
                 "/staff/conta/recuperacao/codigo", "/staff/conta/papel"):
             import contas_jogador
@@ -2132,6 +2169,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(401, {"erro": "faca login"})
         if not self._csrf_ok(token, s):
             return self.responder(403, {"erro": "token CSRF invalido; recarregue a pagina"})
+        if rota in ("/api/sistema/manutencao", "/api/sistema/backup"):
+            if s.get("papel") != "fundador":
+                return self.responder(403, {
+                    "erro": "somente o fundador liga/desliga o sistema"})
+            import persistencia
+            if rota == "/api/sistema/backup":
+                try:
+                    resultado = persistencia.enviar_backup("manual")
+                except Exception as exc:
+                    return self.responder(502, {
+                        "erro": f"backup falhou: {type(exc).__name__}"})
+                auditoria("backup_manual", s["usuario"])
+                return self.responder(200, resultado)
+            estado = persistencia.manutencao_definir(
+                bool(dados.get("desligado")), s["usuario"],
+                dados.get("motivo", ""))
+            auditoria("sistema_manutencao",
+                      f"{s['usuario']} desligado={estado['desligado']}")
+            try:
+                persistencia.enviar_backup("manutencao")
+            except Exception:
+                pass
+            return self.responder(200, {"ok": True, "manutencao": estado})
         if rota.startswith("/api/contas/"):
             if not self._pode(s, "contas.gerenciar"):
                 return self.responder(
@@ -2369,6 +2429,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    try:
+        import persistencia
+        persistencia.restaurar_se_preciso()
+        persistencia.iniciar_agendador()
+    except Exception as exc:
+        print(f"AVISO persistencia nao iniciou: {type(exc).__name__}",
+              flush=True)
     if not SENHA_HASH and not DEMO:
         print("AVISO: login legado desligado; primeiro acesso do "
               "fundador pela tela do painel com codigo no canal "

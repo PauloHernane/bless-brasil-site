@@ -265,19 +265,23 @@ def _postar_codigo_discord(codigo):
              or CANAL_SETUP_PADRAO)
     if not token or not canal:
         return False
-    texto = (
-        "🔐 **Primeiro acesso ao Painel de Monitoração Bless Brasil**\n"
-        "Paulo, use este código **uma única vez** na tela "
-        "“Criar meu acesso de administração” do painel para criar "
-        "seu login e sua senha:\n"
+    dono = os.environ.get("DISCORD_OWNER_ID", "").strip()
+    texto = ((f"<@{dono}> " if dono else "") +
+        "🔐 **Código de ativação novo do Painel Bless Brasil**\n"
+        "Paulo, este é o código **mais recente** (os anteriores não "
+        "valem). Use **uma única vez** na tela “Criar meu acesso de "
+        "administração” do painel para criar seu login e sua senha:\n"
         f"**`{codigo}`**\n"
         "Vale por 24 horas. Não compartilhe: quem tiver o código pode "
-        "criar a conta de fundador. Depois de criar, este código "
-        "deixa de valer.")
+        "criar a conta de fundador. Depois de criar, seu login e sua "
+        "senha ficam salvos no backup criptografado e não somem em "
+        "restart/deploy.")
     req = urllib.request.Request(
         f"https://discord.com/api/v10/channels/{canal}/messages",
         data=json.dumps({"content": texto,
-                         "allowed_mentions": {"parse": []}}).encode(),
+                         "allowed_mentions": (
+                             {"users": [dono]} if dono
+                             else {"parse": []})}).encode(),
         headers={"Authorization": f"Bot {token}",
                  "Content-Type": "application/json",
                  "User-Agent": "BlessBrasilPainel/1.0"},

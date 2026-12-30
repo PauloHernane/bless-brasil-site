@@ -551,7 +551,13 @@ function renderMonitor(){
 function renderAdmin(){
   if(!pode('admin.gerenciar')&&!pode('admin.aprovar'))return '<div class="card">🔒 Somente a administração alta gerencia administradores.</div>';
   const usuarios=(ADM&&ADM.usuarios)||[],sessoes=(ADM&&ADM.sessoes)||[],aud=(ADM&&ADM.auditoria)||[];
+  setTimeout(sistemaAtualizar,50);
   return `<h2>👑 Administração</h2>
+  ${EU&&EU.papel==='fundador'?`<div class="card" id="sistema-card"><h3>⏻ Sistema — senhas salvas</h3>
+    <p id="sistema-estado">Carregando…</p>
+    <button class="acao" id="sistema-toggle" onclick="sistemaAlternar()">…</button>
+    <button class="acao sec" onclick="sistemaBackup()">💾 Fazer backup agora</button>
+    <p class="mut">Backup automático criptografado das contas no canal privado. O sistema só desliga para jogadores se você apertar o botão.</p></div>`:''}
   <p class="mut">Contas com login próprio, papéis e permissões. Senha mínima de 6 caracteres,
   guardada só como hash. Quem você criar entra com senha temporária e troca na primeira entrada.</p>
   <div class="card"><h3>➕ Criar administrador</h3>
@@ -605,6 +611,29 @@ function renderAdmin(){
       sessão ${esc(s.sessao)}…</span></p>`).join('')||'<p class="mut">Nenhuma sessão ativa.</p>'}</div>
   <div class="card"><h3>📜 Auditoria da administração</h3>
     <pre>${esc(aud.map(a=>quando(a.hora)+' · '+a.ator+' · '+a.evento+' · '+a.detalhe).join('\n')||'Sem registros.')}</pre></div>`;
+}
+let SISTEMA=null;
+async function sistemaAtualizar(){
+  const el=$('sistema-estado'); if(!el)return;
+  try{const d=await api('/api/sistema/status');SISTEMA=d;
+    const off=d.manutencao&&d.manutencao.desligado;
+    el.innerHTML=off?'🔴 <b>DESLIGADO por você</b> (manutenção) — jogadores não entram. Você continua entrando.'
+      :'🟢 <b>LIGADO</b> — só desliga se você apertar o botão.'
+      +(d.ultimo_backup_em?'<br><span class="mut">Último backup: '+quando(d.ultimo_backup_em)+'</span>':'<br><span class="mut">Backup automático a cada 5 min quando algo muda.</span>');
+    const b=$('sistema-toggle'); if(b)b.textContent=off?'🟢 LIGAR o sistema':'🔴 DESLIGAR (manutenção)';
+  }catch(e){el.textContent='⚠️ '+e.message}
+}
+async function sistemaAlternar(){
+  const off=SISTEMA&&SISTEMA.manutencao&&SISTEMA.manutencao.desligado;
+  if(!confirm(off?'Ligar o sistema para todos?':'Desligar para jogadores? Você continua entrando e pode religar.'))return;
+  try{await api('/api/sistema/manutencao','POST',{desligado:!off});
+    aviso(off?'🟢 Sistema ligado':'🔴 Sistema desligado (manutenção)');sistemaAtualizar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+async function sistemaBackup(){
+  try{const r=await api('/api/sistema/backup','POST',{});
+    aviso(r.enviado?'💾 Backup salvo no canal privado ✅':'💾 Sem mudança desde o último backup');sistemaAtualizar()}
+  catch(e){aviso('⚠️ '+e.message)}
 }
 async function criarAdmin(){
   try{const r=await api('/api/admin/usuarios/criar','POST',{
