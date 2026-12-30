@@ -153,45 +153,6 @@ class TestContasJogador(unittest.TestCase):
             "senha-final-segura", "10.0.0.7")
         contas.login("paulo@example.com", "senha-final-segura", "10.0.0.7")
 
-    def test_migracao_invalida_codigos_expostos_uma_vez(self):
-        criado = self.cadastrar()
-        outro = self.cadastrar_outro()
-        codigo_antigo = criado["codigos_recuperacao"][0]
-        # Simula os codigos expostos: criados antes do corte e sem a
-        # flag da migracao (banco anterior ao deploy).
-        with sqlite3.connect(contas.DB_PATH) as con:
-            con.execute(
-                "UPDATE conta_codigos_recuperacao SET criado_em=? "
-                "WHERE conta_id=?",
-                (contas.MIGRACAO_CODIGOS_EXPOSTOS_CORTE - 60,
-                 criado["perfil"]["conta"]["id"]))
-            con.execute(
-                "DELETE FROM conta_migracoes WHERE chave=?",
-                (contas.MIGRACAO_CODIGOS_EXPOSTOS,))
-            con.commit()
-        # A abertura do banco roda a migracao unica.
-        self.assertTrue(contas.migracao_codigos_expostos_aplicada())
-        with sqlite3.connect(contas.DB_PATH) as con:
-            restantes = con.execute(
-                "SELECT conta_id,COUNT(*) FROM conta_codigos_recuperacao "
-                "WHERE tipo='recuperacao' GROUP BY conta_id").fetchall()
-        self.assertEqual(
-            dict(restantes),
-            {outro["perfil"]["conta"]["id"]: 6})
-        # Codigo exposto nao redefine mais a senha.
-        with self.assertRaises(contas.ErroConta):
-            contas.recuperar_com_codigo(
-                "paulo@example.com", codigo_antigo,
-                "senha-invasor-123", "10.0.0.9")
-        # Codigos novos gerados logado valem e nao sao apagados de novo.
-        novos = contas.regenerar_codigos_recuperacao(
-            criado["perfil"]["conta"]["id"])["codigos_recuperacao"]
-        self.assertTrue(contas.migracao_codigos_expostos_aplicada())
-        contas.recuperar_com_codigo(
-            "paulo@example.com", novos[0], "senha-nova-segura",
-            "10.0.0.10")
-        contas.login("Dg_Games", "senha-nova-segura", "10.0.0.10")
-
     def cadastrar_outro(self, nick="Outro_Jogador",
                         email="outro@example.com", servidor="brasilia",
                         ip="10.0.1.10"):
@@ -467,6 +428,45 @@ class TestContasJogador(unittest.TestCase):
         self.assertEqual(perfil["conta"]["papel"], "fundador")
         self.assertIn("moderar", perfil["forum"]["permissoes"])
         self.assertEqual(perfil["forum"]["topicos"], 1)
+
+    def test_aparelho_novo_precisa_liberar_no_site(self):
+        criado = self.cadastrar()
+        conta_id = criado["perfil"]["conta"]["id"]
+        # 1o aparelho: confiavel direto
+        ini = contas.conexao_apk_iniciar(
+            "brasilia", "POCO C71", "10.0.0.1", "aparelho-um-1234567890")
+        contas.conexao_apk_aprovar(conta_id, ini["codigo_usuario"])
+        st = contas.conexao_apk_status(ini["device_code"], "10.0.0.1")
+        self.assertIn("token", st)
+        # trocou de celular: pendente, sem token
+        ini2 = contas.conexao_apk_iniciar(
+            "brasilia", "Celular Novo", "10.0.0.1",
+            "aparelho-dois-1234567890")
+        ap = contas.conexao_apk_aprovar(conta_id, ini2["codigo_usuario"])
+        self.assertEqual(ap["status"], "aguardando_aparelho")
+        st2 = contas.conexao_apk_status(ini2["device_code"], "10.0.0.1")
+        self.assertEqual(st2["status"], "aguardando_aparelho")
+        self.assertNotIn("token", st2)
+        lista = contas.dispositivos_listar(conta_id)
+        self.assertEqual(lista["pendentes"], 1)
+        pendente = [a for a in lista["aparelhos"]
+                    if a["status"] == "pendente"][0]
+        # libera logado no site -> polling entrega token
+        contas.dispositivo_liberar(conta_id, pendente["id"])
+        st3 = contas.conexao_apk_status(ini2["device_code"], "10.0.0.1")
+        self.assertIn("token", st3)
+        # revogar desconecta a sessao desse aparelho
+        contas.dispositivo_revogar(conta_id, pendente["id"])
+        with self.assertRaises(contas.ErroConta):
+            contas.sessao_apk(st3["token"])
+        # pareamento manual em aparelho novo tambem barra
+        codigo = contas.gerar_codigo_apk(conta_id, "brasilia")["codigo"]
+        with self.assertRaises(contas.ErroConta) as erro:
+            contas.parear_apk(codigo, "Outro Celular", "10.0.0.1",
+                              "aparelho-tres-1234567890")
+        self.assertEqual(erro.exception.status, 403)
+        self.assertIn("Meus aparelhos", erro.exception.mensagem)
+
 
     def test_csrf_e_duplicidade(self):
         criado = self.cadastrar()

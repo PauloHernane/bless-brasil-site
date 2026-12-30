@@ -1272,14 +1272,15 @@ class Handler(BaseHTTPRequestHandler):
                 if rota == "/conta/apk/parear":
                     resultado = contas_jogador.parear_apk(
                         dados.get("codigo"), dados.get("dispositivo", ""),
-                        self._conta_ip())
+                        self._conta_ip(), dados.get("aparelho_id", ""))
                     auditoria("conta_apk_pareado",
                               resultado["perfil"]["conta_id"])
                     return self._conta_responder(200, resultado)
                 if rota == "/conta/apk/conexao/iniciar":
                     resultado = contas_jogador.conexao_apk_iniciar(
                         dados.get("servidor", "brasilia"),
-                        dados.get("dispositivo", ""), self._conta_ip())
+                        dados.get("dispositivo", ""), self._conta_ip(),
+                        dados.get("aparelho_id", ""))
                     auditoria("conta_conexao_apk_iniciada",
                               resultado["servidor"])
                     return self._conta_responder(200, resultado)
@@ -1355,6 +1356,17 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/apk/conexao/aprovar":
                     resultado = contas_jogador.conexao_apk_aprovar(
                         auth["conta_id"], dados.get("codigo_usuario"))
+                elif rota == "/conta/aparelhos/listar":
+                    resultado = contas_jogador.dispositivos_listar(
+                        auth["conta_id"])
+                elif rota == "/conta/aparelhos/liberar":
+                    resultado = contas_jogador.dispositivo_liberar(
+                        auth["conta_id"], dados.get("id"))
+                    auditoria("conta_aparelho_liberado", auth["conta_id"])
+                elif rota == "/conta/aparelhos/revogar":
+                    resultado = contas_jogador.dispositivo_revogar(
+                        auth["conta_id"], dados.get("id"))
+                    auditoria("conta_aparelho_revogado", auth["conta_id"])
                 elif rota == "/conta/apk/conexao/negar":
                     resultado = contas_jogador.conexao_apk_negar(
                         auth["conta_id"], dados.get("codigo_usuario"))

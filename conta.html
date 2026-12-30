@@ -226,6 +226,11 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <button type="button" id="btn-copiar-todos">📋 Copiar todos</button>
     </div>
 
+    <div class="card" style="margin-top:18px">
+      <h2>📱 Meus aparelhos</h2>
+      <p class="sub">Trocou de celular? O aparelho novo só entra depois que você liberar aqui, logado no site. Aparelho que você não reconhece: revogue na hora.</p>
+      <div id="aparelhos-lista"><p class="sub">Carregando aparelhos…</p></div>
+    </div>
     <div id="perfis" style="margin-top:18px"></div>
   </section>
 </main>
@@ -375,6 +380,7 @@ function renderPerfil(dados){
       $("forum-cor").value=dados.forum.cor_avatar;
   }
   $("perfil-aviso").textContent=dados.aviso_banco||"";
+  renderAparelhos(dados.aparelhos||[]);
   $("perfis").innerHTML=(dados.perfis||[]).map(p=>{
     const processos=(p.processos||[]).map(x=>itemLista(
       x.numero+" · "+(x.status||""),
@@ -398,6 +404,36 @@ function renderPerfil(dados){
         <div><h3>🎫 Tickets</h3><div class="lista">${tickets}</div></div>
       </div></section>`;
   }).join("");
+}
+function renderAparelhos(aparelhos){
+  const box=$("aparelhos-lista"); if(!box) return;
+  if(!aparelhos.length){
+    box.innerHTML="<p class='sub'>Nenhum aparelho conectado ainda. O primeiro APK que conectar vira aparelho confiável.</p>";
+    return;
+  }
+  box.innerHTML=aparelhos.map(a=>{
+    const pendente=a.status==="pendente";
+    return `<div class="item" style="${pendente?"border-color:var(--gold)":""}">
+      <b>${pendente?"⚠️":"📱"} ${esc(a.nome||"APK Bless Brasil")}</b><br>
+      <small>${pendente?"<b>Aparelho novo aguardando sua liberação</b>":"✅ Aparelho confiável"}
+      · desde ${esc(dataHora(a.criado_em))} · último uso ${esc(dataHora(a.ultimo_uso_em))}</small><br>
+      ${pendente?`<button class="teal" type="button" data-liberar="${esc(a.id)}">✅ LIBERAR este aparelho</button>`:""}
+      <button class="danger" type="button" data-revogar="${esc(a.id)}">Revogar aparelho</button>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-liberar]").forEach(b=>b.onclick=()=>acaoAparelho("/conta/aparelhos/liberar",b.dataset.liberar));
+  box.querySelectorAll("[data-revogar]").forEach(b=>b.onclick=()=>{
+    if(confirm("Revogar este aparelho? Ele será desconectado do jogo.")) acaoAparelho("/conta/aparelhos/revogar",b.dataset.revogar);
+  });
+  const pendentes=aparelhos.filter(a=>a.status==="pendente").length;
+  if(pendentes) mensagem("⚠️ "+pendentes+" aparelho novo aguardando liberação em Meus aparelhos. Se não foi você, revogue.",false);
+}
+async function acaoAparelho(rota,id){
+  try{
+    const dados=await api(rota,"POST",{id},true);
+    renderAparelhos(dados.aparelhos||[]);
+    mensagem(dados.mensagem||"Aparelho atualizado.");
+  }catch(e){ mensagem(e.message,false); }
 }
 async function carregarSessao(){
   try{
@@ -452,8 +488,13 @@ $("btn-conectar-apk").addEventListener("click",async()=>{
       {codigo_usuario:conectarPendente},true);
     conectarPendente="";
     $("conectar-box").classList.add("oculto");
-    mensagem("✅ APK conectado como "+dados.nick+" ("+
-      dados.servidor_nome+")! Volte para o jogo.");
+    if(dados.status==="aguardando_aparelho"){
+      mensagem("⚠️ "+(dados.mensagem||"Aparelho novo: libere em Meus aparelhos abaixo."),false);
+      carregarSessao();
+    }else{
+      mensagem("✅ APK conectado como "+dados.nick+" ("+
+        dados.servidor_nome+")! Volte para o jogo.");
+    }
   }catch(err){mensagem(err.message,false)}
 });
 $("btn-negar-apk").addEventListener("click",async()=>{

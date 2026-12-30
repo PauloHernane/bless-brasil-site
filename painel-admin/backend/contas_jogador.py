@@ -272,6 +272,19 @@ def _con():
         entregue_em INTEGER);
     CREATE INDEX IF NOT EXISTS idx_conexoes_codigo_usuario
         ON conta_conexoes_apk(codigo_usuario_hash, status, expira_em);
+    CREATE TABLE IF NOT EXISTS conta_dispositivos(
+        id TEXT PRIMARY KEY,
+        conta_id TEXT NOT NULL REFERENCES contas_jogador(id),
+        aparelho_hash TEXT NOT NULL,
+        nome TEXT NOT NULL DEFAULT 'APK Bless Brasil',
+        status TEXT NOT NULL DEFAULT 'pendente',
+        criado_em INTEGER NOT NULL,
+        aprovado_em INTEGER,
+        revogado_em INTEGER,
+        ultimo_uso_em INTEGER,
+        UNIQUE(conta_id, aparelho_hash));
+    CREATE INDEX IF NOT EXISTS idx_dispositivos_conta
+        ON conta_dispositivos(conta_id, status);
     CREATE TABLE IF NOT EXISTS conta_tokens_site(
         token_hash TEXT PRIMARY KEY,
         conta_id TEXT NOT NULL REFERENCES contas_jogador(id),
@@ -320,6 +333,13 @@ def _con():
             con.execute(
                 f"ALTER TABLE contas_jogador ADD COLUMN {coluna} {definicao}")
     _invalidar_codigos_expostos(con)
+    for tabela, coluna, definicao in (
+            ("conta_sessoes", "aparelho_id", "TEXT"),
+            ("conta_conexoes_apk", "aparelho_hash", "TEXT"),
+            ("conta_conexoes_apk", "aparelho_nome", "TEXT")):
+        cols = {r[1] for r in con.execute(f"PRAGMA table_info({tabela})")}
+        if coluna not in cols:
+            con.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {definicao}")
     return con
 
 
@@ -416,18 +436,147 @@ def _registrar_discord(evento, conta_id="", nick="", servidor=""):
     return True
 
 
-def _nova_sessao(con, conta_id, tipo, servidor=None, dispositivo=""):
+MSG_APARELHO_PENDENTE = (
+    "📱 Aparelho novo aguardando liberação: entre no site oficial, "
+    "Minha conta → Meus aparelhos, e toque LIBERAR neste aparelho. "
+    "Depois volte ao jogo.")
+
+
+def _hash_aparelho(aparelho_id):
+    aparelho_id = str(aparelho_id or "").strip()
+    return _hash_valor(aparelho_id) if len(aparelho_id) >= 16 else ""
+
+
+def _registrar_aparelho(con, conta_id, aparelho_id, nome=""):
+    """Devolve (dispositivo|None, liberado_bool, novo_bool).
+
+    Primeiro aparelho da conta entra como confiavel (bootstrap).
+    Aparelho novo com outro ja confiavel fica PENDENTE ate o dono
+    liberar logado no site (Minha conta -> Meus aparelhos).
+    Sem aparelho_id (APK antigo) segue o fluxo anterior.
+    """
+    aparelho_hash = _hash_aparelho(aparelho_id)
+    if not aparelho_hash:
+        return None, True, False
+    agora = _agora()
+    disp = con.execute(
+        "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+        "AND aparelho_hash=?", (conta_id, aparelho_hash)).fetchone()
+    if disp:
+        con.execute(
+            "UPDATE conta_dispositivos SET ultimo_uso_em=?, nome=? "
+            "WHERE id=?", (agora, str(nome or disp["nome"])[:80], disp["id"]))
+        return disp, disp["status"] == "confiavel", False
+    tem_confiavel = con.execute(
+        "SELECT 1 FROM conta_dispositivos WHERE conta_id=? "
+        "AND status='confiavel'", (conta_id,)).fetchone()
+    status = "pendente" if tem_confiavel else "confiavel"
+    disp_id = "BBR-DEV-" + "".join(
+        secrets.choice(ALFABETO_CODIGO) for _ in range(8))
+    con.execute(
+        "INSERT INTO conta_dispositivos(id,conta_id,aparelho_hash,nome,"
+        "status,criado_em,aprovado_em,ultimo_uso_em) VALUES(?,?,?,?,?,?,?,?)",
+        (disp_id, conta_id, aparelho_hash,
+         str(nome or "APK Bless Brasil")[:80], status, agora,
+         agora if status == "confiavel" else None, agora))
+    disp = con.execute("SELECT * FROM conta_dispositivos WHERE id=?",
+                       (disp_id,)).fetchone()
+    return disp, status == "confiavel", True
+
+
+def _aparelho_dict(d):
+    return {"id": d["id"], "nome": d["nome"], "status": d["status"],
+            "criado_em": d["criado_em"], "aprovado_em": d["aprovado_em"],
+            "ultimo_uso_em": d["ultimo_uso_em"]}
+
+
+def dispositivos_listar(conta_id):
+    with _trava, _con() as con:
+        rows = con.execute(
+            "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+            "AND status<>'revogado' ORDER BY criado_em DESC",
+            (conta_id,)).fetchall()
+    return {"ok": True, "aparelhos": [_aparelho_dict(d) for d in rows],
+            "pendentes": sum(1 for d in rows if d["status"] == "pendente")}
+
+
+def dispositivo_liberar(conta_id, dispositivo_id):
+    agora = _agora()
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        disp = con.execute(
+            "SELECT * FROM conta_dispositivos WHERE id=? AND conta_id=?",
+            (str(dispositivo_id or ""), conta_id)).fetchone()
+        if not disp or disp["status"] == "revogado":
+            con.rollback()
+            raise ErroConta(404, "aparelho nao encontrado")
+        con.execute(
+            "UPDATE conta_dispositivos SET status='confiavel',"
+            "aprovado_em=?,revogado_em=NULL WHERE id=?", (agora, disp["id"]))
+        # Conexao direta que esperava este aparelho segue sozinha:
+        # o APK em polling recebe o token sem tocar de novo.
+        con.execute(
+            "UPDATE conta_conexoes_apk SET status='aprovado',aprovado_em=? "
+            "WHERE conta_id=? AND aparelho_hash=? "
+            "AND status='aguardando_aparelho' AND expira_em>?",
+            (agora, conta_id, disp["aparelho_hash"], agora))
+        con.commit()
+        conta = con.execute("SELECT nick,servidor_principal FROM "
+                            "contas_jogador WHERE id=?",
+                            (conta_id,)).fetchone()
+    _registrar_discord("aparelho liberado no site", conta_id,
+                       conta["nick"] if conta else "",
+                       conta["servidor_principal"] if conta else "")
+    return {"ok": True, "mensagem": "Aparelho liberado! Volte ao jogo.",
+            **dispositivos_listar(conta_id)}
+
+
+def dispositivo_revogar(conta_id, dispositivo_id):
+    agora = _agora()
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        disp = con.execute(
+            "SELECT * FROM conta_dispositivos WHERE id=? AND conta_id=?",
+            (str(dispositivo_id or ""), conta_id)).fetchone()
+        if not disp:
+            con.rollback()
+            raise ErroConta(404, "aparelho nao encontrado")
+        con.execute(
+            "UPDATE conta_dispositivos SET status='revogado',"
+            "revogado_em=? WHERE id=?", (agora, disp["id"]))
+        con.execute(
+            "UPDATE conta_sessoes SET revogada_em=? WHERE conta_id=? "
+            "AND aparelho_id=? AND revogada_em IS NULL",
+            (agora, conta_id, disp["id"]))
+        con.execute(
+            "UPDATE conta_conexoes_apk SET status='negado' "
+            "WHERE conta_id=? AND aparelho_hash=? "
+            "AND status='aguardando_aparelho'",
+            (conta_id, disp["aparelho_hash"]))
+        con.commit()
+        conta = con.execute("SELECT nick,servidor_principal FROM "
+                            "contas_jogador WHERE id=?",
+                            (conta_id,)).fetchone()
+    _registrar_discord("aparelho revogado no site", conta_id,
+                       conta["nick"] if conta else "",
+                       conta["servidor_principal"] if conta else "")
+    return {"ok": True, "mensagem": "Aparelho revogado e desconectado.",
+            **dispositivos_listar(conta_id)}
+
+
+def _nova_sessao(con, conta_id, tipo, servidor=None, dispositivo="",
+                 aparelho_id=None):
     token = secrets.token_urlsafe(32)
     csrf = secrets.token_urlsafe(24) if tipo == "web" else ""
     validade = SESSAO_WEB_SEG if tipo == "web" else SESSAO_APK_SEG
     agora = _agora()
     con.execute(
         "INSERT INTO conta_sessoes(token_hash,conta_id,tipo,servidor,"
-        "dispositivo,csrf_hash,criado_em,expira_em,ultimo_uso_em) "
-        "VALUES(?,?,?,?,?,?,?,?,?)",
+        "dispositivo,csrf_hash,criado_em,expira_em,ultimo_uso_em,"
+        "aparelho_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
         (_hash_valor(token), conta_id, tipo, servidor,
          str(dispositivo or "")[:80], _hash_valor(csrf) if csrf else None,
-         agora, agora + validade, agora))
+         agora, agora + validade, agora, aparelho_id))
     return token, csrf, agora + validade
 
 
@@ -536,6 +685,10 @@ def perfil(conta_id):
             "AND revogada_em IS NULL AND expira_em>? "
             "ORDER BY ultimo_uso_em DESC LIMIT 20",
             (conta_id, _agora())).fetchall()
+        aparelhos = con.execute(
+            "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+            "AND status<>'revogado' ORDER BY criado_em DESC",
+            (conta_id,)).fetchall()
         total_topicos = con.execute(
             "SELECT COUNT(*) AS n FROM forum_topicos WHERE conta_id=? "
             "AND apagado_em IS NULL", (conta_id,)).fetchone()["n"]
@@ -570,6 +723,7 @@ def perfil(conta_id):
             "permissoes": permissoes_do_papel(conta["papel"]),
         },
         "perfis": perfis,
+        "aparelhos": [_aparelho_dict(d) for d in aparelhos],
         "sessoes": [dict(s) for s in sessoes],
         "aviso_banco": (
             "Banco atual em SQLite no Render free: pode reiniciar em "
@@ -778,7 +932,7 @@ def gerar_codigo_apk(conta_id, servidor):
     }
 
 
-def parear_apk(codigo, dispositivo="", ip=""):
+def parear_apk(codigo, dispositivo="", ip="", aparelho_id=""):
     codigo_norm = _normalizar_codigo(codigo)
     _limitar("parear_apk", ip, codigo_norm[:4], 10, 900)
     if len(codigo_norm) != 8:
@@ -799,6 +953,15 @@ def parear_apk(codigo, dispositivo="", ip=""):
             con.rollback()
             raise ErroConta(
                 401, "codigo invalido, expirado ou ja usado; gere outro no site")
+        disp, liberado, novo = _registrar_aparelho(
+            con, registro["conta_id"], aparelho_id, dispositivo)
+        if not liberado:
+            con.commit()  # aparelho pendente fica salvo p/ liberar no site
+            _registrar_discord(
+                "ALERTA novo aparelho aguardando liberacao",
+                registro["conta_id"], registro["nick_servidor"],
+                registro["servidor"])
+            raise ErroConta(403, MSG_APARELHO_PENDENTE)
         con.execute(
             "UPDATE conta_codigos_apk SET usado_em=? WHERE codigo_hash=?",
             (agora, _hash_valor(codigo_norm)))
@@ -811,7 +974,8 @@ def parear_apk(codigo, dispositivo="", ip=""):
             "WHERE id=?", (agora, agora, registro["conta_id"]))
         token, _, expira = _nova_sessao(
             con, registro["conta_id"], "apk", registro["servidor"],
-            dispositivo or "APK Bless Brasil")
+            dispositivo or "APK Bless Brasil",
+            disp["id"] if disp else None)
         con.commit()
     _registrar_discord("APK conectado", registro["conta_id"],
                        registro["nick_servidor"], registro["servidor"])
@@ -830,8 +994,23 @@ def parear_apk(codigo, dispositivo="", ip=""):
     }
 
 
+def _conferir_aparelho_sessao(auth):
+    aparelho_id = auth.get("aparelho_id") if isinstance(auth, dict) else None
+    if not aparelho_id:
+        return
+    with _con() as con:
+        disp = con.execute(
+            "SELECT status FROM conta_dispositivos WHERE id=?",
+            (aparelho_id,)).fetchone()
+    if disp and disp["status"] != "confiavel":
+        raise ErroConta(
+            401, "este aparelho foi revogado ou aguarda liberacao no "
+                 "site (Minha conta -> Meus aparelhos)")
+
+
 def sessao_apk(token):
     auth = autenticar(token, "apk")
+    _conferir_aparelho_sessao(auth)
     dados = perfil(auth["conta_id"])
     perfil_servidor = next(
         (p for p in dados["perfis"] if p["servidor"] == auth["servidor"]),
@@ -851,6 +1030,7 @@ def sessao_apk(token):
 
 def renovar_apk(token):
     auth = autenticar(token, "apk")
+    _conferir_aparelho_sessao(auth)
     agora = _agora()
     with _trava, _con() as con:
         con.execute("BEGIN IMMEDIATE")
@@ -859,7 +1039,8 @@ def renovar_apk(token):
             (agora, _hash_valor(token)))
         novo_token, _, expira = _nova_sessao(
             con, auth["conta_id"], "apk", auth["servidor"],
-            auth.get("dispositivo") or "APK Bless Brasil")
+            auth.get("dispositivo") or "APK Bless Brasil",
+            auth.get("aparelho_id"))
         con.commit()
     resultado = sessao_apk(novo_token)
     resultado.update({"token": novo_token, "expira_em": expira})
@@ -1048,7 +1229,7 @@ def staff_trocar_papel(identificador, papel):
 # device_code e codigo_usuario so existem como hash no banco; o
 # token do APK nasce na entrega e e devolvido uma unica vez.
 # ------------------------------------------------------------------
-def conexao_apk_iniciar(servidor, dispositivo="", ip=""):
+def conexao_apk_iniciar(servidor, dispositivo="", ip="", aparelho_id=""):
     servidor = _validar_servidor(servidor)
     _limitar("conexao_apk_iniciar", ip, servidor, 20, 3600)
     agora = _agora()
@@ -1071,11 +1252,14 @@ def conexao_apk_iniciar(servidor, dispositivo="", ip=""):
         con.execute(
             "INSERT INTO conta_conexoes_apk(device_code_hash,"
             "codigo_usuario_hash,servidor,dispositivo,status,criado_em,"
-            "expira_em) VALUES(?,?,?,?,?,?,?)",
+            "expira_em,aparelho_hash,aparelho_nome) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (_hash_valor(device_code),
              _hash_valor(_normalizar_codigo(codigo_usuario)), servidor,
              str(dispositivo or "APK Bless Brasil")[:80], "aguardando",
-             agora, agora + CONEXAO_APK_SEG))
+             agora, agora + CONEXAO_APK_SEG,
+             _hash_aparelho(aparelho_id) or None,
+             str(dispositivo or "APK Bless Brasil")[:80]))
         con.commit()
     return {
         "ok": True,
@@ -1146,14 +1330,58 @@ def conexao_apk_aprovar(conta_id, codigo_usuario):
                     "sua conta nao tem nick no servidor "
                     f"{SERVIDORES[registro['servidor']]}; vincule um nick "
                     "nesse servidor na conta e toque CONECTAR no APK de novo")
+            # Aparelho: 1o da conta vira confiavel; trocou de celular,
+            # fica pendente ate liberar em Minha conta -> Meus aparelhos.
+            disp = None
+            liberado = True
+            if registro["aparelho_hash"]:
+                # reusa _registrar_aparelho via hash ja calculado:
+                existente = con.execute(
+                    "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+                    "AND aparelho_hash=?",
+                    (conta_id, registro["aparelho_hash"])).fetchone()
+                if existente:
+                    disp = existente
+                    liberado = existente["status"] == "confiavel"
+                else:
+                    tem = con.execute(
+                        "SELECT 1 FROM conta_dispositivos WHERE conta_id=? "
+                        "AND status='confiavel'", (conta_id,)).fetchone()
+                    agora2 = _agora()
+                    disp_id = "BBR-DEV-" + "".join(
+                        secrets.choice(ALFABETO_CODIGO) for _ in range(8))
+                    status_disp = "pendente" if tem else "confiavel"
+                    con.execute(
+                        "INSERT INTO conta_dispositivos(id,conta_id,"
+                        "aparelho_hash,nome,status,criado_em,aprovado_em,"
+                        "ultimo_uso_em) VALUES(?,?,?,?,?,?,?,?)",
+                        (disp_id, conta_id, registro["aparelho_hash"],
+                         registro["aparelho_nome"] or "APK Bless Brasil",
+                         status_disp, agora2,
+                         agora2 if status_disp == "confiavel" else None,
+                         agora2))
+                    liberado = status_disp == "confiavel"
+            novo_status = "aprovado" if liberado else "aguardando_aparelho"
             con.execute(
-                "UPDATE conta_conexoes_apk SET status='aprovado',"
-                "conta_id=?,aprovado_em=? WHERE device_code_hash=?",
-                (conta_id, _agora(), registro["device_code_hash"]))
+                "UPDATE conta_conexoes_apk SET status=?,"
+                "conta_id=?,aprovado_em=?,expira_em=MAX(expira_em,?) "
+                "WHERE device_code_hash=?",
+                (novo_status, conta_id, _agora(), _agora() + 1800,
+                 registro["device_code_hash"]))
             con.commit()
         except Exception:
             con.rollback()
             raise
+    if not liberado:
+        _registrar_discord(
+            "ALERTA novo aparelho aguardando liberacao", conta_id,
+            perfil_servidor["nick"], registro["servidor"])
+        return {
+            "ok": True, "status": "aguardando_aparelho",
+            "nick": perfil_servidor["nick"],
+            "servidor": registro["servidor"],
+            "servidor_nome": SERVIDORES[registro["servidor"]],
+            "mensagem": MSG_APARELHO_PENDENTE}
     _registrar_discord("conexao direta APK aprovada", conta_id,
                        perfil_servidor["nick"], registro["servidor"])
     return {
@@ -1198,7 +1426,7 @@ def conexao_apk_status(device_code, ip=""):
             con.rollback()
             return {"ok": True, "status": "expirado"}
         status = registro["status"]
-        if status in ("aguardando", "aprovado") \
+        if status in ("aguardando", "aprovado", "aguardando_aparelho") \
                 and registro["expira_em"] <= agora:
             con.execute(
                 "UPDATE conta_conexoes_apk SET status='expirado' "
@@ -1209,6 +1437,11 @@ def conexao_apk_status(device_code, ip=""):
         if status != "aprovado":
             con.rollback()
             resultado = {"ok": True, "status": status}
+            if status == "aguardando_aparelho":
+                resultado["mensagem"] = MSG_APARELHO_PENDENTE
+                resultado["intervalo_seg"] = CONEXAO_APK_INTERVALO_SEG
+                # espera maior: liberar no site pode demorar
+                resultado["expira_em"] = registro["expira_em"]
             if status == "aguardando":
                 resultado["intervalo_seg"] = CONEXAO_APK_INTERVALO_SEG
                 resultado["expira_em"] = registro["expira_em"]
@@ -1225,9 +1458,28 @@ def conexao_apk_status(device_code, ip=""):
                 (registro["device_code_hash"],))
             con.commit()
             return {"ok": True, "status": "expirado"}
+        disp = None
+        if registro["aparelho_hash"]:
+            disp = con.execute(
+                "SELECT * FROM conta_dispositivos WHERE conta_id=? "
+                "AND aparelho_hash=?",
+                (registro["conta_id"],
+                 registro["aparelho_hash"])).fetchone()
+            if disp and disp["status"] != "confiavel":
+                con.execute(
+                    "UPDATE conta_conexoes_apk "
+                    "SET status='aguardando_aparelho' "
+                    "WHERE device_code_hash=?",
+                    (registro["device_code_hash"],))
+                con.commit()
+                return {"ok": True, "status": "aguardando_aparelho",
+                        "mensagem": MSG_APARELHO_PENDENTE,
+                        "intervalo_seg": CONEXAO_APK_INTERVALO_SEG,
+                        "expira_em": registro["expira_em"]}
         token, _, expira = _nova_sessao(
             con, registro["conta_id"], "apk", registro["servidor"],
-            registro["dispositivo"] or "APK Bless Brasil")
+            registro["dispositivo"] or "APK Bless Brasil",
+            disp["id"] if disp else None)
         con.execute(
             "UPDATE conta_conexoes_apk SET status='entregue',"
             "entregue_em=? WHERE device_code_hash=?",
