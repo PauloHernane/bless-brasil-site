@@ -45,7 +45,7 @@ class CadastroDiscordTest(unittest.TestCase):
     def test_admin_so_apos_aprovacao_staff(self):
         pedido = cd.criar_pedido(
             "admin", {"id": "222", "username": "candidato"}, "1585410202503741553",
-            "Admin_Teste", "admin@exemplo.com", "rj", "moderador")
+            "Admin_Teste", "admin@exemplo.com", "rj", "moderador", "Teste")
         self.assertEqual(pedido["status"], "aguardando_aprovacao")
         self.assertEqual(self.dms, [])
         # nao-staff nao aprova
@@ -79,6 +79,58 @@ class CadastroDiscordTest(unittest.TestCase):
         with self.assertRaises(cj.ErroConta):
             cd.conferir_codigo(codigo, "Outro_Nick", "certo@exemplo.com")
 
+
+
+
+class NomeAdminTest(unittest.TestCase):
+    def setUp(self):
+        self.dms = []
+        self.apelidos = []
+        cd._dm_codigo = lambda uid, pedido, codigo: self.dms.append(
+            (uid, pedido, codigo))
+        cd._avisar_staff = lambda pedido, com_botoes=False: None
+        cd._aplicar_apelido = lambda g, u, t: self.apelidos.append(t) or True
+
+    def test_admin_nome_aprovacao_botao_e_senha_segura(self):
+        modal = cd.tratar_interacao({
+            "type": 3, "data": {"custom_id": "bbr_cadastro_admin"}})
+        campos = [c["components"][0]["custom_id"]
+                  for c in modal["data"]["components"]]
+        self.assertEqual(campos, ["nick", "email", "nome_admin",
+                                  "cargo", "regras"])
+        self.assertNotIn("senha", campos)
+        pedido = cd.criar_pedido(
+            "admin", {"id": "555", "username": "morena"}, "1585410202503741553",
+            "Morena_Teste", "morena@exemplo.com", "brasilia",
+            "ADMIN MASTER", "Morena")
+        self.assertEqual(pedido["nome_admin"], "Morena")
+        resp = cd.tratar_interacao({
+            "type": 3, "member": {"user": {"id": "1"},
+                                  "roles": ["1586169380738441406"]},
+            "data": {"custom_id": f"bbr_cadastro_historico:{pedido['id']}"}})
+        self.assertIn("[ADMIN MASTER] Morena", resp["data"]["content"])
+        resp = cd.tratar_interacao({
+            "type": 3, "member": {"user": {"id": "1"},
+                                  "roles": ["1586169380738441406"]},
+            "data": {"custom_id": f"bbr_cadastro_aprovar:{pedido['id']}"}})
+        self.assertIn("Aprovado", resp["data"]["content"])
+        self.assertEqual(self.apelidos, ["[ADMIN MASTER] Morena"])
+        self.assertEqual(cd.nome_admin_de("555")["titulo"],
+                         "[ADMIN MASTER] Morena")
+
+    def test_nome_reservado_e_comando(self):
+        with self.assertRaises(cj.ErroConta):
+            cd.validar_nome_admin("Fundador")
+        resp = cd.tratar_interacao({
+            "type": 2, "guild_id": "1585410202503741553",
+            "member": {"user": {"id": "777"},
+                       "roles": ["1586021557568929875"]},
+            "data": {"name": "nomeadmin", "options": [
+                {"name": "acao", "value": "definir"},
+                {"name": "nome", "value": "Melzinha"},
+                {"name": "cargo", "value": "ADMIN MASTER"}]}})
+        self.assertIn("[ADMIN MASTER] Melzinha", resp["data"]["content"])
+        self.assertEqual(cd.definicao_comando()["name"], "nomeadmin")
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,7 @@ import cartorio_justica
 import avisos_admin
 import bot_manutencao
 import bate_ponto
+import cadastro_discord
 import chaves_discord
 import corretor_bots
 import doacoes
@@ -5721,6 +5722,7 @@ def registrar_comandos_doacoes():
         streamer_discord.definicao_comando(),
         lives_oficiais.definicao_comando(),
         documentos_admin.definicao_comando(),
+        cadastro_discord.definicao_comando(),
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
@@ -7214,6 +7216,11 @@ def tratar_interacao(interacao):
     if str(interacao.get("data", {}).get("custom_id", "")).startswith(
             "bbr_chave:"):
         return tratar_componente(interacao)
+    # Cadastro/nome de administracao: botoes aprovar/recusar/historico,
+    # modal e comando /nomeadmin (senha segura so no site).
+    _cad = cadastro_discord.tratar_interacao(interacao)
+    if _cad is not None:
+        return _cad
     if str(interacao.get("data", {}).get("custom_id", "")).startswith("bbr_"):
         resultado_bbr = ia_discord.processar_botao_http(interacao)
         if resultado_bbr is not None:
@@ -7242,7 +7249,7 @@ def tratar_interacao(interacao):
                       "ponto-entrar", "ponto-sair", "ponto-pausa",
                       "ponto-status", "recrutamento-org",
                       "formulario-lider", "jornal", "comprar", "pedido",
-                      "cadastro", "apelar", "chave"}
+                      "cadastro", "apelar", "chave", "nomeadmin"}
         nome_interacao = interacao.get("data", {}).get("name", "")
         custom_interacao = interacao.get("data", {}).get("custom_id", "")
         if tipo == 2 and nome_interacao not in permitidos:

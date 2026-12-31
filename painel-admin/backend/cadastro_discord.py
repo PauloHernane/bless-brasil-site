@@ -16,6 +16,10 @@ o codigo, a conta do site fica vinculada ao Discord automaticamente.
 - Email no canal da staff aparece mascarado; codigo nunca vai para
   canal publico nem para log.
 - Papel de parede: embeds com a arte oficial da cidade.
+- Nome de administracao: cadastro admin pergunta "qual seu nome para
+  administradores?"; ao aprovar, apelido vira [CARGO] Nome escolhido
+  (best-effort) e fica registrado. Comando /nomeadmin define/consulta.
+  Senha segura: nunca no Discord; so no site, minimo 6, codigo unico.
 """
 import hashlib
 import json
@@ -98,6 +102,13 @@ def _con():
         atualizado_em INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_cadastro_discord_user
         ON cadastro_discord_pedidos(discord_user_id, criado_em);
+    CREATE TABLE IF NOT EXISTS nome_administracao(
+        discord_user_id TEXT PRIMARY KEY,
+        nome_admin TEXT NOT NULL,
+        cargo TEXT NOT NULL DEFAULT '',
+        titulo TEXT NOT NULL DEFAULT '',
+        protocolo TEXT NOT NULL DEFAULT '',
+        atualizado_em INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS conta_discord_vinculo(
         discord_user_id TEXT PRIMARY KEY,
         conta_id TEXT NOT NULL UNIQUE,
@@ -107,7 +118,65 @@ def _con():
         vinculado_em INTEGER NOT NULL,
         atualizado_em INTEGER NOT NULL);
     """)
+    cols = {r[1] for r in con.execute(
+        "PRAGMA table_info(cadastro_discord_pedidos)")}
+    for col in ("nome_admin", "nome_aplicado"):
+        if col not in cols:
+            con.execute("ALTER TABLE cadastro_discord_pedidos "
+                        f"ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
     return con
+
+
+_RESERVADOS = {"fundador", "paulo", "dg_games", "dggames", "admin",
+               "administrador", "everyone", "here", "bless", "sistema"}
+
+def validar_nome_admin(nome):
+    nome = re.sub(r"\s+", " ", str(nome or "")).strip()
+    if not (2 <= len(nome) <= 24):
+        raise contas_jogador.ErroConta(
+            400, "nome para administradores: 2 a 24 caracteres")
+    if any(c in nome for c in "[]@#`<>"):
+        raise contas_jogador.ErroConta(
+            400, "nome para administradores sem [ ] @ # (o cargo entra sozinho)")
+    if nome.lower().replace(" ", "_") in _RESERVADOS:
+        raise contas_jogador.ErroConta(
+            400, "esse nome e reservado; escolha outro nome de administracao")
+    return nome
+
+def titulo_admin(cargo, nome_admin):
+    cargo = re.sub(r"[^A-Za-zÀ-ÿ ]", "", str(cargo or "")).strip().upper()
+    cargo = cargo[:18] or "ADMINISTRACAO"
+    return f"[{cargo}] {nome_admin}"[:32]
+
+def _aplicar_apelido(guild_id, user_id, titulo):
+    try:
+        _rest("PATCH", f"/guilds/{guild_id or GUILD_ID}/members/{user_id}",
+              {"nick": titulo})
+        return True
+    except Exception:
+        return False
+
+def registrar_nome_admin(user_id, nome_admin, cargo, protocolo=""):
+    nome_admin = validar_nome_admin(nome_admin)
+    cargo_norm = re.sub(r"[^A-Za-zÀ-ÿ ]", "", str(cargo or "")).strip().upper()
+    if cargo_norm == "FUNDADOR" and str(user_id) != OWNER_ID:
+        raise contas_jogador.ErroConta(
+            403, "titulo [FUNDADOR] e so do Paulo; escolha seu cargo real")
+    titulo = titulo_admin(cargo, nome_admin)
+    with _con() as con:
+        con.execute(
+            "INSERT OR REPLACE INTO nome_administracao(discord_user_id,"
+            "nome_admin,cargo,titulo,protocolo,atualizado_em) "
+            "VALUES(?,?,?,?,?,?)",
+            (str(user_id), nome_admin, str(cargo or "")[:60], titulo,
+             str(protocolo or ""), _agora()))
+    return {"nome_admin": nome_admin, "titulo": titulo}
+
+def nome_admin_de(user_id):
+    with _con() as con:
+        row = con.execute("SELECT * FROM nome_administracao WHERE "
+                          "discord_user_id=?", (str(user_id),)).fetchone()
+    return dict(row) if row else None
 
 
 def _mascarar_email(email):
@@ -184,6 +253,13 @@ def _avisar_staff(pedido, com_botoes=False):
             {"name": "Email", "value": _mascarar_email(pedido["email"]),
              "inline": True},
             {"name": "Status", "value": pedido["status"], "inline": True},
+            {"name": "Nome de administração",
+             "value": (titulo_admin(pedido.get("cargo"),
+                                    pedido["nome_admin"])
+                       if pedido.get("nome_admin") else "—"),
+             "inline": True},
+            {"name": "Senha", "value": "🔐 só no site (mín. 6), "
+             "nunca no Discord", "inline": True},
         ])]}
     if com_botoes:
         corpo["components"] = [{"type": 1, "components": [
@@ -191,6 +267,8 @@ def _avisar_staff(pedido, com_botoes=False):
              "custom_id": f"bbr_cadastro_aprovar:{pedido['id']}"},
             {"type": 2, "style": 4, "label": "❌ Recusar",
              "custom_id": f"bbr_cadastro_recusar:{pedido['id']}"},
+            {"type": 2, "style": 2, "label": "🕘 Histórico",
+             "custom_id": f"bbr_cadastro_historico:{pedido['id']}"},
         ]}]
     try:
         _rest("POST", f"/channels/{CANAL_RECEBIDOS}/messages", corpo)
@@ -198,10 +276,12 @@ def _avisar_staff(pedido, com_botoes=False):
         pass
 
 
-def criar_pedido(tipo, user, guild_id, nick, email, servidor, cargo=""):
+def criar_pedido(tipo, user, guild_id, nick, email, servidor, cargo="",
+                 nome_admin=""):
     nick = contas_jogador._validar_nick(nick)
     email = contas_jogador._validar_email(email)
     servidor = contas_jogador._validar_servidor(servidor or "brasilia")
+    nome_admin = validar_nome_admin(nome_admin) if tipo == "admin" else ""
     user_id = str((user or {}).get("id", ""))
     if not user_id:
         raise contas_jogador.ErroConta(400, "usuário do Discord não identificado")
@@ -221,13 +301,14 @@ def criar_pedido(tipo, user, guild_id, nick, email, servidor, cargo=""):
         con.execute(
             "INSERT INTO cadastro_discord_pedidos(id,tipo,discord_user_id,"
             "discord_nick,guild_id,nick,email,servidor,cargo,status,"
-            "codigo_hash,codigo_expira_em,criado_em,atualizado_em) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "codigo_hash,codigo_expira_em,criado_em,atualizado_em,nome_admin) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (pedido_id, tipo, user_id,
              str((user or {}).get("username", ""))[:60], str(guild_id or ""),
              nick, email, servidor, str(cargo or "")[:60], status,
              _hash(_normalizar(codigo)) if codigo else None,
-             agora + CODIGO_SEG if codigo else None, agora, agora))
+             agora + CODIGO_SEG if codigo else None, agora, agora,
+             nome_admin))
         pedido = dict(con.execute(
             "SELECT * FROM cadastro_discord_pedidos WHERE id=?",
             (pedido_id,)).fetchone())
@@ -282,6 +363,20 @@ def decidir(pedido_id, aprovar, ator_id):
             (pedido_id,)).fetchone())
     if codigo:
         _dm_codigo(pedido["discord_user_id"], pedido, codigo)
+        if pedido.get("nome_admin"):
+            reg = registrar_nome_admin(pedido["discord_user_id"],
+                                       pedido["nome_admin"],
+                                       pedido.get("cargo"), pedido_id)
+            aplicado = _aplicar_apelido(pedido.get("guild_id"),
+                                        pedido["discord_user_id"],
+                                        reg["titulo"])
+            with _con() as con:
+                con.execute("UPDATE cadastro_discord_pedidos SET "
+                            "nome_aplicado=? WHERE id=?",
+                            (reg["titulo"] if aplicado else
+                             "pendente:" + reg["titulo"], pedido_id))
+            pedido["nome_aplicado"] = reg["titulo"] if aplicado else ""
+            pedido["titulo_admin"] = reg["titulo"]
     return pedido
 
 
@@ -362,16 +457,27 @@ def discord_user_id_conta(conta_id):
 def _modal(tipo):
     titulo = ("Cadastro Administração" if tipo == "admin"
               else "Cadastro Player Bless Brasil")
-    campos = [
-        ("nick", "Nick no jogo (igual ao site)", "Ex.: Dg_Games", 24),
-        ("email", "Email (igual ao site)", "voce@email.com", 120),
-        ("servidor", "Servidor principal: brasilia ou rj", "brasilia", 20),
-    ]
     if tipo == "admin":
-        campos.append(("cargo", "Cargo que quer assumir",
-                       "Ex.: moderador, helper, administrador", 60))
-    campos.append(("regras", "Digite SIM: li as regras e a senha é só no site",
-                   "SIM", 10))
+        # Modal Discord: max 5 campos. Servidor padrao Brasilia.
+        campos = [
+            ("nick", "Nick no jogo (igual ao site)", "Ex.: Dg_Games", 24),
+            ("email", "Email (igual ao site)", "voce@email.com", 120),
+            ("nome_admin", "Qual seu nome para administradores?",
+             "Ex.: Morena (vira [CARGO] Morena)", 24),
+            ("cargo", "Cargo que quer assumir",
+             "Ex.: moderador, helper, administrador", 60),
+            ("regras", "Digite SIM: li as regras e a senha é só no site",
+             "SIM", 10),
+        ]
+    else:
+        campos = [
+            ("nick", "Nick no jogo (igual ao site)", "Ex.: Dg_Games", 24),
+            ("email", "Email (igual ao site)", "voce@email.com", 120),
+            ("servidor", "Servidor principal: brasilia ou rj",
+             "brasilia", 20),
+            ("regras", "Digite SIM: li as regras e a senha é só no site",
+             "SIM", 10),
+        ]
     return {"type": 9, "data": {
         "custom_id": f"bbr_cadastro_modal_{tipo}", "title": titulo,
         "components": [{"type": 1, "components": [{
@@ -388,8 +494,61 @@ def _valores_modal(interacao):
     return valores
 
 
+def definicao_comando():
+    return {"name": "nomeadmin", "type": 1, "dm_permission": False,
+            "description": "Nome de administração: definir/ver [CARGO] Nome",
+            "options": [
+                {"name": "acao", "description": "O que fazer", "type": 3,
+                 "required": True, "choices": [
+                     {"name": c, "value": c}
+                     for c in ("ajuda", "definir", "ver")]},
+                {"name": "nome", "description":
+                 "Qual seu nome para administradores?", "type": 3,
+                 "required": False},
+                {"name": "cargo", "description":
+                 "Cargo do título (ex.: ADMIN MASTER)", "type": 3,
+                 "required": False}]}
+
+def _comando_nomeadmin(interacao):
+    user = ((interacao.get("member") or {}).get("user")
+            or interacao.get("user") or {})
+    opts = {o.get("name"): o.get("value") for o in
+            (interacao.get("data") or {}).get("options") or []}
+    acao = str(opts.get("acao") or "ajuda")
+    if acao == "ver":
+        reg = nome_admin_de(user.get("id"))
+        return _resposta("👑 Seu nome de administração: **" +
+                         (reg["titulo"] if reg else "ainda não definido") +
+                         "**. Use `/nomeadmin acao:definir nome:SeuNome`.")
+    if acao != "definir":
+        return _resposta(
+            "👑 **/nomeadmin** — nome de administração no padrão "
+            "`[CARGO] Nome` (Paulo: `[FUNDADOR] Dg_Games`).\n"
+            "`/nomeadmin acao:definir nome:Morena cargo:ADMIN MASTER`\n"
+            "🔐 Senha nunca é pedida aqui: cadastro aprovado recebe "
+            "código no privado e cria a senha só no site (mínimo 6).")
+    if not _eh_staff(interacao):
+        return _resposta("🔒 Só quem já é administração/streamer/líder "
+                         "setado define nome de administração. Cadastro "
+                         "novo: botão de cadastro de administração.")
+    try:
+        reg = registrar_nome_admin(user.get("id"), opts.get("nome"),
+                                   opts.get("cargo") or "ADMINISTRACAO")
+    except contas_jogador.ErroConta as exc:
+        return _resposta(f"⚠️ {exc.mensagem}")
+    aplicado = _aplicar_apelido(interacao.get("guild_id"),
+                                user.get("id"), reg["titulo"])
+    return _resposta(f"✅ Nome de administração registrado: "
+                     f"**{reg['titulo']}**" +
+                     (" e aplicado no seu apelido." if aplicado else
+                      ". Apelido não mudou (hierarquia do Discord); "
+                      "administração aplica manualmente."))
+
 def tratar_interacao(interacao):
     """Retorna None se nao for cadastro (outros sistemas seguem)."""
+    if (interacao.get("type") == 2 and
+            (interacao.get("data") or {}).get("name") == "nomeadmin"):
+        return _comando_nomeadmin(interacao)
     custom = str((interacao.get("data") or {}).get("custom_id", ""))
     if not custom.startswith("bbr_cadastro"):
         return None
@@ -400,6 +559,21 @@ def tratar_interacao(interacao):
         if tipo_interacao == 3 and custom in (
                 "bbr_cadastro_player", "bbr_cadastro_admin"):
             return _modal("admin" if custom.endswith("_admin") else "player")
+        if tipo_interacao == 3 and custom.startswith(
+                "bbr_cadastro_historico:"):
+            if not _eh_staff(interacao):
+                return _resposta("🔒 Histórico só para a administração.")
+            with _con() as con:
+                row = con.execute(
+                    "SELECT * FROM cadastro_discord_pedidos WHERE id=?",
+                    (custom.split(":", 1)[1],)).fetchone()
+            if not row:
+                return _resposta("⚠️ Pedido não encontrado.")
+            return _resposta(
+                f"🕘 `{row['id']}` {row['nick']} • {row['tipo']} • "
+                f"status **{row['status']}** • nome administração: "
+                f"**{titulo_admin(row['cargo'], row['nome_admin']) if row['nome_admin'] else '—'}**"
+                f" • decidido por: {row['decidido_por'] or '—'}")
         if tipo_interacao == 3 and custom.startswith(
                 ("bbr_cadastro_aprovar:", "bbr_cadastro_recusar:")):
             if not _eh_admin_alto(interacao):
@@ -419,13 +593,18 @@ def tratar_interacao(interacao):
                     "⚠️ Digite **SIM** confirmando as regras para enviar.")
             pedido = criar_pedido(
                 tipo, user, interacao.get("guild_id"), v.get("nick"),
-                v.get("email"), str(v.get("servidor", "")).strip().lower(),
-                v.get("cargo", ""))
+                v.get("email"),
+                str(v.get("servidor", "brasilia")).strip().lower() or
+                "brasilia", v.get("cargo", ""), v.get("nome_admin", ""))
             if tipo == "admin":
                 return _resposta(
                     "👑 Pedido de administração enviado para aprovação da "
-                    f"staff. Protocolo `{pedido['id']}`. Se aprovado, o "
-                    "código chega no seu privado. Senha nunca é pedida aqui.")
+                    f"staff. Protocolo `{pedido['id']}`. Nome de "
+                    f"administração: **{titulo_admin(pedido.get('cargo'), pedido['nome_admin'])}**. "
+                    "Botões Aprovar/Recusar/Histórico foram para a staff; "
+                    "se aprovado, o código chega no seu privado e você "
+                    "cria a senha segura só no site (mínimo 6). Senha "
+                    "nunca é pedida aqui.")
             return _resposta(
                 "✅ Cadastro recebido! Enviei seu **código no privado** "
                 f"(protocolo `{pedido['id']}`). Abra Minha conta no site, "
@@ -462,6 +641,10 @@ def listar_pedidos_painel(status="aguardando_aprovacao", limite=100):
             "email_mascarado": _mascarar_email(r["email"]),
             "servidor": r["servidor"], "cargo": r["cargo"],
             "discord_nick": r["discord_nick"], "status": r["status"],
+            "nome_admin": r["nome_admin"] if "nome_admin" in r.keys() else "",
+            "titulo_admin": (titulo_admin(r["cargo"], r["nome_admin"])
+                             if "nome_admin" in r.keys() and r["nome_admin"]
+                             else ""),
             "conta_id": r["conta_id"], "criado_em": r["criado_em"],
             "atualizado_em": r["atualizado_em"],
         } for r in rows],
