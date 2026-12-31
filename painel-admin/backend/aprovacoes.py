@@ -28,6 +28,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -315,9 +316,13 @@ def _rest_padrao(metodo, caminho, corpo=None):
     req.add_header("User-Agent", "BlessBrasilPainel/1.0")
     if dados:
         req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        raw = resp.read()
-        return json.loads(raw) if raw else {}
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as exc:
+        # So o codigo HTTP (sem corpo nem credencial) para diagnostico.
+        raise ErroAprovacao(f"Discord HTTP {exc.code}", exc.code)
 
 
 def publicar(codigo, rest=None):
@@ -326,8 +331,29 @@ def publicar(codigo, rest=None):
     assunto = buscar(codigo)
     if assunto["status"] != "pendente":
         raise ErroAprovacao(f"assunto ja esta {assunto['status']}", 409)
-    mensagem = rest("POST", f"/channels/{assunto['canal_id']}/messages",
-                    payload_mensagem(assunto))
+    try:
+        mensagem = rest("POST", f"/channels/{assunto['canal_id']}/messages",
+                        payload_mensagem(assunto))
+    except ErroAprovacao as exc:
+        if exc.status != 403:
+            raise
+        # Sem permissao de embed no canal: mesmo assunto explicado em
+        # texto, com os mesmos botoes funcionando.
+        texto = (
+            f"⚖️ **Aprovação necessária — {assunto['titulo']}**\n"
+            f"📋 O que é: {assunto['descricao']}\n"
+            f"🧭 Contexto: {assunto['contexto']}\n"
+            f"✅ Se APROVAR: {assunto['impacto_aprovar']}\n"
+            f"❌ Se REPROVAR: {assunto['impacto_reprovar']}\n"
+            f"🎖️ Quem pode decidir: "
+            f"{assunto.get('cargos_nomes') or 'somente o Paulo'} · "
+            f"protocolo `{assunto['codigo']}` · prazo "
+            f"{_quando(assunto.get('expira_em'))}")
+        mensagem = rest(
+            "POST", f"/channels/{assunto['canal_id']}/messages",
+            {"content": texto[:1950],
+             "components": payload_mensagem(assunto)["components"],
+             "allowed_mentions": {"parse": []}})
     with _trava, _con() as con:
         con.execute(
             "UPDATE aprovacoes_assuntos SET mensagem_id=? WHERE codigo=?",

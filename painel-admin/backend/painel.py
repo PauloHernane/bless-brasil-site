@@ -3283,7 +3283,10 @@ if __name__ == "__main__":
         except Exception as exc:
             try:
                 import aprovacoes
-                aprovacoes._piloto_erro = type(exc).__name__
+                aprovacoes._piloto_erro = (
+                    exc.mensagem if isinstance(
+                        exc, aprovacoes.ErroAprovacao)
+                    else type(exc).__name__)
             except Exception:
                 pass
             print(f"AVISO: piloto de aprovacoes nao iniciou: "
