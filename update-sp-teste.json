@@ -1,13 +1,13 @@
 {
   "app": "Bless Brasil",
   "packageName": "com.bless.cidade",
-  "versionCode": 227,
-  "versionName": "sp-teste-27",
-  "fileName": "Bless-Brasil-sp-teste-v227.apk",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1FCTeWhj9iOV5cIER3TRtVNADL3U4K9s-&export=download&confirm=t",
-  "fileUrl": "https://drive.usercontent.google.com/download?id=1FCTeWhj9iOV5cIER3TRtVNADL3U4K9s-&export=download&confirm=t",
+  "versionCode": 228,
+  "versionName": "sp-teste-28",
+  "fileName": "Bless-Brasil-sp-teste-v228.apk",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1Rnp6FECxXlDVnn4Vux5zFbsZS5flljnh&export=download&confirm=t",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1Rnp6FECxXlDVnn4Vux5zFbsZS5flljnh&export=download&confirm=t",
   "apkSize": 41988427,
-  "apkSha256": "e441c6b46a33101be0c6e5242ebe29943c132d7aaac333e7a2046c1d438e50bd",
+  "apkSha256": "7376e88256ed750b4717b18a6c03101e16ed6b55aadc4b78aa8dbcc4fc400fba",
   "mandatory": false,
-  "notes": "Correcao queda ao entrar (modelo de objeto sem dados no cache nao derruba mais) e graficos otimizados por aparelho. Atualiza direto, sem apagar cache/dados."
+  "notes": "Camera de entrada atras do boneco ao nascer, icones do HUD corrigidos (texturas que existem no cache) e HUD ligado no spawn. Atualiza direto, sem apagar cache/dados."
 }
