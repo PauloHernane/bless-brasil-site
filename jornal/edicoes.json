@@ -1,1 +1,46 @@
-{"edicoes":[{"data":"2026-12-30","discord":"https://discord.com/channels/1585410202503741553/1587654161531539588/1587797266239070209","numero":1,"protocolo":"BBR-NEWS-0001","tipo":"bless-news","titulo":"Servidor de Brasília já aparece na tela inicial do Bless Brasil","url":"https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0001.html"},{"data":"2026-12-31","discord":"https://discord.com/channels/1585410202503741553/1586960826227494942/1588150057058836481","numero":2,"protocolo":null,"tipo":"jornal-diario","titulo":"Cidade tranquila: edição de serviços e agenda do dia","url":"https://discord.com/channels/1585410202503741553/1586960826227494942/1588150057058836481"},{"data":"2026-12-31","discord":null,"numero":3,"protocolo":"BBR-NEWS-0002","tipo":"bless-news","titulo":"Vagas abertas: streamers oficiais do Bless Brasil Roleplay","url":"https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0002.html"}],"jornal":"JORNAL BLESS BRASIL / BLESS NEWS","proxima_edicao":4,"regra":"Cada informação ou atualização publicada recebe a próxima edição sequencial, a partir da Edição Nº 1, e fica registrada neste arquivo.","ultima_edicao":3}
+{
+  "edicoes": [
+    {
+      "data": "2026-12-30",
+      "discord": "https://discord.com/channels/1585410202503741553/1587654161531539588/1587797266239070209",
+      "numero": 1,
+      "protocolo": "BBR-NEWS-0001",
+      "tipo": "bless-news",
+      "titulo": "Servidor de Brasília já aparece na tela inicial do Bless Brasil",
+      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0001.html"
+    },
+    {
+      "data": "2026-12-31",
+      "discord": "https://discord.com/channels/1585410202503741553/1586960826227494942/1588150057058836481",
+      "numero": 2,
+      "protocolo": null,
+      "tipo": "jornal-diario",
+      "titulo": "Cidade tranquila: edição de serviços e agenda do dia",
+      "url": "https://discord.com/channels/1585410202503741553/1586960826227494942/1588150057058836481"
+    },
+    {
+      "data": "2026-12-31",
+      "discord": "https://discord.com/channels/1585410202503741553/1587654161531539588/1588195195009106043",
+      "numero": 3,
+      "protocolo": "BBR-NEWS-0002",
+      "tipo": "bless-news",
+      "titulo": "Vagas abertas: streamers oficiais do Bless Brasil Roleplay",
+      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0002.html",
+      "discord_publicacoes": {
+        "avisos": "https://discord.com/channels/1585410202503741553/1586112961993515189/1588195159491874929",
+        "streamers_oficiais": "https://discord.com/channels/1585410202503741553/1586947710689222686/1588195168144593048",
+        "lives_ao_vivo": "https://discord.com/channels/1585410202503741553/1586947694646001734/1588195178244481273",
+        "clipes_e_videos": "https://discord.com/channels/1585410202503741553/1586947697267581029/1588195187484663928",
+        "jornal_news": "https://discord.com/channels/1585410202503741553/1587654161531539588/1588195195009106043",
+        "bless_news": "https://discord.com/channels/1585410202503741553/1586956385822965791/1588195203037007993",
+        "jornal_bless_brasil": "https://discord.com/channels/1585410202503741553/1586960826227494942/1588195211450777615",
+        "materias_da_cidade": "https://discord.com/channels/1585410202503741553/1586965232595767357/1588195218841280653",
+        "divulgacao_recrutamento": "https://discord.com/channels/1585410202503741553/1587483603292528640/1588195227909361735"
+      }
+    }
+  ],
+  "jornal": "JORNAL BLESS BRASIL / BLESS NEWS",
+  "proxima_edicao": 4,
+  "regra": "Cada informação ou atualização publicada recebe a próxima edição sequencial, a partir da Edição Nº 1, e fica registrada neste arquivo.",
+  "ultima_edicao": 3
+}

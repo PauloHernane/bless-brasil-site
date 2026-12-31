@@ -48,6 +48,8 @@ EDICOES_SEMEADAS = [
         "tipo": "bless-news",
         "url": "https://paulohernane.github.io/bless-brasil-site/"
                "jornal/bbr-news-0002.html",
+        "discord_canal": "1587654161531539588",
+        "discord_mensagem": "1588195195009106043",
     },
 ]
 ULTIMA_EDICAO_SEMEADA = EDICOES_SEMEADAS[-1]["numero"]
@@ -70,11 +72,13 @@ def db():
     for edicao in EDICOES_SEMEADAS:
         con.execute(
             "INSERT OR IGNORE INTO jornal_registro_edicoes"
-            "(numero,protocolo,data,titulo,tipo,url,criado_em) "
-            "VALUES(?,?,?,?,?,?,?)",
+            "(numero,protocolo,data,titulo,tipo,url,discord_canal,"
+            "discord_mensagem,criado_em) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (edicao["numero"], edicao["protocolo"], edicao["data"],
              edicao["titulo"], edicao["tipo"], edicao["url"],
-             int(time.time())))
+             edicao.get("discord_canal"),
+             edicao.get("discord_mensagem"), int(time.time())))
     return con
 
 
