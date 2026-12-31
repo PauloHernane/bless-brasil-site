@@ -19,7 +19,7 @@ from collections import defaultdict, deque
 
 CANAL_ID = os.environ.get(
     "DISCORD_APK_ERROS_CHANNEL_ID", "1586131476238569523")  # logs/staff
-LIMITE_POR_HORA = int(os.environ.get("APK_ERROS_LIMITE_HORA", "10"))
+LIMITE_POR_HORA = int(os.environ.get("APK_ERROS_LIMITE_HORA", "200"))
 _janela = defaultdict(deque)
 _trava = threading.Lock()
 
