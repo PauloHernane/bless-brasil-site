@@ -39,6 +39,7 @@ import cartorio_justica
 import avisos_admin
 import bot_manutencao
 import bate_ponto
+import chaves_discord
 import corretor_bots
 import doacoes
 import economia
@@ -3102,6 +3103,54 @@ def eh_admin_alto(interacao):
     return eh_paulo(interacao)
 
 
+_CHAVES_CMDS = None
+
+
+def _chaves_cmds():
+    """Gerador de chaves internas: somente o ID exato do Paulo.
+
+    O banco guarda so metadados/protocolo; o valor da chave aparece uma
+    unica vez na resposta efemera e nunca vai para log/auditoria.
+    """
+    global _CHAVES_CMDS
+    if _CHAVES_CMDS is None:
+        _CHAVES_CMDS = chaves_discord.DiscordKeyCommands(
+            chaves_discord.KeyVault(
+                owner_id=os.environ.get("BLESS_OWNER_DISCORD_ID") or OWNER_ID,
+                db_path=STATE / "bless_chaves.db",
+                audit_path=STATE / "bless_chaves_auditoria.jsonl"))
+    return _CHAVES_CMDS
+
+
+def _apagar_resposta_depois(interacao, segundos):
+    token = interacao.get("token")
+    if not token:
+        return
+    app_id = str(interacao.get("application_id") or APP_ID)
+
+    def apagar():
+        if segundos:
+            time.sleep(segundos)
+        req = urllib.request.Request(
+            f"https://discord.com/api/v10/webhooks/{app_id}/{token}"
+            "/messages/@original", method="DELETE")
+        req.add_header("User-Agent", "BlessBrasilPainel/1.0")
+        try:
+            urllib.request.urlopen(req, timeout=15).read()
+        except Exception:
+            pass  # efemera some sozinha; nunca logar conteudo da chave
+
+    threading.Thread(target=apagar, daemon=True).start()
+
+
+def _resposta_chave(payload, interacao):
+    apagar_em = payload.pop("delete_after_seconds", None)
+    if apagar_em is not None:
+        _apagar_resposta_depois(interacao, apagar_em)
+    return resposta(payload.get("content", "Pronto."),
+                    components=payload.get("components"))
+
+
 def _campo(cid, rotulo, obrigatorio=True, dica="", longo=False):
     return (cid, rotulo, obrigatorio, dica, 2 if longo else 1)
 
@@ -4235,6 +4284,12 @@ def tratar_comando(interacao):
         auditar(ator, "conecte", "todos os sistemas")
         return resposta(ia_hub.texto_conecte(
             painel.contexto_ia_hub(), forcar=True))
+    if nome == "chave":
+        if not eh_paulo(interacao):
+            return resposta("🔒 O **/chave** É SOMENTE DO PAULO.")
+        return _resposta_chave(_chaves_cmds().handle_command(
+            user.get("id"), str(opts.get("acao") or "ajuda"),
+            str(opts.get("tipo") or "")), interacao)
     if nome == "tila":
         if not eh_admin_alto(interacao):
             return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
@@ -5178,6 +5233,7 @@ def registrar_comandos_doacoes():
         {"name": "economia-cidade", "type": 1, "dm_permission": False,
          "description": "Economia da cidade: moeda, circulacao e cambio"},
         tila.definicao_comando(),
+        dict(chaves_discord.SLASH_COMMAND),
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
@@ -6066,6 +6122,18 @@ def tratar_menu_modal(interacao):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith("bbr_chave:"):
+        if not eh_paulo(interacao):
+            return resposta("🔒 O **/chave** É SOMENTE DO PAULO.")
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        if custom == "bbr_chave:delete":
+            _apagar_resposta_depois(interacao, 0)
+            return {"type": 7, "data": {
+                "content": "🗑️ Resposta privada apagada.",
+                "components": [], "flags": 64}}
+        return _resposta_chave(
+            _chaves_cmds().handle_button(user.get("id"), custom), interacao)
     if custom.startswith("tila:"):
         if not eh_admin_alto(interacao):
             return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
@@ -6522,7 +6590,7 @@ COMANDOS_RAPIDOS = {"menu", "inicio", "ajuda",
                     "meu-ticket", "tickets", "rede-status", "rede-convite",
                     "recrutamento-org", "formulario-lider", "fila",
                     "agora", "pular", "pausar", "continuar",
-                    "parar-musica", "volume", "sair-spotify"}
+                    "parar-musica", "volume", "sair-spotify", "chave"}
 
 
 def _comando_rapido(nome):
@@ -6652,6 +6720,9 @@ def tratar_interacao(interacao):
         return {"type": 1}
     guild_interacao = str(interacao.get("guild_id", GUILD_ID))
     # Botoes Bless (bbr_) reconhecidos em todos os DCs, inclusive principal.
+    if str(interacao.get("data", {}).get("custom_id", "")).startswith(
+            "bbr_chave:"):
+        return tratar_componente(interacao)
     if str(interacao.get("data", {}).get("custom_id", "")).startswith("bbr_"):
         resultado_bbr = ia_discord.processar_botao_http(interacao)
         if resultado_bbr is not None:
@@ -6680,7 +6751,7 @@ def tratar_interacao(interacao):
                       "ponto-entrar", "ponto-sair", "ponto-pausa",
                       "ponto-status", "recrutamento-org",
                       "formulario-lider", "jornal", "comprar", "pedido",
-                      "cadastro", "apelar"}
+                      "cadastro", "apelar", "chave"}
         nome_interacao = interacao.get("data", {}).get("name", "")
         custom_interacao = interacao.get("data", {}).get("custom_id", "")
         if tipo == 2 and nome_interacao not in permitidos:

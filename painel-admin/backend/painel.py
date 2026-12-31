@@ -905,6 +905,9 @@ class Handler(BaseHTTPRequestHandler):
                 "tila_ia_construtora": True,
                 "tila_comando": "/tila",
                 "tila_so_admin_alto": True,
+                "chave_discord": True,
+                "chave_comando": "/chave",
+                "chave_so_paulo": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
