@@ -608,7 +608,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo + "; charset=utf-8")
         for chave, valor in (extras or {}).items():
-            self.send_header(chave, valor)
+            if isinstance(valor, (list, tuple)):
+                for item in valor:
+                    self.send_header(chave, item)
+            else:
+                self.send_header(chave, valor)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -940,6 +944,7 @@ class Handler(BaseHTTPRequestHandler):
                 "nome_administracao": True,
                 "nomeadmin_comando": "/nomeadmin",
                 "cadastro_botoes_aprovar": True,
+                "admin_login_vinculado_site_jogo": True,
                 "cartorio_conta_phone_site": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
@@ -1390,6 +1395,10 @@ class Handler(BaseHTTPRequestHandler):
                 "nome": s.get("nome") if s else None,
                 "papel": s.get("papel") if s else None,
                 "permissoes": s.get("permissoes") if s else [],
+                "nick": s.get("nick") if s else None,
+                "vinculado_site_jogo": bool(
+                    s.get("vinculado_site_jogo")) if s else False,
+                "servidores": s.get("servidores") if s else [],
                 "senha_temporaria": bool(
                     s.get("senha_temporaria")) if s else False,
                 "csrf": s.get("csrf") if s else None,
@@ -2565,7 +2574,47 @@ class Handler(BaseHTTPRequestHandler):
                 return self._responder_login(resultado)
             except Exception:
                 pass
-            # 2) Login legado por variavel de ambiente (reserva).
+            # 2) Mesmo login do site/jogo (conta unica vinculada):
+            # administrador/moderador/fundador entra no painel com o
+            # nick do jogo e a senha da Minha conta; jogador comum
+            # nao entra. A sessao carrega nick e servidores.
+            try:
+                import admin_vinculado
+                vinc = admin_vinculado.autenticar(
+                    usuario, senha, self.client_address[0])
+                token = secrets.token_urlsafe(32)
+                csrf = secrets.token_urlsafe(24)
+                sessoes[token] = {
+                    "usuario": vinc["usuario"], "nome": vinc["nome"],
+                    "papel": vinc["papel"],
+                    "permissoes": vinc["permissoes"],
+                    "nick": vinc["nick"], "conta_id": vinc["conta_id"],
+                    "servidores": vinc["servidores"],
+                    "vinculado_site_jogo": True,
+                    "senha_temporaria": vinc["senha_temporaria"],
+                    "csrf": csrf, "expira": agora + 8 * 3600}
+                auditoria("login_vinculado_ok",
+                          f"{vinc['nick']} papel={vinc['papel']}")
+                cookies = [self._cookie_sessao(token)]
+                # Entrar no painel ja deixa a Minha conta logada.
+                if vinc.get("_conta_token"):
+                    seguro = "; Secure" if self.headers.get(
+                        "X-Forwarded-Proto") == "https" else ""
+                    cookies.append(
+                        f"conta_sessao={vinc['_conta_token']}; "
+                        f"HttpOnly{seguro}; SameSite=None; Path=/; "
+                        "Max-Age=2592000")
+                extras = {"Set-Cookie": cookies,
+                          "Cache-Control": "no-store"}
+                return self.responder(200, {
+                    "ok": True, "csrf": csrf,
+                    "usuario": vinc["usuario"], "nick": vinc["nick"],
+                    "papel": vinc["papel"],
+                    "vinculado_site_jogo": True,
+                    "servidores": vinc["servidores"]}, extras=extras)
+            except Exception:
+                pass
+            # 3) Login legado por variavel de ambiente (reserva).
             if hmac.compare_digest(usuario, USUARIO) and conferir_senha(senha) and (SENHA_HASH or DEMO):
                 token = secrets.token_urlsafe(32)
                 sessoes[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(24),
