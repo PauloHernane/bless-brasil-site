@@ -41,7 +41,11 @@ def autenticar(usuario, senha, ip=""):
     if not usuario or not senha:
         raise ErroVinculo("login ou senha incorretos", 401)
     try:
-        resultado = contas_jogador.login(usuario, senha, ip)
+        # Sem backup sincrono aqui: o painel faz um unico backup
+        # sincrono depois de criar tambem a sessao do painel, cobrindo
+        # as duas sessoes de uma vez.
+        resultado = contas_jogador.login(usuario, senha, ip,
+                                         backup_sincrono=False)
     except contas_jogador.ErroConta as exc:
         # Nao vaza se a conta existe/esta bloqueada para quem so
         # tentou entrar no painel: resposta generica.
@@ -55,7 +59,9 @@ def autenticar(usuario, senha, ip=""):
         # criada so para esta conferencia.
         if token_conta:
             try:
-                contas_jogador.logout(token_conta)
+                # Token interno, nunca entregue ao navegador: nao
+                # precisa de backup sincrono da revogacao.
+                contas_jogador.logout(token_conta, backup_sincrono=False)
             except Exception:
                 pass
         raise ErroVinculo(

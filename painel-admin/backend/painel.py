@@ -66,7 +66,9 @@ NOME_OK = re.compile(r"^[A-Za-z0-9_.\[\]]{3,24}$")
 SENSIVEL = re.compile(r"senha|password|passwd|token|rcon|secret|chave|api_?key|ip$|endereco", re.I)
 IP_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
-sessoes = {}          # token -> {usuario, csrf, expira}
+# Sessoes vinculado/legado vivem em sessoes_painel.py (SQLite no
+# estado, entra no backup): dicionario em memoria deslogava todo
+# mundo a cada deploy/restart.
 tentativas = {}       # ip -> [timestamps]
 lock = threading.Lock()
 cache = {}            # chave -> (quando, valor)
@@ -643,11 +645,13 @@ class Handler(BaseHTTPRequestHandler):
                 "senha_temporaria": auth["senha_temporaria"],
                 "csrf": auth.get("csrf"), "expira": auth["expira_em"],
                 "admin_conta": True}
-        s = sessoes.get(token)
-        if s and s["expira"] > time.time():
-            s.setdefault("papel", "fundador")
-            s.setdefault("permissoes", ["*"])
-            s.setdefault("nome", s["usuario"])
+        try:
+            import sessoes_painel
+            s = sessoes_painel.autenticar(
+                token, rotacionar_csrf=rotacionar_csrf)
+        except Exception:
+            s = None
+        if s:
             return token, s
         return None, None
 
@@ -657,6 +661,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import admin_contas
                 return admin_contas.conferir_csrf(token, enviado)
+            except Exception:
+                return False
+        if s.get("painel_sessao"):
+            try:
+                import sessoes_painel
+                return sessoes_painel.conferir_csrf(token, enviado)
             except Exception:
                 return False
         return hmac.compare_digest(enviado, s.get("csrf") or "")
@@ -753,7 +763,19 @@ class Handler(BaseHTTPRequestHandler):
         return (f"sessao={token}; HttpOnly; SameSite=Strict; "
                 f"Path=/{seguro}; Max-Age={max_age}")
 
+    def _backup_sincrono(self, motivo):
+        """Sessao/revogacao no backup privado antes de responder.
+
+        Deploy logo apos o login restaurava backup anterior a sessao
+        e deslogava; falha de backup nao quebra a rota."""
+        try:
+            import persistencia
+            persistencia.backup_sincrono(motivo)
+        except Exception:
+            pass
+
     def _responder_login(self, resultado):
+        self._backup_sincrono("login-painel")
         token = resultado.pop("_sessao_token")
         corpo = {"ok": True, "csrf": resultado.get("csrf"),
                  "usuario": resultado.get("usuario")}
@@ -2703,27 +2725,30 @@ class Handler(BaseHTTPRequestHandler):
                 vinc = admin_vinculado.autenticar(
                     usuario, senha, self.client_address[0])
                 token = secrets.token_urlsafe(32)
-                csrf = secrets.token_urlsafe(24)
-                sessoes[token] = {
+                import sessoes_painel
+                token, csrf, _expira = sessoes_painel.criar({
                     "usuario": vinc["usuario"], "nome": vinc["nome"],
                     "papel": vinc["papel"],
                     "permissoes": vinc["permissoes"],
                     "nick": vinc["nick"], "conta_id": vinc["conta_id"],
                     "servidores": vinc["servidores"],
                     "vinculado_site_jogo": True,
-                    "senha_temporaria": vinc["senha_temporaria"],
-                    "csrf": csrf, "expira": agora + 8 * 3600}
+                    "senha_temporaria": vinc["senha_temporaria"]})
                 auditoria("login_vinculado_ok",
                           f"{vinc['nick']} papel={vinc['papel']}")
                 cookies = [self._cookie_sessao(token)]
                 # Entrar no painel ja deixa a Minha conta logada.
+                # Mesmo cookie do fluxo da Minha conta (Path=/conta,
+                # Partitioned): Path=/ sem Partitioned criava um
+                # segundo cookie homonimo e comportamento inconsistente.
                 if vinc.get("_conta_token"):
-                    seguro = "; Secure" if self.headers.get(
-                        "X-Forwarded-Proto") == "https" else ""
                     cookies.append(
                         f"conta_sessao={vinc['_conta_token']}; "
-                        f"HttpOnly{seguro}; SameSite=None; Path=/; "
-                        "Max-Age=2592000")
+                        "HttpOnly; Secure; SameSite=None; Partitioned; "
+                        "Path=/conta; Max-Age=2592000")
+                # As duas sessoes (painel + Minha conta) ja no backup
+                # antes de responder: deploy nao desloga nenhuma.
+                self._backup_sincrono("login-vinculado")
                 extras = {"Set-Cookie": cookies,
                           "Cache-Control": "no-store"}
                 return self.responder(200, {
@@ -2737,10 +2762,13 @@ class Handler(BaseHTTPRequestHandler):
             # 3) Login legado por variavel de ambiente (reserva).
             if hmac.compare_digest(usuario, USUARIO) and conferir_senha(senha) and (SENHA_HASH or DEMO):
                 token = secrets.token_urlsafe(32)
-                sessoes[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(24),
-                                  "expira": agora + 8 * 3600}
+                import sessoes_painel
+                token, csrf, _expira = sessoes_painel.criar(
+                    {"usuario": usuario, "nome": usuario,
+                     "papel": "fundador", "permissoes": ["*"]})
                 auditoria("login_ok", usuario)
-                corpo = json.dumps({"ok": True, "csrf": sessoes[token]["csrf"]}).encode()
+                self._backup_sincrono("login-legado")
+                corpo = json.dumps({"ok": True, "csrf": csrf}).encode()
                 self.send_response(200)
                 seguro = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
                 self.send_header("Set-Cookie",
@@ -2836,6 +2864,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/api/contas/revogar-sessoes":
                     resultado = contas_jogador.admin_revogar_sessoes(
                         s["usuario"], dados.get("conta_id"))
+                    self._backup_sincrono("revogar-sessoes-conta")
                 elif rota == "/api/contas/revogar-aparelhos":
                     resultado = \
                         contas_jogador.admin_revogar_dispositivos(
@@ -2944,6 +2973,7 @@ class Handler(BaseHTTPRequestHandler):
                         else "")
                     auditoria("admin_sessoes_revogadas",
                               str(dados.get("usuario_id")))
+                    self._backup_sincrono("revogar-sessoes-admin")
                     return self.responder(200, resultado)
             except admin_contas.ErroAdmin as exc:
                 return self.responder(exc.status,
@@ -3053,7 +3083,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": str(exc)})
             return self.responder(400, {"erro": "acao invalida"})
         if rota == "/api/logout":
-            sessoes.pop(token, None)
+            try:
+                import sessoes_painel
+                sessoes_painel.revogar(token)
+            except Exception:
+                pass
             if s.get("admin_conta"):
                 try:
                     import admin_contas
@@ -3061,6 +3095,9 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
             auditoria("logout", s["usuario"])
+            # Revogacao no backup antes de responder: restaurar um
+            # backup anterior nao pode ressuscitar a sessao encerrada.
+            self._backup_sincrono("logout-painel")
             return self.responder(
                 200, {"ok": True},
                 extras={"Set-Cookie": self._cookie_sessao("", 0)})

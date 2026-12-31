@@ -432,6 +432,19 @@ def _backup_conta(motivo):
         pass
 
 
+def _backup_conta_sincrono(motivo):
+    """Backup antes de responder login/cadastro/logout.
+
+    Sem isso, deploy logo apos o login restaurava backup anterior a
+    sessao e deslogava a Minha conta. Falha de backup nao quebra a
+    rota (persistencia.backup_sincrono ja trata e registra)."""
+    try:
+        import persistencia
+        return persistencia.backup_sincrono(motivo)
+    except Exception:
+        return False
+
+
 def _registrar_discord(evento, conta_id="", nick="", servidor=""):
     """Rastro duravel sem dado sensivel. Falha aqui nao quebra a conta."""
     _backup_conta("conta")
@@ -823,6 +836,9 @@ def registrar(nick, email, senha, servidor="brasilia", ip=""):
     except sqlite3.IntegrityError:
         raise ErroConta(409, "nick ou email ja esta em uso")
     _registrar_discord("conta criada", conta_id, nick, servidor)
+    # Conta + sessao ja no backup antes de responder: deploy logo
+    # apos o cadastro nao pode apagar a conta recem-criada.
+    _backup_conta_sincrono("cadastro-conta")
     return {
         "ok": True,
         "csrf": csrf,
@@ -835,7 +851,7 @@ def registrar(nick, email, senha, servidor="brasilia", ip=""):
     }
 
 
-def login(identificador, senha, ip=""):
+def login(identificador, senha, ip="", backup_sincrono=True):
     identificador = str(identificador or "").strip()
     senha = str(senha or "")
     _limitar("login", ip, identificador, 10, 900)
@@ -857,7 +873,14 @@ def login(identificador, senha, ip=""):
             "WHERE id=?", (agora, agora, conta["id"]))
         token, csrf, expira = _nova_sessao(con, conta["id"], "web")
         con.commit()
-    _backup_conta("login-conta")
+    if backup_sincrono:
+        # Sessao no backup antes do cookie chegar ao navegador:
+        # deploy em seguida nao desloga a Minha conta. O login
+        # vinculado do painel desliga isto porque ele faz o backup
+        # sincrono depois de criar tambem a sessao do painel.
+        _backup_conta_sincrono("login-conta")
+    else:
+        _backup_conta("login-conta")
     return {
         "ok": True,
         "csrf": csrf,
@@ -888,13 +911,18 @@ def autenticar(token, tipo=None):
         # Sessao longa deslizante: quem usa a Minha conta nao e
         # deslogado so porque passaram 12h; renova para 30 dias
         # quando falta menos da metade. APK mantem rotacao propria.
+        renovou = False
         if sessao["tipo"] == "web" and expira_em - agora < SESSAO_WEB_SEG // 2:
             expira_em = agora + SESSAO_WEB_SEG
+            renovou = True
         con.execute(
             "UPDATE conta_sessoes SET ultimo_uso_em=?,expira_em=? "
             "WHERE token_hash=?",
             (agora, expira_em, _hash_valor(token)))
         con.commit()
+        if renovou:
+            # A extensao de 30 dias tambem precisa sobreviver a deploy.
+            _backup_conta("sessao-conta-renovada")
         resultado = dict(sessao)
         resultado["expira_em"] = expira_em
         resultado["ultimo_uso_em"] = agora
@@ -909,6 +937,7 @@ def sessao_web(token):
             "UPDATE conta_sessoes SET csrf_hash=? WHERE token_hash=?",
             (_hash_valor(csrf), _hash_valor(token)))
         con.commit()
+    _backup_conta("sessao-conta-csrf")
     return {"logado": True, "csrf": csrf,
             "sessao_expira_em": auth["expira_em"],
             "perfil": perfil(auth["conta_id"])}
@@ -921,13 +950,17 @@ def conferir_csrf(auth, csrf):
         raise ErroConta(403, "token CSRF invalido; recarregue a pagina")
 
 
-def logout(token):
+def logout(token, backup_sincrono=True):
     autenticar(token)
     with _trava, _con() as con:
         con.execute(
             "UPDATE conta_sessoes SET revogada_em=? WHERE token_hash=?",
             (_agora(), _hash_valor(token)))
         con.commit()
+    if backup_sincrono:
+        # Revogacao tambem sobrevive a deploy: sem backup sincrono,
+        # restaurar backup anterior ressuscitaria a sessao encerrada.
+        _backup_conta_sincrono("logout-conta")
     return {"ok": True}
 
 

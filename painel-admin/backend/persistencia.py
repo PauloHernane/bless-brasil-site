@@ -275,6 +275,31 @@ def _contar_contas_db(caminho, tabela):
         return 0
 
 
+def _contar_sessoes_painel():
+    """Sessoes vinculado/legado validas (login so legado tambem conta
+    como estado real: sem isso o backup era recusado como 'vazio')."""
+    caminho = STATE / "sessoes-painel.db"
+    if not caminho.exists():
+        return 0
+    try:
+        con = sqlite3.connect(f"file:{caminho}?mode=ro", uri=True,
+                              timeout=3)
+        try:
+            existe = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='painel_sessoes'").fetchone()
+            if not existe:
+                return 0
+            return int(con.execute(
+                "SELECT COUNT(*) FROM painel_sessoes "
+                "WHERE revogada_em IS NULL AND expira_em>?",
+                (int(time.time()),)).fetchone()[0])
+        finally:
+            con.close()
+    except Exception:
+        return 0
+
+
 def contas_locais():
     """Quantidade de contas reais no estado local (sem dados pessoais)."""
     return {
@@ -285,6 +310,7 @@ def contas_locais():
         # Recrutamento: contador BBR-REC nao pode voltar em restart.
         "recrutamento": _contar_contas_db(
             STATE / "recrutamento.db", "recrutamento_candidaturas"),
+        "sessoes_painel": _contar_sessoes_painel(),
     }
 
 
@@ -311,6 +337,78 @@ def _contas_no_zip(dados_zip):
     except Exception:
         return {"jogadores": 0, "admins": 0, "recrutamento": 0}
     return total
+
+
+# Tabelas de sessao que a restauracao mescla (banco, tabela).
+_TABELAS_SESSAO = (("admin-contas.db", "admin_sessoes"),
+                   ("contas-jogador.db", "conta_sessoes"),
+                   ("sessoes-painel.db", "painel_sessoes"))
+
+
+def mesclar_sessoes_zip(dados_zip):
+    """Importa sessoes validas do backup para os bancos locais.
+
+    Usado na restauracao quando algum banco de contas faltava: em vez
+    de so sobrescrever o banco que faltava, as sessoes ainda validas
+    (nao expiradas, nao revogadas) do backup entram nos bancos que ja
+    existiam localmente. INSERT OR IGNORE: sessao que ja existe local
+    (inclusive revogada localmente) nunca e sobrescrita nem
+    ressuscitada pela copia do backup.
+    """
+    agora = int(time.time())
+    mescladas = 0
+    with zipfile.ZipFile(io.BytesIO(dados_zip)) as zf:
+        nomes = set(zf.namelist())
+        for arquivo, tabela in _TABELAS_SESSAO:
+            if arquivo not in nomes:
+                continue
+            destino = STATE / arquivo
+            if not destino.exists():
+                continue  # banco restaurado inteiro ja traz as sessoes
+            tmp = STATE / f".sessoes-{uuid.uuid4().hex}.db"
+            try:
+                tmp.write_bytes(zf.read(arquivo))
+                origem = sqlite3.connect(f"file:{tmp}?mode=ro", uri=True,
+                                         timeout=3)
+                origem.row_factory = sqlite3.Row
+                local = sqlite3.connect(destino, timeout=10)
+                try:
+                    existe = origem.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' "
+                        "AND name=?", (tabela,)).fetchone()
+                    existe_local = local.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' "
+                        "AND name=?", (tabela,)).fetchone()
+                    if not existe or not existe_local:
+                        continue
+                    colunas_origem = [r[1] for r in origem.execute(
+                        f"PRAGMA table_info({tabela})")]
+                    colunas_local = {r[1] for r in local.execute(
+                        f"PRAGMA table_info({tabela})")}
+                    colunas = [c for c in colunas_origem
+                               if c in colunas_local]
+                    if "token_hash" not in colunas:
+                        continue
+                    linhas = origem.execute(
+                        f"SELECT {','.join(colunas)} FROM {tabela} "
+                        "WHERE revogada_em IS NULL AND expira_em>?",
+                        (agora,)).fetchall()
+                    marcadores = ",".join("?" * len(colunas))
+                    for linha in linhas:
+                        cur = local.execute(
+                            f"INSERT OR IGNORE INTO {tabela}"
+                            f"({','.join(colunas)}) VALUES({marcadores})",
+                            [linha[c] for c in colunas])
+                        mescladas += cur.rowcount
+                    local.commit()
+                finally:
+                    origem.close()
+                    local.close()
+            except Exception:
+                continue
+            finally:
+                tmp.unlink(missing_ok=True)
+    return mescladas
 
 
 # ---------------- Discord (canal privado) ----------------
@@ -486,6 +584,10 @@ def restaurar_se_preciso():
                 restaurados += _restaurar_zip(
                     dados_zip,
                     somente={arquivos_por_conta[chave] for chave in uteis})
+            # Bancos que ja existiam localmente nao sao sobrescritos,
+            # mas recebem as sessoes validas deste backup (deploy nao
+            # desloga quem ja estava dentro).
+            mesclar_sessoes_zip(dados_zip)
             faltando -= uteis
             locais = contas_locais()
         if not restaurados and faltando == {"recrutamento"}:
@@ -581,3 +683,28 @@ def agendar_backup(motivo="conta"):
     threading.Thread(target=_enviar, daemon=True,
                      name="persistencia-backup-imediato").start()
     return True
+
+
+def backup_sincrono(motivo="login"):
+    """Backup AGORA, antes de responder o login/logout.
+
+    O agendar_backup (debounce de 3s em thread) e o agendador de
+    300s deixavam uma janela: deploy logo apos o login restaurava um
+    backup anterior a sessao e deslogava site e painel. Aqui a sessao
+    so e entregue ao navegador depois de ja estar no backup privado.
+    Se o Discord falhar, registra o erro e devolve False sem quebrar
+    o login (o agendador periodico cobre depois); login fica alguns
+    segundos mais lento, o que e aceitavel porque login e raro.
+    """
+    global _ultimo_erro
+    if os.environ.get("BLESS_BACKUP_ATIVO", "1") == "0":
+        return False
+    try:
+        resultado = enviar_backup(motivo)
+        return bool(resultado.get("enviado"))
+    except Exception as exc:
+        _ultimo_erro = type(exc).__name__
+        print(f"AVISO persistencia: backup sincrono ({motivo}) falhou "
+              f"({_ultimo_erro}); login segue e o agendador cobre.",
+              flush=True)
+        return False
