@@ -33,6 +33,11 @@ a.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
 <p class="mut" id="resumo-lideres"></p>
 <div class="orgs" id="lista-lideres"></div>
 </section>
+<section class="card" id="salarios-leis">
+<h2>Salários e leis — igual no jogo, no Discord e no site</h2>
+<p class="mut">💰 <b>Salário do jogo por PayDay (20 min):</b> corporações policiais recebem a base de <b>R$ 5.000</b> (+ extras em espécie/banco, com INSS/IR); a <b>Bless Polícia Militar</b> segue a tabela por posto de <b>R$ 5.000 (Soldado) a R$ 12.000 (Coronel)</b>, mais <b>auxílios de R$ 1.000</b> (alimentação R$ 600 + transporte R$ 400). É dinheiro da cidade, não dinheiro real — e ninguém paga para entrar em organização nenhuma.</p>
+<p class="mut">📜 <b>Leis:</b> valem as leis RP da cidade e as leis internas de cada organização, com hierarquia respeitada no jogo, no Discord e no site. Líder nenhum pode mandar quebrar lei RP; denúncia precisa de prova e ticket. Os detalhes de cada organização ficam nos canais oficiais do <a style="color:#f5c542" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>.</p>
+</section>
 <p class="mut" style="text-align:center">Bless Brasil · Servidor Brasília · Organizações e líderes oficiais</p>
 </main>
 <script>
@@ -45,35 +50,36 @@ a.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
    A sigla precisa ser a mesma do formularios.html (link do recrutamento).
    ===================================================================== */
 const LIDERES=[
-{sigla:"PREF",icone:"🏛️",nome:"Bless Prefeitura",lider:"Paulo",status:"indicado"},
-{sigla:"PF",icone:"🕵️",nome:"Bless Polícia Federal",lider:"Naiara_Klug",status:"indicado"},
-{sigla:"EB",icone:"🎖️",nome:"Bless Exército Brasileiro",lider:"Murillo_Russo",status:"indicado"},
-{sigla:"HOSP",icone:"🏥",nome:"Bless Hospital",lider:"",status:"vaga"},
-{sigla:"NEWS",icone:"📰",nome:"Bless News",lider:"",status:"vaga"},
-{sigla:"PP",icone:"🚓",nome:"Bless Polícia Penal",lider:"",status:"vaga"},
-{sigla:"SMT",icone:"🚦",nome:"Bless SMT",lider:"",status:"vaga"},
-{sigla:"PMM",icone:"👮",nome:"Bless Polícia Militar Municipal",lider:"",status:"vaga"},
-{sigla:"PM",icone:"🚔",nome:"Bless Polícia Militar",lider:"",status:"vaga"},
-{sigla:"BLA",icone:"✈️",nome:"Bless Linhas Aéreas",lider:"",status:"vaga"},
-{sigla:"MEC",icone:"🔧",nome:"Bless Mecânica",lider:"",status:"vaga"},
-{sigla:"ROXOS",icone:"🟣",nome:"Bless Roxos",lider:"",status:"vaga"},
-{sigla:"VERDES",icone:"🟢",nome:"Bless Verdes",lider:"Sr_dyluxo",status:"indicado"},
-{sigla:"COLINA",icone:"⛰️",nome:"Bless Máfia da Colina",lider:"",status:"vaga"},
-{sigla:"LITORAL",icone:"🌊",nome:"Bless Máfia do Litoral",lider:"",status:"vaga"},
-{sigla:"PCDF",icone:"🔎",nome:"Bless PCDF",lider:"",status:"vaga"},
-{sigla:"PRF",icone:"🛣️",nome:"Bless PRF",lider:"",status:"vaga"},
-{sigla:"BOPE",icone:"💥",nome:"Bless BOPE",lider:"",status:"vaga"},
-{sigla:"CBMDF",icone:"🚒",nome:"Bless Bombeiros (CBMDF)",lider:"",status:"vaga"}];
+{sigla:"PREF",icone:"🏛️",nome:"Bless Prefeitura",lider:"Paulo",status:"indicado",sede:"Prefeitura / City Hall",veiculos:"Washington e Limousine",farda:"skin 147/141",itens:"material de trabalho"},
+{sigla:"PF",icone:"🕵️",nome:"Bless Polícia Federal",lider:"Naiara_Klug",status:"indicado",sede:"Delegacia (DP)",veiculos:"viaturas 596/597 e Rancher 490",farda:"skin 285/306",itens:"kit policial"},
+{sigla:"EB",icone:"🎖️",nome:"Bless Exército Brasileiro",lider:"Murillo_Russo",status:"indicado",sede:"Quartel do deserto",veiculos:"Patriot e Rancher",farda:"skin 287",itens:"kit policial/militar"},
+{sigla:"HOSP",icone:"🏥",nome:"Bless Hospital",lider:"",status:"vaga",sede:"Hospital",veiculos:"ambulâncias e Burrito",farda:"skin 274/275",itens:"kit de socorro e extintor"},
+{sigla:"NEWS",icone:"📰",nome:"Bless News",lider:"",status:"vaga",sede:"Torre Bless News, na Praça",veiculos:"Newsvan e Burrito",farda:"skin 187/141",itens:"material de trabalho"},
+{sigla:"PP",icone:"🚓",nome:"Bless Polícia Penal",lider:"",status:"vaga",sede:"Unidade Prisional",veiculos:"viaturas 597 e Rancher 490",farda:"skin 285/306",itens:"kit policial"},
+{sigla:"SMT",icone:"🚦",nome:"Bless SMT",lider:"",status:"vaga",sede:"Torre Commerce",veiculos:"Rancher e moto",farda:"skin 71/306",itens:"colete refletivo, sem arma"},
+{sigla:"PMM",icone:"👮",nome:"Bless Polícia Militar Municipal",lider:"",status:"vaga",sede:"Base PMM, na Praça",veiculos:"viaturas 596 e moto",farda:"skin 285/306",itens:"kit policial"},
+{sigla:"PM",icone:"🚔",nome:"Bless Polícia Militar",lider:"",status:"vaga",sede:"Los Santos Tower — maior prédio da cidade",veiculos:"viaturas branco/azul placa PMDF e moto",farda:"skin 280/306, oficial 281/282",itens:"colete, cacetete, Desert; M4 do cargo 4+ · salário do jogo R$ 5.000 (Soldado) a R$ 12.000 (Coronel) por PayDay + auxílios R$ 1.000"},
+{sigla:"BLA",icone:"✈️",nome:"Bless Linhas Aéreas",lider:"",status:"vaga",sede:"Terminal do Aeroporto (operadora aérea da cidade)",veiculos:"Washington, Burrito e helicóptero Maverick",farda:"skin 61/141",itens:"material de trabalho"},
+{sigla:"MEC",icone:"🔧",nome:"Bless Mecânica",lider:"",status:"vaga",sede:"Galpão East LS",veiculos:"guincho, Yosemite e Burrito",farda:"skin 50/195",itens:"ferramentas, sem arma"},
+{sigla:"ROXOS",icone:"🟣",nome:"Bless Roxos",lider:"",status:"vaga",sede:"Favela dos Roxos",veiculos:"Blade e Sanchez",farda:"skin 102/13",itens:"kit da facção"},
+{sigla:"VERDES",icone:"🟢",nome:"Bless Verdes",lider:"Sr_dyluxo",status:"indicado",sede:"Morro dos Verdes",veiculos:"Blade e Sanchez",farda:"skin 105/195",itens:"kit da facção"},
+{sigla:"COLINA",icone:"⛰️",nome:"Bless Máfia da Colina",lider:"",status:"vaga",sede:"Mansão da Colina",veiculos:"Elegant e Burrito",farda:"skin 124/214",itens:"kit da máfia"},
+{sigla:"LITORAL",icone:"🌊",nome:"Bless Máfia do Litoral",lider:"",status:"vaga",sede:"Galpão do Porto",veiculos:"Washington e Burrito",farda:"skin 126/215",itens:"kit da máfia"},
+{sigla:"PCDF",icone:"🔎",nome:"Bless PCDF",lider:"",status:"vaga",sede:"Fórum / Tribunal",veiculos:"Rancher, Washington e Elegant",farda:"skin 286/306",itens:"kit policial"},
+{sigla:"PRF",icone:"🛣️",nome:"Bless PRF",lider:"",status:"vaga",sede:"Edifício Vinewood",veiculos:"viaturas 598 e moto",farda:"skin 280/306",itens:"kit policial"},
+{sigla:"BOPE",icone:"💥",nome:"Bless BOPE",lider:"",status:"vaga",sede:"Edifício Bless Centro",veiculos:"viatura 597, Rancher e van SWAT",farda:"skin 285/306",itens:"kit policial"},
+{sigla:"CBMDF",icone:"🚒",nome:"Bless Bombeiros (CBMDF)",lider:"",status:"vaga",sede:"Bloco anexo do Hospital",veiculos:"caminhões de bombeiros e Rancher",farda:"skin 277/306",itens:"extintor e kit de socorro"}];
 const vagas=LIDERES.filter(o=>o.status==="vaga").length;
 const indicados=LIDERES.filter(o=>o.status!=="vaga").length;
 document.getElementById("resumo-lideres").textContent=
   LIDERES.length+" organizações: "+indicados+" com liderança indicada e "+
   vagas+" com vaga de líder aberta (recrutamento aberto).";
 document.getElementById("lista-lideres").innerHTML=LIDERES.map(o=>{
-  if(o.status==="vaga")return `<div class="org"><span class="tag vaga">VAGA DE LÍDER ABERTA</span><h3>${o.icone} ${o.nome}</h3><p>Sem líder no momento — recrutamento de líder aberto.</p><a class="btn" href="formularios.html?org=${o.sigla}#form">Quero ser líder</a></div>`;
+  const espelho=`<p>🏢 <b>Sede:</b> ${o.sede}<br>🚗 <b>Veículos:</b> ${o.veiculos}<br>👕 <b>Farda:</b> ${o.farda}<br>🎒 <b>Itens:</b> ${o.itens}</p>`;
+  if(o.status==="vaga")return `<div class="org"><span class="tag vaga">VAGA DE LÍDER ABERTA</span><h3>${o.icone} ${o.nome}</h3><p>Sem líder no momento — recrutamento de líder aberto.</p>${espelho}<a class="btn" href="formularios.html?org=${o.sigla}#form">Quero ser líder</a></div>`;
   const rotulo=o.status==="lider"?"LÍDER":"LIDERANÇA INDICADA";
   const detalhe=o.status==="lider"?"Líder da organização.":"Liderança indicada, aguardando setagem no jogo e no Discord.";
-  return `<div class="org"><span class="tag">${rotulo}</span><h3>${o.icone} ${o.nome}</h3><p><b style="color:#fff">${o.lider}</b><br>${detalhe}</p></div>`;
+  return `<div class="org"><span class="tag">${rotulo}</span><h3>${o.icone} ${o.nome}</h3><p><b style="color:#fff">${o.lider}</b><br>${detalhe}</p>${espelho}</div>`;
 }).join("");
 </script>
 </body></html>

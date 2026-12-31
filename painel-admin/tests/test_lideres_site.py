@@ -10,7 +10,7 @@ class LideresSiteTest(unittest.TestCase):
         html = (RAIZ / "organizacoes.html").read_text(encoding="utf-8")
         entradas = re.findall(
             r'\{sigla:"([A-Z]+)",icone:"[^"]*",nome:"([^"]*)",'
-            r'lider:"([^"]*)",status:"(\w+)"\}', html)
+            r'lider:"([^"]*)",status:"(\w+)"', html)
         self.assertEqual(len(entradas), 19)
         self.assertEqual(len({e[0] for e in entradas}), 19)
         por_sigla = {e[0]: e for e in entradas}
@@ -30,6 +30,13 @@ class LideresSiteTest(unittest.TestCase):
         self.assertEqual(len(vagas), 15)
         for _sigla, _nome, lider, _status in vagas:
             self.assertEqual(lider, "")
+        # Espelho jogo/Discord/site: sede, veiculos, farda e itens.
+        self.assertEqual(html.count('sede:"'), 19)
+        self.assertEqual(html.count('veiculos:"'), 19)
+        self.assertEqual(html.count('farda:"'), 19)
+        self.assertEqual(html.count('itens:"'), 19)
+        self.assertIn("Los Santos Tower", html)
+        self.assertIn("R$ 5.000 (Soldado) a R$ 12.000 (Coronel)", html)
         # Vaga linka o formulario de recrutamento da propria org.
         self.assertIn("formularios.html?org=${o.sigla}#form", html)
         # Siglas batem com o formulario oficial.
