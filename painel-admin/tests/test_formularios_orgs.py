@@ -11,17 +11,17 @@ import ia_discord as ia  # noqa: E402
 
 
 class FormulariosOrgsTest(unittest.TestCase):
-    def test_18_orgs_com_perguntas_proprias(self):
+    def test_19_orgs_com_perguntas_proprias(self):
         canonicos = {
             "prefeitura", "policia-federal", "exercito", "hospital",
-            "bless-news", "policia-penal", "smt", "pmm", "linhas-aereas",
+            "bless-news", "policia-penal", "smt", "pmm", "pm", "linhas-aereas",
             "mecanica", "pcdf", "prf", "bope", "bombeiros",
             "roxos", "verdes", "mafia-colina", "mafia-litoral",
         }
         self.assertEqual(set(ia.PERGUNTAS_ESPECIFICAS_FORMULARIO), canonicos)
         conjuntos = [tuple(v) for v in
                      ia.PERGUNTAS_ESPECIFICAS_FORMULARIO.values()]
-        self.assertEqual(len(set(conjuntos)), 18)
+        self.assertEqual(len(set(conjuntos)), 19)
         for perguntas in conjuntos:
             self.assertEqual(len(perguntas), 3)
 

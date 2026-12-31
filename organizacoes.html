@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Organizações e Líderes | Bless Brasil</title>
+<meta name="description" content="As 19 organizações do Bless Brasil (servidor Brasília) e seus líderes: liderança indicada ou vaga de líder aberta com recrutamento pelo formulário oficial.">
+<style>
+:root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}
+main{max-width:980px;margin:auto;padding:22px}
+.hero{border:1px solid var(--line);border-radius:24px;padding:28px;background:linear-gradient(180deg,rgba(13,6,24,.45),rgba(13,6,24,.95)),url('fotos/organizacoes.webp') center/cover}
+h1{color:var(--gold);margin:0 0 8px}h2{color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:18px 0}
+small,.mut{color:var(--mut)}
+.orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.org{border:1px solid var(--line);border-radius:16px;padding:16px;background:#140a26}
+.org h3{margin:6px 0}.org p{color:var(--mut);font-size:14px;margin:0 0 12px}
+.tag{display:inline-block;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.tag.vaga{border-color:var(--ok);color:var(--ok)}
+a.btn{display:inline-block;padding:12px 18px;border:0;border-radius:14px;background:var(--ok);color:#fff;font-weight:800;text-decoration:none}
+a.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+</style></head><body><main>
+<div class="hero">
+<h1>🏛️ Organizações e Líderes</h1>
+<p>Servidor <b>Brasília</b> · <b>19 organizações</b> · toda organização tem líder no jogo, no site e no Discord — ou vaga de líder aberta, divulgada aqui.</p>
+<p class="mut">Vaga aberta? Candidate-se pelo formulário oficial (código <b>BBR-REC</b>): a equipe aprova/recusa, a fase 2 é em call de áudio e a setagem do cargo é só com o fundador. Nenhum cargo é automático e ninguém cobra nada por vaga. Nunca informe senha ou dados pessoais.</p>
+<p><a class="btn" href="formularios.html">📝 Formulário de recrutamento</a>
+<a class="btn alt" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
+<a class="btn alt" href="index.html">Site oficial</a></p>
+</div>
+
+<section class="card" id="lideres">
+<h2>Líder de cada organização</h2>
+<p class="mut" id="resumo-lideres"></p>
+<div class="orgs" id="lista-lideres"></div>
+</section>
+<p class="mut" style="text-align:center">Bless Brasil · Servidor Brasília · Organizações e líderes oficiais</p>
+</main>
+<script>
+/* =====================================================================
+   LÍDERES DAS ORGANIZAÇÕES — ÚNICO LUGAR PARA EDITAR.
+   Quando o Paulo escolher o líder de uma organização, troque só aqui:
+   lider: "Nick_Do_Lider"  e  status: "indicado" (aguardando setagem)
+   ou status: "lider" (já setado no jogo/Discord).
+   Vaga aberta = lider: "" e status: "vaga" (mostra botão do formulário).
+   A sigla precisa ser a mesma do formularios.html (link do recrutamento).
+   ===================================================================== */
+const LIDERES=[
+{sigla:"PREF",icone:"🏛️",nome:"Prefeitura",lider:"Paulo",status:"indicado"},
+{sigla:"PF",icone:"🕵️",nome:"Polícia Federal",lider:"Naiara_Klug",status:"indicado"},
+{sigla:"EB",icone:"🎖️",nome:"Exército Brasileiro",lider:"Murillo_Russo",status:"indicado"},
+{sigla:"HOSP",icone:"🏥",nome:"Hospital",lider:"",status:"vaga"},
+{sigla:"NEWS",icone:"📰",nome:"Bless News",lider:"",status:"vaga"},
+{sigla:"PP",icone:"🚓",nome:"Polícia Penal",lider:"",status:"vaga"},
+{sigla:"SMT",icone:"🚦",nome:"SMT",lider:"",status:"vaga"},
+{sigla:"PMM",icone:"👮",nome:"Polícia Militar Municipal",lider:"",status:"vaga"},
+{sigla:"PM",icone:"🚔",nome:"Polícia Militar",lider:"",status:"vaga"},
+{sigla:"BLA",icone:"✈️",nome:"Bless Linhas Aéreas",lider:"",status:"vaga"},
+{sigla:"MEC",icone:"🔧",nome:"Mecânica",lider:"",status:"vaga"},
+{sigla:"ROXOS",icone:"🟣",nome:"Roxos",lider:"",status:"vaga"},
+{sigla:"VERDES",icone:"🟢",nome:"Verdes",lider:"Sr_dyluxo",status:"indicado"},
+{sigla:"COLINA",icone:"⛰️",nome:"Máfia da Colina",lider:"",status:"vaga"},
+{sigla:"LITORAL",icone:"🌊",nome:"Máfia do Litoral",lider:"",status:"vaga"},
+{sigla:"PCDF",icone:"🔎",nome:"PCDF",lider:"",status:"vaga"},
+{sigla:"PRF",icone:"🛣️",nome:"PRF",lider:"",status:"vaga"},
+{sigla:"BOPE",icone:"💥",nome:"BOPE",lider:"",status:"vaga"},
+{sigla:"CBMDF",icone:"🚒",nome:"Bombeiros (CBMDF)",lider:"",status:"vaga"}];
+const vagas=LIDERES.filter(o=>o.status==="vaga").length;
+const indicados=LIDERES.filter(o=>o.status!=="vaga").length;
+document.getElementById("resumo-lideres").textContent=
+  LIDERES.length+" organizações: "+indicados+" com liderança indicada e "+
+  vagas+" com vaga de líder aberta (recrutamento aberto).";
+document.getElementById("lista-lideres").innerHTML=LIDERES.map(o=>{
+  if(o.status==="vaga")return `<div class="org"><span class="tag vaga">VAGA DE LÍDER ABERTA</span><h3>${o.icone} ${o.nome}</h3><p>Sem líder no momento — recrutamento de líder aberto.</p><a class="btn" href="formularios.html?org=${o.sigla}#form">Quero ser líder</a></div>`;
+  const rotulo=o.status==="lider"?"LÍDER":"LIDERANÇA INDICADA";
+  const detalhe=o.status==="lider"?"Líder da organização.":"Liderança indicada, aguardando setagem no jogo e no Discord.";
+  return `<div class="org"><span class="tag">${rotulo}</span><h3>${o.icone} ${o.nome}</h3><p><b style="color:#fff">${o.lider}</b><br>${detalhe}</p></div>`;
+}).join("");
+</script>
+</body></html>

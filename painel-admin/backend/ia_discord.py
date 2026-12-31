@@ -1806,6 +1806,7 @@ ORGS_FORMULARIO = {
     "exercito": "Exército Brasileiro", "hospital": "Hospital",
     "bless-news": "Bless News", "policia-penal": "Polícia Penal",
     "smt": "SMT", "pmm": "Polícia Militar Municipal",
+    "pm": "Polícia Militar",
     "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Mecânica",
     "roxos": "Roxos", "verdes": "Verdes",
     "mafia-colina": "Máfia da Colina", "mafia-litoral": "Máfia do Litoral",
@@ -1818,7 +1819,7 @@ ORGS_FORMULARIO = {
 ORG_NIVEL_FORMULARIO = {
     "prefeitura": 3, "policia-federal": 3, "exercito": 3,
     "hospital": 3, "bless-news": 3, "policia-penal": 3, "smt": 3,
-    "pmm": 3, "linhas-aereas": 3, "mecanica": 3, "pcdf": 3,
+    "pmm": 3, "pm": 3, "linhas-aereas": 3, "mecanica": 3, "pcdf": 3,
     "policia-civil": 3, "prf": 3, "policia-rodoviaria-federal": 3,
     "bope": 3, "bombeiros": 3, "cbmdf": 3,
     "roxos": 2, "verdes": 2, "mafia-colina": 2, "mafia-litoral": 2,
@@ -1861,6 +1862,10 @@ PERGUNTAS_ESPECIFICAS_FORMULARIO = {
         "Como é uma abordagem policial segura a um suspeito armado?",
         "Explique código Q: cite 3 códigos e o significado de cada um.",
         "O que faz se um colega usar força além do necessário numa ocorrência?"),
+    "pm": (
+        "Explique a hierarquia da Polícia Militar: [PM] Soldado, Cabo, Sargento, Tenente, Capitão e Coronel. Como você obedece e se comunica com cada posto?",
+        "Como é uma abordagem ostensiva da Polícia Militar a um suspeito armado, do anúncio até a revista?",
+        "Qual a diferença entre a Polícia Militar (PM) e a Polícia Militar Municipal (PMM) na cidade?"),
     "linhas-aereas": (
         "Como você atende passageiro atrasado, com bagagem perdida ou voo cancelado?",
         "Explique check-in, embarque e segurança antes da decolagem.",

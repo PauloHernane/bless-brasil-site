@@ -37,10 +37,12 @@ except Exception:
 PAPEL_PAREDE = ("https://paulohernane.github.io/bless-brasil-site/"
                 "fotos/capa-servidor-1.jpg")
 ORGANIZACOES = {
-    "PREF", "PF", "EB", "HOSP", "NEWS", "PP", "SMT", "PMM", "BLA",
+    "PREF", "PF", "EB", "HOSP", "NEWS", "PP", "SMT", "PMM", "PM", "BLA",
     "MEC", "ROXOS", "VERDES", "COLINA", "LITORAL", "PCDF", "PRF",
     "BOPE", "CBMDF",
 }
+HIERARQUIAS = {"PM": ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
+                      "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"]}
 STAFF_ROLE_IDS = {
     "1586169380738441406",  # FUNDADOR
     "1586918077742714980",  # ADMINISTRADOR

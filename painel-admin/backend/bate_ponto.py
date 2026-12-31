@@ -37,6 +37,7 @@ ORGANIZACOES = {
     "policia-penal": ("⛓️ POLÍCIA PENAL", "ORGANIZAÇÃO OFICIAL"),
     "smt": ("🚦 SMT", "ORGANIZAÇÃO OFICIAL"),
     "policia-militar-municipal": ("🚓 POLÍCIA MILITAR MUNICIPAL", "ORGANIZAÇÃO OFICIAL"),
+    "policia-militar": ("🚔 POLÍCIA MILITAR", "ORGANIZAÇÃO OFICIAL"),
     "bless-linhas-aereas": ("✈️ BLESS LINHAS AÉREAS", "ORGANIZAÇÃO OFICIAL"),
     "roxos": ("🟣 ROXOS", "FACÇÃO"),
     "verdes": ("🟢 VERDES", "FACÇÃO"),

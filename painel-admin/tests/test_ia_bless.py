@@ -59,7 +59,7 @@ class TestIABless(unittest.TestCase):
 
     def test_acentos_e_caixa(self):
         s = self.ia.responder("QUERO SABER DAS ORGANIZAÇÕES")
-        self.assertIn("18 organizações", s["resposta"])
+        self.assertIn("19 organizações", s["resposta"])
 
     def test_nao_promete_pagamento(self):
         s = self.ia.responder("quero doar no pix e receber vip")

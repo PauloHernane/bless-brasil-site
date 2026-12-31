@@ -30,6 +30,20 @@ class RecrutamentoTest(unittest.TestCase):
         self.assertEqual(a["codigo"], "BBR-REC-000001")
         self.assertEqual(b["codigo"], "BBR-REC-000002")
 
+    def test_policia_militar_pm_e_pmm_distintas(self):
+        pm = rec.criar_candidatura(
+            "PM", "Soldado_Teste", {"p1": "Quero servir na PM."},
+            avisar_staff=False)
+        self.assertEqual(pm["organizacao"], "PM")
+        self.assertEqual(
+            rec.HIERARQUIAS["PM"],
+            ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
+             "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"])
+        pmm = rec.criar_candidatura(
+            "PMM", "Municipal_Teste", {"p1": "Quero servir na PMM."},
+            avisar_staff=False)
+        self.assertEqual(pmm["organizacao"], "PMM")
+
     def test_decisao_registra_quem_quando_e_historico(self):
         c = self.criar()
         d = rec.decidir_candidatura(
