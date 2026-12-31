@@ -1,1 +1,13 @@
-{"apkSha256":"1f81b093561b649360901a717c783e38df6a3e5d45f82d063e2a452711cf3ac9","apkSize":41988427,"apkUrl":"https://drive.usercontent.google.com/download?id=17KfiOpsHqLYYmUIwZTtS-AXkWVA1-RHT&export=download&confirm=t","app":"Bless Brasil","fileName":"Bless-Brasil-sp-teste-v223.apk","fileUrl":"https://drive.usercontent.google.com/download?id=17KfiOpsHqLYYmUIwZTtS-AXkWVA1-RHT&export=download&confirm=t","mandatory":false,"notes":"Atualizacao direta no aparelho: portugues do Brasil, login sem tela preta, mesma assinatura, sem apagar cache/dados.","packageName":"com.bless.cidade","versionCode":223,"versionName":"sp-teste-23"}
+{
+  "app": "Bless Brasil",
+  "packageName": "com.bless.cidade",
+  "versionCode": 224,
+  "versionName": "sp-teste-24",
+  "fileName": "Bless-Brasil-sp-teste-v224.apk",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1WHikyGCgwZiSZGUPUECYt_v3S22jxeOw&export=download&confirm=t",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1WHikyGCgwZiSZGUPUECYt_v3S22jxeOw&export=download&confirm=t",
+  "apkSize": 41988427,
+  "apkSha256": "99220e56e66f0b4c5e6059a93a68fb368711c1743db5c85099356fc66ab86c6f",
+  "mandatory": false,
+  "notes": "Correcao PED.DAT no carregamento e botao ATUALIZAR na tela inicial. Atualiza direto no aparelho, sem apagar cache/dados."
+}
