@@ -53,7 +53,16 @@ Publicado com aprovação do Paulo: o backend no Render registra o
 `/tila` ao subir (guild principal ou global se a guild estiver no
 teto de 100 comandos). O `/health` anuncia `tila_ia_construtora`.
 
-Ainda opcional: ligar o executor de construção (`tila.CONSTRUIR`)
-ao fluxo de build aprovado e um canal privado de log
-(`tila.LOG_CANAL`). Construir/publicar continua só com protocolo
-aprovado pelo Paulo; cidade oficial e APK intactos.
+Executor **ligado** com aprovação do Paulo em 31/12/2026
+(`tila_executor.py`, ligado em `discord_painel.py`): constrói somente
+protocolo aprovado — extrai a quarentena com segurança, classifica
+skins/mapas/veículos, confere/corrige o plano de **texturas**
+(pares `.dff/.txd`, formato ETC para o POCO), gera **diálogo** Pawn
+em pt-BR e entrega pacote `.zip` com `MANIFESTO.json` (SHA-256),
+`TEXTURAS.md`, `ESPECIFICACAO.md` e `PLANO-INSTALACAO.md`.
+Log no escritório privado **🧠・tila-log** (`1588254380996427836`,
+categoria só do Paulo), com o Paulo marcado na abertura.
+Health: `tila_executor`, `tila_executor_texturas_dialogos`,
+`tila_log_escritorio`, `tila_publica_sozinha: false`.
+Instalar/publicar continua só com protocolo aprovado pelo Paulo,
+teste no POCO e rollback; cidade oficial e APK intactos.

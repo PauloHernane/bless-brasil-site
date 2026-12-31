@@ -63,6 +63,7 @@ import sala_comando
 import stone_pix
 import streamer_discord
 import tila
+import tila_executor
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
@@ -4072,6 +4073,25 @@ lari.APK_MANUTENCAO = apk_manutencao
 lari.CORRETOR_BOTS = corretor_bots
 lari.AUDITAR = auditar
 tila.AUDITAR = auditar
+# TILA executor ligado (aprovado pelo Paulo): constroi pacote aprovado
+# (skins/mapas/veiculos, correcao de texturas, dialogos) e loga no
+# escritorio privado dela. Nunca instala/publica sozinha.
+tila.CONSTRUIR = tila_executor.construir
+TILA_LOG_CHANNEL_ID = os.environ.get(
+    "DISCORD_TILA_LOG_CHANNEL_ID", "1588254380996427836")
+
+
+def _tila_log_canal(texto):
+    if not BOT_TOKEN:
+        return
+    _discord_rest("POST",
+                  f"/channels/{TILA_LOG_CHANNEL_ID}/messages",
+                  {"content": texto[:1900],
+                   "allowed_mentions": {"parse": []}},
+                  "Escritorio da Tila")
+
+
+tila.LOG_CANAL = _tila_log_canal
 
 
 def _lari_log_escritorio(texto):

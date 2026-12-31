@@ -346,7 +346,11 @@ def decidir(protocolo, aprovar, motivo, ator):
         return (f"🧠 **TILA** — `{reg['codigo']}` já está "
                 f"`{reg['status']}`; decisão não muda.")
     status = "aprovado" if aprovar else "recusado"
-    detalhe = f"{status} por {ator}" + (f": {motivo}" if motivo else "")
+    # Preserva o detalhe anterior (ex.: arquivo na quarentena) para o
+    # executor encontrar o pacote depois da aprovacao.
+    detalhe = (f"{status} por {ator}"
+               + (f": {motivo}" if motivo else "")
+               + (f" | {reg['detalhe']}" if reg.get("detalhe") else ""))
     _atualizar(reg["codigo"], status, detalhe, ator,
                "aprovar" if aprovar else "recusar")
     return f"🧠 **TILA** — `{reg['codigo']}` **{status}**. {detalhe}"
@@ -358,7 +362,10 @@ def texto_status():
                            "GROUP BY status").fetchall()
         ultimos = con.execute("SELECT * FROM tila_protocolos ORDER BY "
                               "criado_em DESC LIMIT 8").fetchall()
-    linhas = [f"{NOME} — ativa, só administração alta (Paulo)."]
+    linhas = [f"{NOME} — ativa, só administração alta (Paulo). "
+              "Executor ligado: constrói pacote aprovado (skins, mapas, "
+              "veículos, correção de texturas e diálogos); nunca "
+              "publica sozinha."]
     linhas.append("Protocolos: " + (", ".join(
         f"{r['status']}={r['c']}" for r in rows) or "nenhum"))
     for r in ultimos:
@@ -382,7 +389,8 @@ def texto_ajuda():
     return (
         f"{NOME}\n"
         "Só administração alta (Paulo). Pesquiso, confiro direitos, "
-        "baixo em quarentena, monto e construo — sempre com protocolo "
+        "baixo em quarentena, monto e construo (skins, mapas, veículos, "
+        "correção de texturas e criação de diálogos) — sempre com protocolo "
         "e aprovação sua antes de baixar sem licença ou construir.\n"
         "• `/tila acao:pesquisar texto:<o que procurar>`\n"
         "• `/tila acao:direitos texto:<licença, link ou descrição>`\n"
