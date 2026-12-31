@@ -51,10 +51,19 @@
         "jornal_news": "https://discord.com/channels/1585410202503741553/1587654161531539588/1588234638046793820",
         "divulgacao_recrutamento": "https://discord.com/channels/1585410202503741553/1587483603292528640/1588234647438106655"
       }
+    },
+    {
+      "data": "2026-12-31",
+      "discord": null,
+      "numero": 5,
+      "protocolo": "BBR-NEWS-0004",
+      "tipo": "bless-news",
+      "titulo": "Em breve: o celular da cidade vai ter aplicativos",
+      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0004.html"
     }
   ],
   "jornal": "JORNAL BLESS BRASIL / BLESS NEWS",
-  "proxima_edicao": 5,
+  "proxima_edicao": 6,
   "regra": "Cada informação ou atualização publicada recebe a próxima edição sequencial, a partir da Edição Nº 1, e fica registrada neste arquivo.",
-  "ultima_edicao": 4
+  "ultima_edicao": 5
 }
