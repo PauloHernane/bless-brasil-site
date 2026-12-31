@@ -1802,17 +1802,17 @@ def registrar_convite_saida(guild_id, usuario):
 
 # ---- Formulario de recrutamento por organizacao ----
 ORGS_FORMULARIO = {
-    "prefeitura": "Prefeitura", "policia-federal": "Polícia Federal",
-    "exercito": "Exército Brasileiro", "hospital": "Hospital",
-    "bless-news": "Bless News", "policia-penal": "Polícia Penal",
-    "smt": "SMT", "pmm": "Polícia Militar Municipal",
-    "pm": "Polícia Militar",
-    "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Mecânica",
-    "roxos": "Roxos", "verdes": "Verdes",
-    "mafia-colina": "Máfia da Colina", "mafia-litoral": "Máfia do Litoral",
-    "pcdf": "PCDF", "policia-civil": "PCDF", "prf": "PRF",
-    "policia-rodoviaria-federal": "PRF", "bope": "BOPE",
-    "bombeiros": "Bombeiros", "cbmdf": "Bombeiros",
+    "prefeitura": "Bless Prefeitura", "policia-federal": "Bless Polícia Federal",
+    "exercito": "Bless Exército Brasileiro", "hospital": "Bless Hospital",
+    "bless-news": "Bless News", "policia-penal": "Bless Polícia Penal",
+    "smt": "Bless SMT", "pmm": "Bless Polícia Militar Municipal",
+    "pm": "Bless Polícia Militar",
+    "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Bless Mecânica",
+    "roxos": "Bless Roxos", "verdes": "Bless Verdes",
+    "mafia-colina": "Bless Máfia da Colina", "mafia-litoral": "Bless Máfia do Litoral",
+    "pcdf": "Bless PCDF", "policia-civil": "Bless PCDF", "prf": "Bless PRF",
+    "policia-rodoviaria-federal": "Bless PRF", "bope": "Bless BOPE",
+    "bombeiros": "Bless Bombeiros", "cbmdf": "Bless Bombeiros",
 }
 
 # Nivel 3 = organizacoes legais; Nivel 2 = gangues, mafias e faccoes.

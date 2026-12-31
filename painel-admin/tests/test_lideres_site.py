@@ -15,8 +15,12 @@ class LideresSiteTest(unittest.TestCase):
         self.assertEqual(len({e[0] for e in entradas}), 19)
         por_sigla = {e[0]: e for e in entradas}
         # PM convencional e PMM sao orgs distintas, ambas sem lider.
-        self.assertEqual(por_sigla["PM"][1], "Polícia Militar")
-        self.assertEqual(por_sigla["PMM"][1], "Polícia Militar Municipal")
+        self.assertEqual(por_sigla["PM"][1], "Bless Polícia Militar")
+        self.assertEqual(por_sigla["PMM"][1], "Bless Polícia Militar Municipal")
+        # Padrao Bless + nome, sem duplicar quem ja tem Bless.
+        for _sigla, nome, _lider, _status in entradas:
+            self.assertTrue(nome.startswith("Bless "), nome)
+            self.assertNotIn("Bless Bless", nome)
         # Liderancas indicadas (aguardando setagem), ninguem novo nomeado.
         indicados = {e[0]: e[2] for e in entradas if e[3] == "indicado"}
         self.assertEqual(indicados, {
@@ -30,8 +34,9 @@ class LideresSiteTest(unittest.TestCase):
         self.assertIn("formularios.html?org=${o.sigla}#form", html)
         # Siglas batem com o formulario oficial.
         formularios = (RAIZ / "formularios.html").read_text(encoding="utf-8")
-        for sigla, *_ in entradas:
+        for sigla, nome, *_ in entradas:
             self.assertIn(f'["{sigla}",', formularios)
+            self.assertIn(nome, formularios)
 
 
 if __name__ == "__main__":

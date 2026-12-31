@@ -45,25 +45,25 @@ a.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
    A sigla precisa ser a mesma do formularios.html (link do recrutamento).
    ===================================================================== */
 const LIDERES=[
-{sigla:"PREF",icone:"🏛️",nome:"Prefeitura",lider:"Paulo",status:"indicado"},
-{sigla:"PF",icone:"🕵️",nome:"Polícia Federal",lider:"Naiara_Klug",status:"indicado"},
-{sigla:"EB",icone:"🎖️",nome:"Exército Brasileiro",lider:"Murillo_Russo",status:"indicado"},
-{sigla:"HOSP",icone:"🏥",nome:"Hospital",lider:"",status:"vaga"},
+{sigla:"PREF",icone:"🏛️",nome:"Bless Prefeitura",lider:"Paulo",status:"indicado"},
+{sigla:"PF",icone:"🕵️",nome:"Bless Polícia Federal",lider:"Naiara_Klug",status:"indicado"},
+{sigla:"EB",icone:"🎖️",nome:"Bless Exército Brasileiro",lider:"Murillo_Russo",status:"indicado"},
+{sigla:"HOSP",icone:"🏥",nome:"Bless Hospital",lider:"",status:"vaga"},
 {sigla:"NEWS",icone:"📰",nome:"Bless News",lider:"",status:"vaga"},
-{sigla:"PP",icone:"🚓",nome:"Polícia Penal",lider:"",status:"vaga"},
-{sigla:"SMT",icone:"🚦",nome:"SMT",lider:"",status:"vaga"},
-{sigla:"PMM",icone:"👮",nome:"Polícia Militar Municipal",lider:"",status:"vaga"},
-{sigla:"PM",icone:"🚔",nome:"Polícia Militar",lider:"",status:"vaga"},
+{sigla:"PP",icone:"🚓",nome:"Bless Polícia Penal",lider:"",status:"vaga"},
+{sigla:"SMT",icone:"🚦",nome:"Bless SMT",lider:"",status:"vaga"},
+{sigla:"PMM",icone:"👮",nome:"Bless Polícia Militar Municipal",lider:"",status:"vaga"},
+{sigla:"PM",icone:"🚔",nome:"Bless Polícia Militar",lider:"",status:"vaga"},
 {sigla:"BLA",icone:"✈️",nome:"Bless Linhas Aéreas",lider:"",status:"vaga"},
-{sigla:"MEC",icone:"🔧",nome:"Mecânica",lider:"",status:"vaga"},
-{sigla:"ROXOS",icone:"🟣",nome:"Roxos",lider:"",status:"vaga"},
-{sigla:"VERDES",icone:"🟢",nome:"Verdes",lider:"Sr_dyluxo",status:"indicado"},
-{sigla:"COLINA",icone:"⛰️",nome:"Máfia da Colina",lider:"",status:"vaga"},
-{sigla:"LITORAL",icone:"🌊",nome:"Máfia do Litoral",lider:"",status:"vaga"},
-{sigla:"PCDF",icone:"🔎",nome:"PCDF",lider:"",status:"vaga"},
-{sigla:"PRF",icone:"🛣️",nome:"PRF",lider:"",status:"vaga"},
-{sigla:"BOPE",icone:"💥",nome:"BOPE",lider:"",status:"vaga"},
-{sigla:"CBMDF",icone:"🚒",nome:"Bombeiros (CBMDF)",lider:"",status:"vaga"}];
+{sigla:"MEC",icone:"🔧",nome:"Bless Mecânica",lider:"",status:"vaga"},
+{sigla:"ROXOS",icone:"🟣",nome:"Bless Roxos",lider:"",status:"vaga"},
+{sigla:"VERDES",icone:"🟢",nome:"Bless Verdes",lider:"Sr_dyluxo",status:"indicado"},
+{sigla:"COLINA",icone:"⛰️",nome:"Bless Máfia da Colina",lider:"",status:"vaga"},
+{sigla:"LITORAL",icone:"🌊",nome:"Bless Máfia do Litoral",lider:"",status:"vaga"},
+{sigla:"PCDF",icone:"🔎",nome:"Bless PCDF",lider:"",status:"vaga"},
+{sigla:"PRF",icone:"🛣️",nome:"Bless PRF",lider:"",status:"vaga"},
+{sigla:"BOPE",icone:"💥",nome:"Bless BOPE",lider:"",status:"vaga"},
+{sigla:"CBMDF",icone:"🚒",nome:"Bless Bombeiros (CBMDF)",lider:"",status:"vaga"}];
 const vagas=LIDERES.filter(o=>o.status==="vaga").length;
 const indicados=LIDERES.filter(o=>o.status!=="vaga").length;
 document.getElementById("resumo-lideres").textContent=

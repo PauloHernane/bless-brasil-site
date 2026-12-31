@@ -74,25 +74,25 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 </main>
 <script>
 const ORGS=[
-["PREF","🏛️ Prefeitura","Governo da cidade"],
-["PF","🕵️ Polícia Federal","Investigações federais"],
-["EB","🎖️ Exército Brasileiro","Defesa e operações"],
-["HOSP","🏥 Hospital","Saúde e resgate"],
+["PREF","🏛️ Bless Prefeitura","Governo da cidade"],
+["PF","🕵️ Bless Polícia Federal","Investigações federais"],
+["EB","🎖️ Bless Exército Brasileiro","Defesa e operações"],
+["HOSP","🏥 Bless Hospital","Saúde e resgate"],
 ["NEWS","📰 Bless News","Imprensa e Jornal News"],
-["PP","🚓 Polícia Penal","Custódia prisional"],
-["SMT","🚦 SMT","Trânsito da cidade"],
-["PMM","👮 Polícia Militar Municipal","Patrulhamento municipal"],
-["PM","🚔 Polícia Militar","Convencional · hierarquia [PM] Soldado → Coronel"],
+["PP","🚓 Bless Polícia Penal","Custódia prisional"],
+["SMT","🚦 Bless SMT","Trânsito da cidade"],
+["PMM","👮 Bless Polícia Militar Municipal","Patrulhamento municipal"],
+["PM","🚔 Bless Polícia Militar","Convencional · hierarquia [PM] Soldado → Coronel"],
 ["BLA","✈️ Bless Linhas Aéreas","Aviação da cidade"],
-["MEC","🔧 Mecânica","Oficina oficial"],
-["ROXOS","🟣 Roxos","Facção de território"],
-["VERDES","🟢 Verdes","Facção de território"],
-["COLINA","⛰️ Máfia da Colina","Território e comunidade"],
-["LITORAL","🌊 Máfia do Litoral","Território e comércio"],
-["PCDF","🔎 PCDF","Polícia Civil do DF"],
-["PRF","🛣️ PRF","Rodovias federais"],
-["BOPE","💥 BOPE","Operações especiais"],
-["CBMDF","🚒 Bombeiros (CBMDF)","Resgate e incêndios"]];
+["MEC","🔧 Bless Mecânica","Oficina oficial"],
+["ROXOS","🟣 Bless Roxos","Facção de território"],
+["VERDES","🟢 Bless Verdes","Facção de território"],
+["COLINA","⛰️ Bless Máfia da Colina","Território e comunidade"],
+["LITORAL","🌊 Bless Máfia do Litoral","Território e comércio"],
+["PCDF","🔎 Bless PCDF","Polícia Civil do DF"],
+["PRF","🛣️ Bless PRF","Rodovias federais"],
+["BOPE","💥 Bless BOPE","Operações especiais"],
+["CBMDF","🚒 Bless Bombeiros (CBMDF)","Resgate e incêndios"]];
 const sel=document.getElementById("org");
 sel.innerHTML=ORGS.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");
 document.getElementById("lista-orgs").innerHTML=ORGS.map(o=>
