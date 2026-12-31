@@ -42,6 +42,9 @@ class JornalMateriasTest(unittest.TestCase):
         n1 = int(m1["protocolo"].split("-")[-1])
         n2 = int(m2["protocolo"].split("-")[-1])
         self.assertEqual(n2, n1 + 1)
+        self.assertGreater(n1, 2)  # BBR-NEWS-0001/0002 ja registradas
+        self.assertGreater(m1["edicao"], 3)  # edicoes 1-3 registradas
+        self.assertEqual(m2["edicao"], m1["edicao"] + 1)
         self.assertEqual(m2["numero_dia"], m1["numero_dia"] + 1)
 
     def test_rodizio_reporteres_assinatura(self):

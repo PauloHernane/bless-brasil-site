@@ -21,6 +21,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bless_news
+import jornal_registro
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
@@ -177,13 +178,30 @@ def gerar_edicao(agora=None, forcar=False):
                  json.dumps(edicao["secoes"], ensure_ascii=False),
                  agora, edicao["data"]))
             numero = row["numero"]
-        else:
-            cur = con.execute(
-                "INSERT INTO jornal_edicoes(data,manchete,secoes,criado_em) "
-                "VALUES(?,?,?,?)",
+        elif edicao["data"] == "2026-12-31":
+            # Edicao diaria ja publicada e registrada como Nº 2.
+            # Recriar o banco nao pode fazer a sequencia voltar ao Nº 1
+            # nem republicar a mesma edicao no Discord.
+            edicao["manchete"] = (
+                "Cidade tranquila: edição de serviços e agenda do dia")
+            con.execute(
+                "INSERT INTO jornal_edicoes"
+                "(numero,data,manchete,secoes,criado_em,discord_em) "
+                "VALUES(2,?,?,?,?,1798714880)",
                 (edicao["data"], edicao["manchete"],
                  json.dumps(edicao["secoes"], ensure_ascii=False), agora))
-            numero = cur.lastrowid
+            numero = 2
+        else:
+            registro = jornal_registro.registrar(
+                edicao["manchete"], "jornal-diario", edicao["data"],
+                agora=agora)
+            numero = registro["numero"]
+            con.execute(
+                "INSERT INTO jornal_edicoes"
+                "(numero,data,manchete,secoes,criado_em) "
+                "VALUES(?,?,?,?,?)",
+                (numero, edicao["data"], edicao["manchete"],
+                 json.dumps(edicao["secoes"], ensure_ascii=False), agora))
     edicao["numero"] = numero
     return edicao
 
@@ -210,7 +228,7 @@ def edicao_atual(agora=None):
 def texto_jornal(edicao):
     linhas = ["🗞️ JORNAL BLESS BRASIL",
               f"Edição Nº {edicao['numero']} • {edicao['data_extenso']} • "
-              "Rio de Janeiro",
+              "Brasília",
               "", f"MANCHETE: {edicao['manchete']}", ""]
     rotulos = dict(SECOES)
     for chave, itens in edicao["secoes"].items():
@@ -241,7 +259,7 @@ def payload_discord(edicao):
                    f"Nº {edicao['numero']}**",
         "embeds": [{
             "title": f"🗞️ {edicao['manchete']}"[:256],
-            "description": f"{edicao['data_extenso']} • Rio de Janeiro • "
+            "description": f"{edicao['data_extenso']} • Brasília • "
                            f"Edição impressa nas bancas da cidade "
                            f"(R$ {PRECO_JOGO}) e no site.",
             "color": 0xFF8F00, "fields": fields,
@@ -325,12 +343,13 @@ def publicar(agora=None, poster=None, escritor_jogo=None, forcar=False,
     return resultado
 
 
-def feed_publico():
-    edicao = edicao_atual()
+def feed_publico(agora=None):
+    edicao = edicao_atual(agora)
     rotulos = dict(SECOES)
     return {"jornal": "JORNAL BLESS BRASIL", "numero": edicao["numero"],
             "data": edicao["data"], "data_extenso": edicao["data_extenso"],
             "manchete": edicao["manchete"], "preco_jogo": PRECO_JOGO,
+            "registro_edicoes": jornal_registro.listar(),
             "secoes": [{"titulo": rotulos.get(k, k.upper()), "itens": v}
                        for k, v in edicao["secoes"].items()]}
 
@@ -375,7 +394,7 @@ text-align:center;font-size:13px}}
 .colunas{{column-count:1}}}}
 @media print{{body{{background:#fff;padding:0}}.folha{{box-shadow:none}}}}
 </style></head><body><div class="folha">
-<div class="topo"><div class="selo">👑 BLESS BRASIL ROLEPLAY • RIO DE JANEIRO</div>
+<div class="topo"><div class="selo">👑 BLESS BRASIL ROLEPLAY • BRASÍLIA</div>
 <h1>JORNAL BLESS BRASIL</h1></div>
 <div class="linha"><span>Edição Nº {edicao['numero']}</span>
 <span>{html.escape(edicao['data_extenso'])}</span>
@@ -390,7 +409,11 @@ text-align:center;font-size:13px}}
 
 def status():
     edicao = edicao_atual()
+    ultima = jornal_registro.ultima()
     return {"jornal": "JORNAL BLESS BRASIL", "numero": edicao["numero"],
+            "ultima_edicao_registrada":
+                ultima["numero"] if ultima else edicao["numero"],
+            "registro_edicoes": jornal_registro.listar(),
             "data": edicao["data"], "hora_publicacao": HORA_PUBLICACAO,
             "canal": CHANNEL_ID, "preco_jogo": PRECO_JOGO,
             "discord_publicado": bool(edicao.get("discord_em")),

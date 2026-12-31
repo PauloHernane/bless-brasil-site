@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import bless_news
+import jornal_registro
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
@@ -97,6 +98,11 @@ def db():
         publicado_em INTEGER, discord_canal TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS jornal_materias_estado(
         chave TEXT PRIMARY KEY, valor TEXT)""")
+    colunas = {r[1] for r in con.execute(
+        "PRAGMA table_info(jornal_materias)").fetchall()}
+    if "edicao" not in colunas:
+        con.execute(
+            "ALTER TABLE jornal_materias ADD COLUMN edicao INTEGER")
     return con
 
 
@@ -221,19 +227,28 @@ def aprovar(ref, aprovado_por, agora=None):
                          f"(status: {materia['status']})")
     data = datetime.fromtimestamp(agora, TZ).strftime("%Y-%m-%d")
     with db() as con:
-        seq = int(_estado_get(con, "sequencia_protocolo", "0") or 0) + 1
+        seq = max(
+            int(_estado_get(con, "sequencia_protocolo", "0") or 0),
+            jornal_registro.ULTIMO_PROTOCOLO_SEMEADO) + 1
         protocolo = f"BBR-NEWS-{seq:04d}"
         numero_dia = con.execute(
             "SELECT COUNT(*) c FROM jornal_materias WHERE data=? "
             "AND protocolo IS NOT NULL", (data,)).fetchone()["c"] + 1
+        _estado_set(con, "sequencia_protocolo", seq)
+    # Cada informacao/atualizacao aprovada vira a proxima edicao
+    # sequencial do jornal (1, 2, 3...), registrada no arquivo.
+    registro = jornal_registro.registrar(
+        materia["manchete"], "bless-news", data, protocolo=protocolo,
+        url=f"{PAINEL_URL}/jornal/materia/{protocolo}", agora=agora)
+    with db() as con:
         con.execute(
             "UPDATE jornal_materias SET status='aprovada', protocolo=?, "
-            "numero_dia=?, data=?, aprovado_por=?, aprovado_em=? "
+            "edicao=?, numero_dia=?, data=?, aprovado_por=?, "
+            "aprovado_em=? "
             "WHERE id=? AND status='aguardando_aprovacao'",
-            (protocolo, numero_dia, data,
+            (protocolo, registro["numero"], numero_dia, data,
              bless_news.limpar(aprovado_por, 80) or "staff", agora,
              materia["id"]))
-        _estado_set(con, "sequencia_protocolo", seq)
     return obter(materia["id"])
 
 
@@ -267,6 +282,8 @@ def payload_discord(m):
             {"name": "Categoria", "value": m["categoria_rotulo"],
              "inline": True},
             {"name": "Protocolo", "value": m["protocolo"], "inline": True},
+            {"name": "Edição",
+             "value": f"Nº {m.get('edicao') or '—'}", "inline": True},
             {"name": "Notícia do dia",
              "value": f"Nº {m['numero_dia']} • {data_ext}", "inline": True},
             {"name": "Fonte da atualização",
@@ -285,9 +302,9 @@ def payload_discord(m):
                 {"name": "📷 Foto", "value": m["legenda_foto"][:1024],
                  "inline": False})
     payload = {
-        "content": f"🗞️ **BLESS NEWS — {m['categoria_rotulo']}**\n"
-                   f"Notícia do dia Nº {m['numero_dia']} • "
-                   f"`{m['protocolo']}`",
+        "content": f"🗞️ **BLESS NEWS — EDIÇÃO Nº {m.get('edicao')}**\n"
+                   f"{m['categoria_rotulo']} • Notícia do dia "
+                   f"Nº {m['numero_dia']} • `{m['protocolo']}`",
         "embeds": [embed],
         "allowed_mentions": {"parse": []},
     }
@@ -368,8 +385,10 @@ def feed_publico(q="", categoria="", data="", limite=30):
         "categorias": CATEGORIAS,
         "reporteres": REPORTERES,
         "total": len(materias),
+        "registro_edicoes": jornal_registro.listar(),
         "materias": [{
-            "protocolo": m["protocolo"], "numero_dia": m["numero_dia"],
+            "protocolo": m["protocolo"], "edicao": m.get("edicao"),
+            "numero_dia": m["numero_dia"],
             "data": m["data"], "manchete": m["manchete"],
             "subtitulo": m["subtitulo"], "texto": m["texto"],
             "categoria": m["categoria"],
@@ -412,6 +431,7 @@ text-align:center}}p{{text-align:justify;line-height:1.55}}
 <h1>{html.escape(m['manchete'])}</h1>
 {f'<div class="sub">{html.escape(m["subtitulo"])}</div>' if m.get('subtitulo') else ''}
 <div class="meta"><span>{html.escape(m['categoria_rotulo'])}</span>
+<span>Edição Nº {m.get('edicao') or '—'}</span>
 <span>Protocolo {html.escape(m['protocolo'] or '')}</span>
 <span>Notícia do dia Nº {m['numero_dia']}</span>
 <span>{html.escape(m['data'] or '')}</span></div>
@@ -424,7 +444,8 @@ text-align:center}}p{{text-align:justify;line-height:1.55}}
 def html_arquivo(q="", categoria=""):
     materias = buscar(q=q, categoria=categoria, limite=50)
     cards = "".join(
-        f'<article><div class="meta">{html.escape(m["categoria_rotulo"])} • '
+        f'<article><div class="meta">Edição Nº {m.get("edicao") or "—"} • '
+        f'{html.escape(m["categoria_rotulo"])} • '
         f'{html.escape(m["protocolo"])} • Notícia do dia '
         f'Nº {m["numero_dia"]} • {html.escape(m["data"] or "")}</div>'
         f'<h2><a href="/jornal/materia/{html.escape(m["protocolo"])}">'
@@ -465,7 +486,12 @@ def status():
             "SELECT status, COUNT(*) c FROM jornal_materias "
             "GROUP BY status").fetchall()}
         seq = int(_estado_get(con, "sequencia_protocolo", "0") or 0)
+    ultima = jornal_registro.ultima()
     return {"jornal": "BLESS NEWS", "canal": CHANNEL_ID,
             "categorias": list(CATEGORIAS), "reporteres": REPORTERES,
-            "materias": cont, "ultimo_protocolo": seq,
+            "materias": cont,
+            "ultimo_protocolo": max(
+                seq, jornal_registro.ULTIMO_PROTOCOLO_SEMEADO),
+            "ultima_edicao": ultima["numero"] if ultima else None,
+            "registro_edicoes": jornal_registro.listar(),
             "aprovacao_obrigatoria": True}

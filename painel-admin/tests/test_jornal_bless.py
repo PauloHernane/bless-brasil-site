@@ -4,6 +4,8 @@ import os
 import sys
 import tempfile
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
@@ -14,7 +16,7 @@ os.environ["DISCORD_PAINEL_DB"] = str(Path(tmp) / "teste.db")
 import bless_news
 import jornal_bless
 
-agora = int(time.time())
+agora = int(datetime(2027, 1, 2, 12, tzinfo=ZoneInfo("America/Sao_Paulo")).timestamp())
 # Noticias reais na fila da Bless News (com IP para testar a trava).
 bless_news.registrar_evento(
     "cidade_evento", "Réveillon na Praia do Rio confirmado",
@@ -27,11 +29,11 @@ bless_news.registrar_evento(
     agora=agora - 900)
 
 edicao = jornal_bless.gerar_edicao(agora)
-assert edicao["numero"] == 1, edicao
+assert edicao["numero"] == 4, edicao  # edicoes 1-3 ja registradas
 assert "Réveillon" in edicao["manchete"], edicao["manchete"]
 assert "governo" in edicao["secoes"] and "cidadaos" in edicao["secoes"]
 # Idempotente no mesmo dia.
-assert jornal_bless.gerar_edicao(agora)["numero"] == 1
+assert jornal_bless.gerar_edicao(agora)["numero"] == 4
 
 payload = jornal_bless.payload_discord(edicao)
 texto = json.dumps(payload, ensure_ascii=False)
@@ -57,13 +59,14 @@ assert "/scriptfiles/JornalBless/edicao.ini" in escritos
 jornal_bless.publicar(agora, poster=lambda p: posts.append(p) or True)
 assert len(posts) == 1
 
-feed = jornal_bless.feed_publico()
-assert feed["numero"] == 1 and feed["secoes"]
+feed = jornal_bless.feed_publico(agora)
+assert feed["numero"] == 4 and feed["secoes"]
+assert [e["numero"] for e in feed["registro_edicoes"]][:3] == [1, 2, 3]
 
 # Dia sem noticia: edicao de servicos, sem inventar fato.
 amanha = agora + 2 * 86400
 edicao2 = jornal_bless.gerar_edicao(amanha)
-assert edicao2["numero"] == 2
+assert edicao2["numero"] == 5
 assert "tranquila" in edicao2["manchete"]
 assert "agenda" in edicao2["secoes"]
 
