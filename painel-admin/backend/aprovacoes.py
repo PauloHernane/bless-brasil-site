@@ -301,13 +301,16 @@ def payload_mensagem(assunto):
 
 
 def _rest_padrao(metodo, caminho, corpo=None):
-    token = os.environ.get("DISCORD_BOT_TOKEN", "")
-    if not token:
+    bruto = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not bruto:
         raise ErroAprovacao("sem DISCORD_BOT_TOKEN no backend", 503)
+    # No Render o valor pode ja vir com o prefixo "Bot " (padrao dos
+    # outros modulos); nao duplicar, senao o Discord responde 401.
+    token = bruto if bruto.lower().startswith("bot ") else "Bot " + bruto
     dados = json.dumps(corpo).encode() if corpo is not None else None
     req = urllib.request.Request(
         f"https://discord.com/api/v10{caminho}", data=dados, method=metodo)
-    req.add_header("Authorization", "Bot " + token)
+    req.add_header("Authorization", token)
     req.add_header("User-Agent", "BlessBrasilPainel/1.0")
     if dados:
         req.add_header("Content-Type", "application/json")

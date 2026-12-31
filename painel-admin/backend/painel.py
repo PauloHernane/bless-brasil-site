@@ -3210,19 +3210,28 @@ if __name__ == "__main__":
             # efeito real no canal privado do Paulo, uma vez so
             # (idempotente entre deploys). Backup sincrono logo apos
             # publicar para o registro sobreviver a um deploy.
-            try:
-                import aprovacoes
-                _piloto, _piloto_novo = aprovacoes.garantir_piloto()
-                if _piloto:
-                    print(f"[aprovacoes] piloto {_piloto['codigo']} "
-                          f"status={_piloto['status']} "
-                          f"novo={_piloto_novo}", flush=True)
-                    if _piloto_novo:
-                        import persistencia
-                        persistencia.backup_sincrono("aprovacoes-piloto")
-            except Exception as exc:
-                print(f"AVISO: piloto de aprovacoes nao iniciou: "
-                      f"{type(exc).__name__}", flush=True)
+            def _tentar_piloto(tentativa=1):
+                try:
+                    import aprovacoes
+                    _piloto, _piloto_novo = aprovacoes.garantir_piloto()
+                    if _piloto:
+                        print(f"[aprovacoes] piloto {_piloto['codigo']} "
+                              f"status={_piloto['status']} "
+                              f"novo={_piloto_novo}", flush=True)
+                        if _piloto_novo:
+                            import persistencia
+                            persistencia.backup_sincrono(
+                                "aprovacoes-piloto")
+                except Exception as exc:
+                    print(f"AVISO: piloto de aprovacoes nao iniciou: "
+                          f"{type(exc).__name__} "
+                          f"(tentativa {tentativa})", flush=True)
+                    if tentativa < 3:
+                        threading.Timer(
+                            120, _tentar_piloto,
+                            args=(tentativa + 1,)).start()
+
+            _tentar_piloto()
             discord_painel.iniciar_agendador_recrutamento()
             discord_painel.iniciar_sincronizacao_tickets_jogo()
             discord_painel.iniciar_sincronizacao_ponto_jogo()
