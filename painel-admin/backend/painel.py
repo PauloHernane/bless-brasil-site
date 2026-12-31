@@ -935,6 +935,8 @@ class Handler(BaseHTTPRequestHandler):
                 "cartorio_ficha_lider": True,
                 "cartorio_lista_vinculados": True,
                 "cartorio_fundador_excecao": True,
+                "documentos_discord_admin": True,
+                "documentos_comando": "/documentos",
                 "cartorio_conta_phone_site": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),

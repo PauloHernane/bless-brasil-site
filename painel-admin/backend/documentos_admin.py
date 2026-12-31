@@ -473,3 +473,49 @@ def texto_ficha(ficha):
     else:
         linhas.append("**Processos:** nenhum registro.")
     return "\n".join(linhas)[:1900]
+
+
+def definicao_comando():
+    """Comando global /documentos (administração, resposta privada).
+
+    default_member_permissions 32 = ManageGuild: jogador comum nem vê
+    o comando; o handler ainda confere Paulo/Administrator/ManageGuild
+    e a regra do fundador exceção vale dentro de puxar()."""
+    def opt(nome, desc, obrig=False, choices=None):
+        o = {"name": nome, "description": desc[:100], "type": 3,
+             "required": obrig}
+        if choices:
+            o["choices"] = [{"name": c, "value": c} for c in choices]
+        return o
+    return {
+        "name": "documentos", "type": 1, "dm_permission": False,
+        "default_member_permissions": "32",
+        "description": "Administração: puxar documentos/ficha do player pelo nick",
+        "options": [
+            opt("acao", "O que fazer", obrig=True, choices=[
+                "ajuda", "puxar", "vinculados", "auditoria"]),
+            opt("nick", "Nick do player (acao:puxar)"),
+            opt("busca", "Filtro da lista de vinculados"),
+        ],
+    }
+
+
+def texto_vinculados(dados, limite=20):
+    """Lista de vinculados em texto p/ Discord (privado, sem número)."""
+    players = dados.get("players") or dados.get("vinculados") or []
+    linhas = [f"🪪 **Players vinculados ({dados.get('total', len(players))})**"
+              " — site + Discord + jogo"]
+    for p in players[:limite]:
+        if p.get("protegido"):
+            linhas.append(f"• **{p.get('nick')}** 🔒 protegido (fundador)")
+            continue
+        linhas.append(
+            f"• **{p.get('nick')}**"
+            + (" 👑 líder" if p.get("eh_lider") or p.get("lider") else "")
+            + f" · docs {p.get('total_documentos', 0)}"
+            + f" · site {'✅' if p.get('conta_site') else '❌'}"
+            + f" · Discord {'✅' if p.get('discord_vinculado') or p.get('discord') else '❌'}")
+    if len(players) > limite:
+        linhas.append(f"…e mais {len(players) - limite}. "
+                      "Use `busca:` para filtrar pelo nick.")
+    return "\n".join(linhas)[:1900]

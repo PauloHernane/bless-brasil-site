@@ -42,6 +42,7 @@ import bate_ponto
 import chaves_discord
 import corretor_bots
 import doacoes
+import documentos_admin
 import economia
 import ia_discord
 import instrucoes_ia
@@ -4700,6 +4701,55 @@ def tratar_admin_modal(interacao):
     return _executar_admin(acao, campos, interacao)
 
 
+def _comando_documentos(interacao, opts, user):
+    """Administração puxa documentos/ficha do player no Discord.
+
+    Resposta sempre privada (ephemeral), números mascarados, toda
+    consulta auditada com protocolo BBR-DOC. Fundador é exceção:
+    só o próprio Paulo puxa a ficha dele."""
+    acao = str(opts.get("acao") or "ajuda")
+    if acao == "ajuda":
+        return resposta(
+            "🪪 **Documentos do player — administração**\n"
+            "`/documentos acao:puxar nick:Nome_Sobrenome` — ficha completa "
+            "(documentos fictícios, vínculos site/Discord/jogo, organização/"
+            "líder, processos).\n"
+            "`/documentos acao:vinculados busca:trecho` — lista de players "
+            "vinculados nos 3 sistemas.\n"
+            "`/documentos acao:auditoria` — últimas consultas (quem puxou "
+            "quem, com protocolo).\n"
+            "🔒 Só administração. Resposta privada, número mascarado "
+            "(completo só no painel). Fundador é exceção: só ele puxa a "
+            "própria ficha.")
+    cargos = _cargos_staff_streamer(interacao)
+    if not cargos:
+        return resposta("🔒 Só a administração (Paulo/admin) puxa "
+                        "documentos de player.")
+    papel = "fundador" if "fundador" in cargos else "administrador"
+    quem = user.get("username") or str(user.get("id"))
+    try:
+        if acao == "puxar":
+            ficha = documentos_admin.puxar(
+                str(opts.get("nick") or ""), quem, papel)
+            return resposta(documentos_admin.texto_ficha(ficha))
+        if acao == "vinculados":
+            dados = documentos_admin.lista_vinculados(
+                quem, papel, busca=str(opts.get("busca") or ""))
+            return resposta(documentos_admin.texto_vinculados(dados)
+                            + f"\nConsulta `{dados['protocolo_consulta']}`")
+        if acao == "auditoria":
+            linhas = ["🧾 **Auditoria de consultas de documentos**"]
+            for a in documentos_admin.auditoria(15):
+                linhas.append(
+                    f"• `{a.get('protocolo')}` {a.get('quem')} "
+                    f"({a.get('papel')}) → {a.get('alvo')} · "
+                    f"{a.get('resultado')} · {documentos_admin._data(a.get('criado_em'))}")
+            return resposta("\n".join(linhas)[:1900])
+    except documentos_admin.ErroDocumentos as exc:
+        return resposta(f"⚠️ {exc.mensagem}")
+    return resposta("⚠️ Ação não reconhecida. Use `acao:ajuda`.")
+
+
 def tratar_comando(interacao):
     nome = interacao.get("data", {}).get("name", "")
     opts = opcoes(interacao)
@@ -4722,6 +4772,8 @@ def tratar_comando(interacao):
         return _comando_streamer(interacao, opts, user)
     if nome == "live":
         return _comando_live(interacao, opts, user)
+    if nome == "documentos":
+        return _comando_documentos(interacao, opts, user)
     if nome == "tila":
         if not eh_admin_alto(interacao):
             return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
@@ -5668,6 +5720,7 @@ def registrar_comandos_doacoes():
         dict(chaves_discord.SLASH_COMMAND),
         streamer_discord.definicao_comando(),
         lives_oficiais.definicao_comando(),
+        documentos_admin.definicao_comando(),
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]

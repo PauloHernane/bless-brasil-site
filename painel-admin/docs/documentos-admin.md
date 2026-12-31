@@ -42,8 +42,16 @@ os demais admins. Tentativa barrada fica registrada na auditoria.
   `cartorio_lista_vinculados`, `cartorio_fundador_excecao`)
 - `tests/test_documentos_admin.py` — 14/14
 
+## Discord — `/documentos` (administração)
+Comando global, `default_member_permissions` ManageGuild (jogador comum
+nem vê), resposta sempre privada/ephemeral, números mascarados:
+- `/documentos acao:ajuda`
+- `/documentos acao:puxar nick:Nome_Sobrenome` — ficha completa
+- `/documentos acao:vinculados busca:trecho` — lista vinculados 3 sistemas
+- `/documentos acao:auditoria` — últimas consultas com protocolo
+Handler confere Paulo (fundador) ou Administrator/ManageGuild
+(administrador); fundador exceção vale igual ao painel.
+
 ## Pendente (aprovação do Paulo, um lugar por vez)
-1. Publicar no Render e conferir as flags no `/health`.
-2. Botão/tela no painel admin (buscar nick → ficha + lista).
-3. Comando no Discord (global) respondendo privado com `texto_ficha`.
-4. Comando no jogo para admin puxar a ficha dentro da cidade.
+1. Botão/tela no painel admin (buscar nick → ficha + lista).
+2. Comando no jogo para admin puxar a ficha dentro da cidade.
