@@ -29,6 +29,8 @@ EDICOES_SEMEADAS = [
         "tipo": "bless-news",
         "url": "https://paulohernane.github.io/bless-brasil-site/"
                "jornal/bbr-news-0001.html",
+        "discord_canal": "1587654161531539588",
+        "discord_mensagem": "1587797266239070209",
     },
     {
         "numero": 2,
@@ -38,6 +40,8 @@ EDICOES_SEMEADAS = [
         "tipo": "jornal-diario",
         "url": "https://discord.com/channels/1585410202503741553/"
                "1586960826227494942/1588150057058836481",
+        "discord_canal": "1586960826227494942",
+        "discord_mensagem": "1588150057058836481",
     },
     {
         "numero": 3,
@@ -79,6 +83,13 @@ def db():
              edicao["titulo"], edicao["tipo"], edicao["url"],
              edicao.get("discord_canal"),
              edicao.get("discord_mensagem"), int(time.time())))
+        if edicao.get("discord_mensagem"):
+            con.execute(
+                "UPDATE jornal_registro_edicoes SET discord_canal=?, "
+                "discord_mensagem=? WHERE numero=? AND "
+                "(discord_mensagem IS NULL OR discord_mensagem='')",
+                (edicao["discord_canal"], edicao["discord_mensagem"],
+                 edicao["numero"]))
     return con
 
 
