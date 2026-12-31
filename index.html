@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bless Brasil | Site Oficial</title>
 <meta name="description" content="Bless Brasil: roleplay brasileiro no celular, servidor Brasília. Baixe o APK oficial, entre nos Discords, conheça as 18 organizações, Bless News e Jornal News.">
+<meta property="og:title" content="Bless Brasil RP Mobile | Site Oficial">
+<meta property="og:description" content="Roleplay brasileiro no celular, servidor Brasília. Baixe o APK oficial e jogue com a gente!">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://paulohernane.github.io/bless-brasil-site/fotos/capa-bless-brasil.svg">
 <style>
 :root{--bg:#0d0618;--bg2:#150a28;--card:rgba(32,16,58,.82);--card2:rgba(46,22,84,.9);
 --line:rgba(245,197,66,.28);--line2:rgba(168,85,247,.45);--gold:#f5c542;--gold2:#ffe08a;
@@ -38,7 +42,11 @@ nav a.admin{border-color:var(--line2);background:linear-gradient(180deg,rgba(168
 .hero{position:relative;padding:84px 0 64px;background:
  linear-gradient(180deg,rgba(13,6,24,.35),rgba(13,6,24,.88) 78%,var(--bg)),
  linear-gradient(100deg,rgba(76,29,149,.55),transparent 55%),
- url('fotos/capa-servidor-1.jpg') center/cover}
+ radial-gradient(760px 520px at 82% 18%,rgba(220,38,38,.28),transparent 60%)}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:38px;align-items:center}
+.capa{margin:0}
+.capa img{width:100%;height:auto;border-radius:24px;border:1px solid var(--line);
+ box-shadow:0 30px 80px rgba(0,0,0,.65),0 0 60px rgba(220,38,38,.22)}
 .hero .kicker{color:var(--gold2);letter-spacing:4px;font-weight:800;font-size:13px;text-transform:uppercase}
 .hero h1{font-size:clamp(44px,8vw,80px);line-height:1.0;font-weight:950;letter-spacing:1px;margin:10px 0;
  text-shadow:0 6px 40px rgba(0,0,0,.8)}
@@ -98,7 +106,9 @@ input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!i
   scrollbar-width:none;-webkit-overflow-scrolling:touch}
  nav::-webkit-scrollbar{display:none}
  nav a{flex:0 0 auto;font-size:13px;padding:8px 10px}
- .hero{padding:52px 0 44px}
+ .hero{padding:40px 0 44px}
+ .hero-grid{grid-template-columns:1fr;gap:26px}
+ .capa{order:-1;max-width:520px;margin:0 auto;width:100%}
 }
 </style>
 </head>
@@ -106,7 +116,7 @@ input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!i
 <header><div class="wrap nav">
 <a class="logo" href="#">BLESS <span>BRASIL</span><small>BRASÍLIA · ROLEPLAY</small></a>
 <nav>
-<a href="#download">Download</a><a href="#como-entrar">Como entrar</a><a href="#servidores">Servidores</a>
+<a class="destaque" href="baixar.html">⬇ Download</a><a href="#como-entrar">Como entrar</a><a href="#servidores">Servidores</a>
 <a class="destaque" href="conta.html">👤 Minha conta</a>
 <a href="cartorio.html">🏛️ Cartório</a>
 <a class="destaque" href="painel.html">📡 Monitoração</a>
@@ -117,27 +127,31 @@ input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!i
 </nav>
 </div></header>
 
-<div class="hero"><div class="wrap">
+<div class="hero"><div class="wrap hero-grid">
+<div>
 <p class="kicker">Site oficial · Roleplay no celular</p>
 <h1>BLESS <span>BRASIL</span></h1>
 <p class="lead">O roleplay brasileiro no seu celular: organizações, empregos, empresas, jornalismo, eventos e uma comunidade viva no servidor Brasília.</p>
 <div class="cta" id="download">
-<a class="btn" href="https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk">⬇ Baixar APK oficial (Android)</a>
+<a class="btn" href="baixar.html">⬇ Baixar o jogo (Android)</a>
 <a class="btn alt" href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Entrar no Discord</a>
 </div>
 <div class="pills">
 <span class="pill">Versão oficial <b>1.4.4</b></span>
 <span class="pill">Servidor <b>Brasília</b></span>
 <span class="pill"><b>18</b> organizações</span>
-<span class="pill">Baixe <b>somente</b> desta página oficial</span>
+<span class="pill">Baixe <b>somente</b> do site oficial</span>
+<span class="pill">Nova versão do APK <b>em breve</b></span>
 </div>
+</div>
+<figure class="capa"><img src="fotos/capa-bless-brasil.svg" width="1080" height="1080" fetchpriority="high" decoding="async" alt="Arte oficial do Bless Brasil RP Mobile: personagens da cidade à noite sob o letreiro Bless Brasil, com o convite Jogue com a gente!"></figure>
 </div></div>
 
 <section id="como-entrar"><div class="wrap">
 <h2>Como <span>entrar</span></h2>
 <p class="sub">Em poucos minutos você está dentro da cidade. Siga os passos na ordem:</p>
 <div class="steps">
-<div class="step"><h3>Baixe o APK oficial</h3><p>Toque em “Baixar APK oficial” aqui no site. Não baixe de outros lugares — só o arquivo oficial é seguro e atualizado.</p></div>
+<div class="step"><h3>Baixe o APK oficial</h3><p>Toque em “Baixar o jogo” e siga o passo a passo da página de download. Não baixe de outros lugares — só o arquivo oficial é seguro e atualizado.</p></div>
 <div class="step"><h3>Instale no Android</h3><p>Abra o arquivo baixado e permita a instalação quando o celular pedir. Depois abra o Bless Brasil.</p></div>
 <div class="step"><h3>Entre nos Discords</h3><p>Principal para a comunidade, Organizações para recrutamento e Tickets para ajuda. Os links estão logo abaixo.</p></div>
 <div class="step"><h3>Toque em JOGAR</h3><p>No launcher, confira o servidor Brasília selecionado, deixe baixar os dados da cidade e toque em JOGAR.</p></div>
@@ -260,7 +274,7 @@ input,select{background:#140826;color:var(--txt);border:1px solid var(--line2)!i
 <footer><div class="wrap">
 <div class="foot">
 <div><a class="logo" href="#">BLESS <span>BRASIL</span></a><p style="color:var(--mut);margin-top:10px;font-size:15px">Roleplay brasileiro no celular, feito pela comunidade. Servidor: Brasília.</p></div>
-<div><h4>Jogo</h4><a href="https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk">Download APK 1.4.4</a><a href="#como-entrar">Como entrar</a><a href="#organizacoes">Organizações</a><a href="conta.html">Minha conta</a><a href="painel.html">Monitoração</a><a href="admin.html">Administração</a></div>
+<div><h4>Jogo</h4><a href="baixar.html">Página de download</a><a href="https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk">Download APK 1.4.4</a><a href="#como-entrar">Como entrar</a><a href="#organizacoes">Organizações</a><a href="conta.html">Minha conta</a><a href="painel.html">Monitoração</a><a href="admin.html">Administração</a></div>
 <div><h4>Comunidade</h4><a href="https://discord.gg/EM4hHKfAe4" target="_blank" rel="noopener">Discord Principal</a><a href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a><a href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a><a href="https://paulohernane.github.io/bless-brasil-site/forum.html" target="_blank" rel="noopener">Fórum oficial</a></div>
 <div><h4>Redes e jornal</h4><a href="https://youtube.com/@BLESSBRASILBRASILOFICIAL" target="_blank" rel="noopener">YouTube</a><a href="https://www.tiktok.com/@dggamesbrasiloficia" target="_blank" rel="noopener">TikTok</a><a href="#noticias">Bless News / Jornal News</a><a href="#doacoes">Doações</a></div>
 </div>
