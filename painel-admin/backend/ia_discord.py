@@ -1411,13 +1411,26 @@ def processar_botao_http(dados):
 
 
 # ---- Boas-vindas automaticas nos 3 DCs ----
+CANAIS_BOAS_VINDAS = {
+    "1585410202503741553": "1585410203762041071",  # novos-players
+    "1587470507249508506": "1587472798002057328",  # boas-vindas Org
+    "1587477700770136139": "1587479358778507281",  # boas-vindas Tickets
+}
+
+
 def dar_boas_vindas(guild_id, autor):
     try:
-        canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
-        canal = next((c for c in canais
-                      if "boas-vindas" in str(c.get("name") or "").lower()
-                      or "novos-players" in str(c.get("name") or "").lower()),
-                     None)
+        canal = None
+        try:
+            canais = _rest("GET", f"/guilds/{guild_id}/channels") or []
+            canal = next((c for c in canais
+                          if "boas-vindas" in str(c.get("name") or "").lower()
+                          or "novos-players" in str(c.get("name") or "").lower()),
+                         None)
+        except Exception:
+            canal = None
+        if not canal and CANAIS_BOAS_VINDAS.get(str(guild_id or "")):
+            canal = {"id": CANAIS_BOAS_VINDAS[str(guild_id)]}
         if not canal:
             return None
         texto = (f"@here 👋 **BEM-VINDO(A) AO BLESS BRASIL ROLEPLAY** "
@@ -1436,7 +1449,9 @@ def dar_boas_vindas(guild_id, autor):
                "allowed_mentions": {"parse": ["everyone"],
                                     "users": [str(autor.get("id"))]}})
         return {"ok": True, "boas_vindas": canal.get("id")}
-    except Exception:
+    except Exception as exc:
+        ESTADO["erro_aviso"] = f"boas-vindas {type(exc).__name__}"
+        print(f"[ia] boas-vindas falhou ({type(exc).__name__})", flush=True)
         return None
 
 
@@ -1456,66 +1471,161 @@ def _dia_brasilia():
     return time.strftime("%Y-%m-%d", time.gmtime(time.time() - 3 * 3600))
 
 
+def _semear_contagem_do_canal(con, guild_id, dia):
+    """Disco do Render e efemero: se a contagem local zerou num
+    redeploy, recupera hoje/total do ultimo aviso da Patroa no canal
+    de anuncios, em vez de recomecar do zero."""
+    canal_id = CANAIS_ANUNCIO_CONTAGEM.get(guild_id)
+    if not canal_id:
+        return
+    try:
+        mensagens = _rest(
+            "GET", f"/channels/{canal_id}/messages?limit=50") or []
+    except Exception:
+        return
+    for msg in mensagens:
+        texto = str(msg.get("content") or "")
+        m_total = re.search(
+            r"Desde o in\u00edcio da contagem: (\d+) entradas \u00b7 "
+            r"(\d+) sa\u00eddas", texto)
+        m_hoje = re.search(
+            r"Entraram hoje: \*\*(\d+)\*\* \u00b7 "
+            r"\U0001f4e4 Sa\u00edram hoje: \*\*(\d+)\*\*", texto)
+        if not m_total:
+            continue
+        total_e, total_s = int(m_total.group(1)), int(m_total.group(2))
+        hoje_e = int(m_hoje.group(1)) if m_hoje else 0
+        hoje_s = int(m_hoje.group(2)) if m_hoje else 0
+        # Dia do aviso em Brasilia (UTC-3), pelo timestamp do Discord.
+        carimbo = str(msg.get("timestamp") or "")[:19]
+        try:
+            quando = time.mktime(time.strptime(
+                carimbo, "%Y-%m-%dT%H:%M:%S")) - time.timezone
+            dia_msg = time.strftime(
+                "%Y-%m-%d", time.gmtime(quando - 3 * 3600))
+        except Exception:
+            dia_msg = ""
+        if dia_msg != dia:
+            hoje_e = hoje_s = 0
+        base_e = max(0, total_e - hoje_e)
+        base_s = max(0, total_s - hoje_s)
+        if base_e or base_s:
+            con.execute(
+                "INSERT OR IGNORE INTO contagem_membros"
+                "(guild_id,dia,entraram,sairam) VALUES(?,?,?,?)",
+                (guild_id, "0000-00-00", base_e, base_s))
+        if hoje_e or hoje_s:
+            con.execute(
+                "INSERT OR IGNORE INTO contagem_membros"
+                "(guild_id,dia,entraram,sairam) VALUES(?,?,?,?)",
+                (guild_id, dia, hoje_e, hoje_s))
+        return
+
+
 def registrar_movimento_membro(guild_id, entrou, usuario):
     """Conta entrada/saida (persistente) e anuncia no canal de
-    anuncios do DC. Saida nao expoe quem saiu. Bots nao contam."""
+    anuncios do DC. Saida nao expoe quem saiu. Bots nao contam.
+    Aviso sai mesmo se a contagem falhar; evento repetido em 90s
+    (duas instancias/reconexao) nao conta nem anuncia de novo."""
     guild_id = str(guild_id or "")
     if guild_id not in DCS_BLESS or (usuario or {}).get("bot"):
         return None
     dia = _dia_brasilia()
-    with db() as con:
-        con.execute(
-            "CREATE TABLE IF NOT EXISTS contagem_membros("
-            "guild_id TEXT NOT NULL, dia TEXT NOT NULL,"
-            "entraram INTEGER NOT NULL DEFAULT 0,"
-            "sairam INTEGER NOT NULL DEFAULT 0,"
-            "PRIMARY KEY(guild_id, dia))")
-        con.execute(
-            "INSERT INTO contagem_membros(guild_id,dia,entraram,sairam)"
-            " VALUES(?,?,?,?) ON CONFLICT(guild_id,dia) DO UPDATE SET"
-            " entraram=entraram+excluded.entraram,"
-            " sairam=sairam+excluded.sairam",
-            (guild_id, dia, 1 if entrou else 0, 0 if entrou else 1))
-        hoje = con.execute(
-            "SELECT entraram,sairam FROM contagem_membros"
-            " WHERE guild_id=? AND dia=?", (guild_id, dia)).fetchone()
-        total = con.execute(
-            "SELECT COALESCE(SUM(entraram),0),COALESCE(SUM(sairam),0)"
-            " FROM contagem_membros WHERE guild_id=?",
-            (guild_id,)).fetchone()
+    hoje = total = None
+    try:
+        with db() as con:
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS contagem_membros("
+                "guild_id TEXT NOT NULL, dia TEXT NOT NULL,"
+                "entraram INTEGER NOT NULL DEFAULT 0,"
+                "sairam INTEGER NOT NULL DEFAULT 0,"
+                "PRIMARY KEY(guild_id, dia))")
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS movimentos_membros("
+                "guild_id TEXT NOT NULL, user_id TEXT NOT NULL,"
+                "tipo TEXT NOT NULL, em INTEGER NOT NULL)")
+            tipo = "entrada" if entrou else "saida"
+            uid = str((usuario or {}).get("id") or "")
+            recente = con.execute(
+                "SELECT 1 FROM movimentos_membros WHERE guild_id=? "
+                "AND user_id=? AND tipo=? AND em>?",
+                (guild_id, uid, tipo, int(time.time()) - 90)).fetchone()
+            if recente and uid:
+                return {"guild_id": guild_id, "entrou": bool(entrou),
+                        "duplicado": True}
+            con.execute(
+                "INSERT INTO movimentos_membros VALUES(?,?,?,?)",
+                (guild_id, uid, tipo, int(time.time())))
+            con.execute(
+                "DELETE FROM movimentos_membros WHERE em<?",
+                (int(time.time()) - 86400,))
+            if not con.execute(
+                    "SELECT 1 FROM contagem_membros WHERE guild_id=?",
+                    (guild_id,)).fetchone():
+                _semear_contagem_do_canal(con, guild_id, dia)
+            con.execute(
+                "INSERT INTO contagem_membros(guild_id,dia,entraram,sairam)"
+                " VALUES(?,?,?,?) ON CONFLICT(guild_id,dia) DO UPDATE SET"
+                " entraram=entraram+excluded.entraram,"
+                " sairam=sairam+excluded.sairam",
+                (guild_id, dia, 1 if entrou else 0, 0 if entrou else 1))
+            hoje = con.execute(
+                "SELECT entraram,sairam FROM contagem_membros"
+                " WHERE guild_id=? AND dia=?", (guild_id, dia)).fetchone()
+            total = con.execute(
+                "SELECT COALESCE(SUM(entraram),0),COALESCE(SUM(sairam),0)"
+                " FROM contagem_membros WHERE guild_id=?",
+                (guild_id,)).fetchone()
+    except Exception as exc:
+        ESTADO["erro_aviso"] = f"contagem {type(exc).__name__}"
+        print(f"[ia] contagem falhou ({type(exc).__name__}); "
+              "aviso sai sem numeros", flush=True)
     membros = None
     try:
         guild = _rest("GET", f"/guilds/{guild_id}?with_counts=true") or {}
         membros = guild.get("approximate_member_count")
     except Exception:
         pass
-    canal_id = CANAIS_ANUNCIO_CONTAGEM.get(guild_id)
-    if canal_id:
-        if entrou:
-            cabeca = (f"👑 **Patroa Bless Brasil** — 👋 **Novo player entrou!** "
-                      f"<@{(usuario or {}).get('id')}>")
-        else:
-            cabeca = "👑 **Patroa Bless Brasil** — 👋 **Um player saiu do servidor.**"
-        linhas = [cabeca]
-        if membros is not None:
-            linhas.append(f"👥 Total: **{membros} membros**")
+    if entrou:
+        cabeca = (f"\U0001f451 **Patroa Bless Brasil** \u2014 \U0001f44b "
+                  f"**Novo player entrou!** <@{(usuario or {}).get('id')}>")
+    else:
+        cabeca = ("\U0001f451 **Patroa Bless Brasil** \u2014 \U0001f44b "
+                  "**Um player saiu do servidor.**")
+    linhas = [cabeca]
+    if membros is not None:
+        linhas.append(f"\U0001f465 Total: **{membros} membros**")
+    if hoje is not None and total is not None:
         linhas.append(
-            f"📥 Entraram hoje: **{hoje[0]}** · "
-            f"📤 Saíram hoje: **{hoje[1]}**")
+            f"\U0001f4e5 Entraram hoje: **{hoje[0]}** \u00b7 "
+            f"\U0001f4e4 Sa\u00edram hoje: **{hoje[1]}**")
         linhas.append(
-            f"📊 Desde o início da contagem: {total[0]} entradas · "
-            f"{total[1]} saídas")
-        linhas.append("Criador: Dggames")
+            f"\U0001f4ca Desde o in\u00edcio da contagem: {total[0]} "
+            f"entradas \u00b7 {total[1]} sa\u00eddas")
+    linhas.append("Criador: Dggames")
+    corpo = {"content": "\n".join(linhas),
+             "allowed_mentions": {"users": [
+                 str((usuario or {}).get("id"))] if entrou else []}}
+    aviso_ok = False
+    canal_usado = None
+    for canal_id in (CANAIS_ANUNCIO_CONTAGEM.get(guild_id),
+                     CANAIS_BOAS_VINDAS.get(guild_id)):
+        if not canal_id or canal_id == canal_usado:
+            continue
         try:
-            _rest("POST", f"/channels/{canal_id}/messages",
-                  {"content": "\n".join(linhas),
-                   "allowed_mentions": {"users": [
-                       str((usuario or {}).get("id"))] if entrou else []}})
-        except Exception:
-            pass
+            _rest("POST", f"/channels/{canal_id}/messages", corpo)
+            aviso_ok = True
+            canal_usado = canal_id
+            break
+        except Exception as exc:
+            ESTADO["erro_aviso"] = f"aviso {type(exc).__name__}"
+            print(f"[ia] aviso entrada/saida falhou no canal "
+                  f"{canal_id} ({type(exc).__name__})", flush=True)
     return {"guild_id": guild_id, "entrou": bool(entrou),
-            "hoje": list(hoje), "total": list(total),
-            "membros": membros}
+            "hoje": list(hoje) if hoje is not None else None,
+            "total": list(total) if total is not None else None,
+            "membros": membros, "aviso_ok": aviso_ok,
+            "canal": canal_usado}
 
 
 # ---- Convites: quem convidou quem + ranking (pedido Paulo) ----
@@ -2630,28 +2740,37 @@ def _gateway_loop():
                     dados = pacote.get("d") or {}
                     usuario = dados.get("user") or {}
                     if not usuario.get("bot"):
-                        try:
-                            garantir_civil_verificado(
-                                dados.get("guild_id"), usuario.get("id"),
-                                dados.get("roles"))
-                            dar_boas_vindas(dados.get("guild_id"), usuario)
-                            registrar_movimento_membro(
-                                dados.get("guild_id"), True, usuario)
-                            registrar_convite_entrada(
-                                dados.get("guild_id"), usuario)
-                        except Exception:
-                            pass
+                        # Aviso de entrada primeiro e cada etapa isolada:
+                        # falha em cargo/convite nao pode matar o aviso.
+                        for etapa in (
+                                lambda: registrar_movimento_membro(
+                                    dados.get("guild_id"), True, usuario),
+                                lambda: dar_boas_vindas(
+                                    dados.get("guild_id"), usuario),
+                                lambda: garantir_civil_verificado(
+                                    dados.get("guild_id"), usuario.get("id"),
+                                    dados.get("roles")),
+                                lambda: registrar_convite_entrada(
+                                    dados.get("guild_id"), usuario)):
+                            try:
+                                etapa()
+                            except Exception as exc:
+                                print("[ia] etapa entrada falhou "
+                                      f"({type(exc).__name__})", flush=True)
                 elif op == 0 and pacote.get("t") == "GUILD_MEMBER_REMOVE":
                     dados = pacote.get("d") or {}
                     usuario = dados.get("user") or {}
                     if not usuario.get("bot"):
-                        try:
-                            registrar_movimento_membro(
-                                dados.get("guild_id"), False, usuario)
-                            registrar_convite_saida(
-                                dados.get("guild_id"), usuario)
-                        except Exception:
-                            pass
+                        for etapa in (
+                                lambda: registrar_movimento_membro(
+                                    dados.get("guild_id"), False, usuario),
+                                lambda: registrar_convite_saida(
+                                    dados.get("guild_id"), usuario)):
+                            try:
+                                etapa()
+                            except Exception as exc:
+                                print("[ia] etapa saida falhou "
+                                      f"({type(exc).__name__})", flush=True)
                 elif op in (7, 9):  # reconnect / invalid session
                     raise ConnectionError(f"gateway op {op}")
             # nunca chega aqui
