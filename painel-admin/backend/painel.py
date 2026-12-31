@@ -692,6 +692,26 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return sessao.get("nome") or sessao.get("usuario") or papel
 
+    def _ia_papel(self):
+        """Papel para a IA propria: NUNCA vem do cliente.
+
+        Sessao do fundador = Paulo (unico que a Tila obedece); sessao
+        da equipe = staff; sem sessao = jogador (Patroa atende).
+        """
+        _token, sessao = self.sessao()
+        if not sessao:
+            return "jogador", None, None
+        if sessao.get("papel") == "fundador":
+            return "paulo", _token, sessao
+        return "staff", _token, sessao
+
+    def _ia_backup(self):
+        try:
+            import persistencia
+            persistencia.agendar_backup("ia_propria")
+        except Exception:
+            pass
+
     def _gamemode_backup(self):
         try:
             import persistencia
@@ -806,7 +826,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         rota = urlparse(self.path).path
-        if rota.startswith(("/conta/", "/recrutamento/")):
+        if rota.startswith(("/conta/", "/recrutamento/")) or rota == "/ia/responder":
             if self.headers.get("Origin") and not self._conta_origem_permitida():
                 return self.responder(403, {"erro": "origem nao permitida"})
             return self.responder(204, b"", extras=self._conta_cors())
@@ -954,6 +974,11 @@ class Handler(BaseHTTPRequestHandler):
                 "gamemode_protocolo": "BBR-GM",
                 "gamemode_token_configurado": bool(
                     os.environ.get("BLESS_GAMEMODE_ADMIN_TOKEN")),
+                "ia_propria": True,
+                "ia_propria_rota": "/ia/responder",
+                "ia_propria_custo": 0,
+                "ia_propria_personas": ["patroa", "tila", "muse"],
+                "ia_propria_tila_so_paulo": True,
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -1030,6 +1055,15 @@ class Handler(BaseHTTPRequestHandler):
                         "Cache-Control": "no-store"})
             except (KeyError, ValueError) as exc:
                 return self.responder(400, {"erro": str(exc)})
+        if rota == "/ia/fila":
+            papel, _token, _sessao = self._ia_papel()
+            if papel != "paulo":
+                return self.responder(403, {
+                    "erro": "somente o fundador ve a fila da IA"},
+                    extras={"Cache-Control": "no-store"})
+            import ia_bless
+            return self.responder(200, {"fila": ia_bless.IABless().fila()},
+                                  extras={"Cache-Control": "no-store"})
         if rota == "/.well-known/bless-ia.json":
             import ia_hub
             return self.responder(200, ia_hub.descoberta(), extras={
@@ -1475,6 +1509,61 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
                 "manutencao": True})
+        if rota in ("/ia/responder", "/ia/ensinar"):
+            import ia_bless
+            if rota == "/ia/ensinar":
+                papel, token, sessao = self._ia_papel()
+                if papel != "paulo":
+                    return self.responder(403, {
+                        "erro": "somente o fundador ensina a IA"},
+                        extras={"Cache-Control": "no-store"})
+                if not self._csrf_ok(token, sessao):
+                    return self.responder(403, {
+                        "erro": "token CSRF invalido; recarregue a pagina"},
+                        extras={"Cache-Control": "no-store"})
+                dados = self.corpo_json()
+                resultado = ia_bless.IABless().ensinar(
+                    str(dados.get("pergunta", ""))[:500],
+                    str(dados.get("resposta", ""))[:1000],
+                    persona=dados.get("persona", "todas")
+                    if dados.get("persona", "todas") in
+                    ("todas", "patroa", "tila", "muse") else "todas",
+                    aprovado_por="paulo")
+                auditoria("ia_propria_ensinar",
+                          "ok" if resultado.get("ok") else "recusado")
+                self._ia_backup()
+                return self.responder(
+                    200 if resultado.get("ok") else 400, resultado,
+                    extras={"Cache-Control": "no-store"})
+            if self.headers.get("Origin") and \
+                    not self._conta_origem_permitida():
+                return self.responder(403, {"erro": "origem nao permitida"},
+                                      extras=self._conta_cors())
+            ip = self._conta_ip()
+            agora = time.time()
+            recentes = [x for x in tentativas.get("ia:" + ip, [])
+                        if agora - x < 3600]
+            if len(recentes) >= 30:
+                return self.responder(429, {
+                    "erro": "muitas perguntas; espere um pouco"},
+                    extras=self._conta_cors())
+            tentativas["ia:" + ip] = recentes + [agora]
+            dados = self.corpo_json()
+            mensagem = str(dados.get("mensagem", "")).strip()[:500]
+            if not mensagem:
+                return self.responder(400, {"erro": "manda a pergunta"},
+                                      extras=self._conta_cors())
+            persona = dados.get("persona", "auto")
+            if persona not in ("auto", "patroa", "tila", "muse"):
+                persona = "auto"
+            papel, _token, _sessao = self._ia_papel()
+            saida = ia_bless.IABless().responder(
+                mensagem, persona=persona, papel=papel)
+            auditoria("ia_propria_responder",
+                      f"{saida['persona']} {saida.get('protocolo') or '-'}")
+            if saida.get("protocolo"):
+                self._ia_backup()
+            return self.responder(200, saida, extras=self._conta_cors())
         if rota.startswith("/gamemode/api/"):
             import gamemode_upload
             acao = rota[len("/gamemode/api/"):]
