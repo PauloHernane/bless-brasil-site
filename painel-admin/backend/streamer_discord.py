@@ -337,7 +337,7 @@ def definicao_comando():
         "options": [
             opt("acao", "O que fazer", obrig=True, choices=[
                 "ajuda", "registrar", "listar", "aprovar", "recusar",
-                "setar", "revogar", "historico"]),
+                "setar", "revogar", "historico", "titulo-lideres"]),
             opt("nick", "Seu nick na cidade (registrar)"),
             opt("canal", "Link do canal: YouTube/Twitch/TikTok/Kick/Facebook/Instagram"),
             opt("lives", "Lives por semana (1-14)", tipo=4),

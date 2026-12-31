@@ -3223,6 +3223,54 @@ def _postar_canal(canal_id, payload):
                          "Streamer/Lives Bless Brasil")
 
 
+def _aplicar_titulo_perfil(user_id, prefixo, base=None):
+    """Nome/titulo automatico no perfil (so apelido, sem permissao).
+
+    Ex.: [STREAMER] Nick / [LIDER] Nick. Nao mexe se o titulo ja
+    estiver no apelido nem no dono do servidor."""
+    if str(user_id) == str(OWNER_ID):
+        return "dono (nao mexe)"
+    membro = _discord_rest(
+        "GET", f"/guilds/{GUILD_ID}/members/{user_id}", None,
+        "Titulo no perfil Bless Brasil")
+    atual = membro.get("nick") or ""
+    palavra = prefixo.strip("[] ").upper()
+    if palavra in atual.upper():
+        return "ja tinha titulo"
+    nome = base or atual or (membro.get("user") or {}).get("username") or ""
+    novo = (prefixo + str(nome).strip())[:32].strip()
+    if not novo or novo == atual:
+        return "sem mudanca"
+    _discord_rest("PATCH", f"/guilds/{GUILD_ID}/members/{user_id}",
+                  {"nick": novo}, "Titulo no perfil Bless Brasil")
+    return f"apelido: {novo}"
+
+
+def _titulo_lideres_ja_setados():
+    """Aplica [LIDER] no perfil de quem ja tem cargo de lider."""
+    cargos = _discord_rest("GET", f"/guilds/{GUILD_ID}/roles", None,
+                           "Titulo lideres Bless Brasil") or []
+    lider_ids = {str(c["id"]) for c in cargos
+                 if "LÍDER" in str(c.get("name") or "").upper()
+                 or "LIDER" in str(c.get("name") or "").upper()}
+    membros = _discord_rest(
+        "GET", f"/guilds/{GUILD_ID}/members?limit=1000", None,
+        "Titulo lideres Bless Brasil") or []
+    linhas = []
+    for membro in membros:
+        user = membro.get("user") or {}
+        if user.get("bot"):
+            continue
+        if not (lider_ids & {str(r) for r in membro.get("roles") or []}):
+            continue
+        try:
+            resultado = _aplicar_titulo_perfil(user.get("id"), "[LÍDER] ")
+        except Exception as exc:
+            resultado = f"erro {type(exc).__name__}"
+        linhas.append(f"• {user.get('username')}: {resultado}")
+    return linhas or ["• nenhum líder setado encontrado"]
+
+
 def _texto_ajuda_streamer():
     req = streamer_discord.REQUISITOS_PAULO
     linhas = ["🎬 **STREAMER OFICIAL — BLESS BRASIL**", "",
@@ -3234,7 +3282,11 @@ def _texto_ajuda_streamer():
                "respeitar_regras:true discord_microfone:true "
                "lives_frequentes:true`",
                "A staff avalia e, se aprovar, confirma a setagem do "
-               "cargo [📷] STREAMER (nada automático).",
+               "cargo [📷] STREAMER (nada automático). Ao setar, o "
+               "nome [STREAMER] entra automático no perfil (só "
+               "apelido, sem permissão de administração). Líderes já "
+               "setados: staff usa `/streamer acao:titulo-lideres` "
+               "para o nome [LÍDER] no perfil.",
                f"IP da cidade: {streamer_discord.IP_CIDADE}"]
     return "\n".join(linhas)
 
@@ -3272,6 +3324,10 @@ def _comando_streamer(interacao, opts, user):
         if not cargos:
             return resposta("🔒 Só a staff (Paulo/administração) decide "
                             "streamer. Use `/streamer acao:ajuda`.")
+        if acao == "titulo-lideres":
+            linhas = _titulo_lideres_ja_setados()
+            return resposta("👑 **Nome [LÍDER] nos líderes já setados**\n"
+                            + "\n".join(linhas))
         if acao == "listar":
             dados = sistema.listar()
             linhas = ["🎬 **Candidaturas de Streamer Oficial**",
@@ -3299,12 +3355,19 @@ def _comando_streamer(interacao, opts, user):
             r = sistema.confirmar_setagem(codigo, str(user.get("id")),
                                           nome, cargos,
                                           executar=_executar_discord)
+            cand = sistema.obter(codigo)
+            try:
+                titulo = _aplicar_titulo_perfil(
+                    cand["discord_id"], "[STREAMER] ", cand["nick"])
+            except Exception as exc:
+                titulo = f"titulo nao aplicado ({type(exc).__name__})"
             try:
                 _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
                               r["anuncio_sugerido"])
             except Exception:
                 pass
             return resposta(f"👑 Cargo {r['cargo']} setado: `{codigo}`. "
+                            f"Nome no perfil: {titulo}. "
                             "Anúncio postado em 📺・STREAMERS-OFICIAIS.")
         if acao == "revogar":
             sistema.revogar(codigo, str(user.get("id")), nome, cargos,
@@ -3333,12 +3396,19 @@ def _botao_streamer(interacao, custom, user):
     except streamer_discord.StreamerError as exc:
         return resposta(f"⚠️ {exc}")
     if r.get("setado"):
+        cand = sistema.obter(r["codigo"])
+        try:
+            titulo = _aplicar_titulo_perfil(
+                cand["discord_id"], "[STREAMER] ", cand["nick"])
+        except Exception as exc:
+            titulo = f"titulo nao aplicado ({type(exc).__name__})"
         try:
             _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
                           r["anuncio_sugerido"])
         except Exception:
             pass
-        return resposta(f"👑 Cargo {r['cargo']} setado: `{r['codigo']}`.")
+        return resposta(f"👑 Cargo {r['cargo']} setado: `{r['codigo']}`. "
+                        f"Nome no perfil: {titulo}.")
     if "historico" in r:
         linhas = [f"📋 Histórico `{r['codigo']}`:"]
         for h in r["historico"]:

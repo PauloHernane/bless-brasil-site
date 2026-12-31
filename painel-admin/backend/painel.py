@@ -973,6 +973,8 @@ class Handler(BaseHTTPRequestHandler):
                 "streamer_comando": "/streamer",
                 "streamer_protocolo": "BBR-STREAM",
                 "streamer_setagem_2_passos": True,
+                "streamer_titulo_automatico_perfil": True,
+                "lideres_titulo_perfil": "/streamer acao:titulo-lideres",
                 "lives_oficiais": True,
                 "live_comando": "/live",
                 "live_protocolo": "BBR-LIVE",

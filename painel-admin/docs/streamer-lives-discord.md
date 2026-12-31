@@ -9,7 +9,10 @@ Publicado em 31/12/2026 com autorização do Paulo.
   **Confirmar setagem** — o comando de setagem é mostrado antes e
   nenhum cargo é automático. Decisão só Paulo/administração.
   Cargo/título: `[📷] STREAMER` (`1586021564405780520`), anúncio em
-  📺・STREAMERS-OFICIAIS.
+  📺・STREAMERS-OFICIAIS. Ao setar, nome `[STREAMER] Nick` entra
+  automático no perfil (só apelido, sem permissão de administração).
+  Líderes já setados: `/streamer acao:titulo-lideres` (staff) aplica
+  `[LÍDER]` no perfil de quem já tem cargo de líder.
 - `/live` (global): ajuda, agendar, aovivo, encerrar, cancelar,
   listar. Protocolo `BBR-LIVE-000001`, anúncio em
   🔴・LIVES-AO-VIVO com botão Assistir e título de Streamer Oficial.
