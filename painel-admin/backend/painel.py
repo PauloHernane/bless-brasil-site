@@ -1246,6 +1246,23 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(png)
             return
 
+        if rota == "/apk/chat/pagina":
+            import apk_chat
+            corpo = apk_chat.PAGINA.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+        if rota == "/apk/chat/mensagens":
+            import apk_chat
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                desde = int((qs.get("desde") or ["0"])[0])
+            except Exception:
+                desde = 0
+            return self.responder(200, apk_chat.listar(desde))
         if rota in ("/apk/lojas", "/apk/postos", "/lojas", "/postos"):
             import lojas_postos
             tipo = "posto" if rota.endswith("postos") else "loja"
@@ -2552,6 +2569,21 @@ class Handler(BaseHTTPRequestHandler):
             import apk_erros
             codigo, resp = apk_erros.tratar(
                 dados_erro, self.client_address[0])
+            return self.responder(codigo, resp)
+        if rota in ("/apk/chat", "/apk/chat/responder"):
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 8192:
+                return self.responder(400, {"erro": "corpo invalido"})
+            try:
+                dados_chat = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:
+                return self.responder(400, {"erro": "json invalido"})
+            import apk_chat
+            if rota == "/apk/chat":
+                codigo, resp = apk_chat.enviar(dados_chat)
+            else:
+                codigo, resp = apk_chat.responder_staff(
+                    dados_chat, self.headers.get("X-Chat-Token", ""))
             return self.responder(codigo, resp)
         if rota == "/apk/prova":
             # Prova de clipe do APK (multipart, video ate 25 MB).
