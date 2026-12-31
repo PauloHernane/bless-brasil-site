@@ -975,6 +975,8 @@ class Handler(BaseHTTPRequestHandler):
                 "streamer_setagem_2_passos": True,
                 "streamer_titulo_automatico_perfil": True,
                 "lideres_titulo_perfil": "/streamer acao:titulo-lideres",
+                "avatar_titulo_administracao": True,
+                "perfil_streamer_admin_lider": "/streamer acao:perfil",
                 "lives_oficiais": True,
                 "live_comando": "/live",
                 "live_protocolo": "BBR-LIVE",

@@ -3246,6 +3246,74 @@ def _aplicar_titulo_perfil(user_id, prefixo, base=None):
     return f"apelido: {novo}"
 
 
+def _avatar_url(membro):
+    """Avatar do perfil (guild ou conta); bot nao troca avatar alheio."""
+    user = membro.get("user") or {}
+    uid = str(user.get("id") or "")
+    if membro.get("avatar"):
+        return (f"https://cdn.discordapp.com/guilds/{GUILD_ID}/users/"
+                f"{uid}/avatars/{membro['avatar']}.png?size=256")
+    if user.get("avatar"):
+        return (f"https://cdn.discordapp.com/avatars/{uid}/"
+                f"{user['avatar']}.png?size=256")
+    try:
+        indice = (int(uid) >> 22) % 6
+    except (TypeError, ValueError):
+        indice = 0
+    return f"https://cdn.discordapp.com/embed/avatars/{indice}.png"
+
+
+def _titulo_administracao(membro):
+    """Titulo de administracao pelo cargo mais alto da pessoa."""
+    user = membro.get("user") or {}
+    if str(user.get("id")) == str(OWNER_ID):
+        return "👑 FUNDADOR — Dg_Games"
+    try:
+        cargos = _discord_rest("GET", f"/guilds/{GUILD_ID}/roles", None,
+                               "Titulo administracao Bless Brasil") or []
+    except Exception:
+        cargos = []
+    nomes = {str(c["id"]): str(c.get("name") or "") for c in cargos}
+    meus = [nomes.get(str(r), "") for r in membro.get("roles") or []]
+    for palavra, titulo in (("FUNDADOR", "⚜️ FUNDADOR"),
+                            ("ADMIN", "🛡️ ADMIN"),
+                            ("LÍDER", "👑 LÍDER"),
+                            ("LIDER", "👑 LÍDER"),
+                            ("MODERADOR", "🔰 MODERADOR"),
+                            ("STREAMER", "📷 STREAMER OFICIAL")):
+        if any(palavra in n.upper() for n in meus):
+            return titulo
+    return "🎮 Jogador Bless Brasil"
+
+
+def _embed_perfil(membro, extra=""):
+    user = membro.get("user") or {}
+    titulo = _titulo_administracao(membro)
+    nome = membro.get("nick") or user.get("username") or "Bless Brasil"
+    return {
+        "title": f"{titulo} • {nome}",
+        "description": (f"Perfil oficial no Bless Brasil\n"
+                        f"Usuário: <@{user.get('id')}>\n{extra}").strip(),
+        "color": 0x7C3AED,
+        "thumbnail": {"url": _avatar_url(membro)},
+        "footer": {"text": "Administração Bless Brasil • avatar do perfil"},
+    }
+
+
+def _postar_com_avatar(canal_id, payload, user_id, extra=""):
+    """Anuncio com avatar + titulo de administracao da pessoa."""
+    corpo = {k: v for k, v in payload.items() if k != "channel_id"}
+    try:
+        membro = _discord_rest(
+            "GET", f"/guilds/{GUILD_ID}/members/{user_id}", None,
+            "Avatar anuncio Bless Brasil")
+        corpo.setdefault("embeds", []).append(_embed_perfil(membro, extra))
+    except Exception:
+        pass
+    return _discord_rest("POST", f"/channels/{canal_id}/messages", corpo,
+                         "Streamer/Lives Bless Brasil")
+
+
 def _titulo_lideres_ja_setados():
     """Aplica [LIDER] no perfil de quem ja tem cargo de lider."""
     cargos = _discord_rest("GET", f"/guilds/{GUILD_ID}/roles", None,
@@ -3299,6 +3367,23 @@ def _comando_streamer(interacao, opts, user):
     try:
         if acao == "ajuda":
             return resposta(_texto_ajuda_streamer())
+        if acao == "perfil":
+            alvo = str(user.get("id"))
+            codigo = str(opts.get("codigo") or "").strip().upper()
+            extra = ""
+            if codigo:
+                cand = sistema.obter(codigo)
+                if str(cand["discord_id"]) != alvo and not cargos:
+                    return resposta("🔒 Perfil de outra candidatura só "
+                                    "para a staff.")
+                alvo = str(cand["discord_id"])
+                extra = (f"Candidatura `{codigo}`: {cand['status']} • "
+                         f"{cand['plataforma']} • {cand['canal_url']}")
+            membro = _discord_rest(
+                "GET", f"/guilds/{GUILD_ID}/members/{alvo}", None,
+                "Perfil streamer Bless Brasil")
+            return resposta("🖼️ **Perfil com avatar e título**",
+                            embeds=[_embed_perfil(membro, extra)])
         if acao == "registrar":
             aceites = [k for k in ("divulgar_ip", "respeitar_regras",
                                    "discord_microfone", "lives_frequentes")
@@ -3362,8 +3447,10 @@ def _comando_streamer(interacao, opts, user):
             except Exception as exc:
                 titulo = f"titulo nao aplicado ({type(exc).__name__})"
             try:
-                _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
-                              r["anuncio_sugerido"])
+                _postar_com_avatar(streamer_discord.CANAL_STREAMERS_ID,
+                                   r["anuncio_sugerido"],
+                                   cand["discord_id"],
+                                   f"Protocolo `{codigo}`")
             except Exception:
                 pass
             return resposta(f"👑 Cargo {r['cargo']} setado: `{codigo}`. "
@@ -3403,8 +3490,9 @@ def _botao_streamer(interacao, custom, user):
         except Exception as exc:
             titulo = f"titulo nao aplicado ({type(exc).__name__})"
         try:
-            _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
-                          r["anuncio_sugerido"])
+            _postar_com_avatar(streamer_discord.CANAL_STREAMERS_ID,
+                               r["anuncio_sugerido"], cand["discord_id"],
+                               f"Protocolo `{r['codigo']}`")
         except Exception:
             pass
         return resposta(f"👑 Cargo {r['cargo']} setado: `{r['codigo']}`. "
@@ -3475,8 +3563,9 @@ def _comando_live(interacao, opts, user):
                     "aprovado/setado pela administração para anunciar.")
             sistema.entrar_ao_vivo(codigo)
             payload = sistema.payloads_anuncio(codigo)
-            _postar_canal(lives_oficiais.CANAL_LIVES_ID,
-                          payload["discord"])
+            _postar_com_avatar(lives_oficiais.CANAL_LIVES_ID,
+                               payload["discord"], live["discord_id"],
+                               f"Live `{codigo}` ao vivo agora")
             return resposta(f"🔴 AO VIVO anunciado em "
                             f"🔴・LIVES-AO-VIVO: `{codigo}`.")
         if acao == "encerrar":

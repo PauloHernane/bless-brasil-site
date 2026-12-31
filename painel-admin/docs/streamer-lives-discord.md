@@ -13,6 +13,13 @@ Publicado em 31/12/2026 com autorização do Paulo.
   automático no perfil (só apelido, sem permissão de administração).
   Líderes já setados: `/streamer acao:titulo-lideres` (staff) aplica
   `[LÍDER]` no perfil de quem já tem cargo de líder.
+- **Avatar + título de administração:** `/streamer acao:perfil`
+  mostra cartão com avatar do perfil e título pelo cargo
+  (👑 FUNDADOR — Dg_Games para o Paulo, 🛡️ ADMIN, 👑 LÍDER,
+  🔰 MODERADOR, 📷 STREAMER OFICIAL). Anúncios de setagem e de live
+  levam o avatar + título da pessoa. O bot não troca avatar de
+  ninguém (Discord não permite) e ícone de cargo exige boost
+  nível 2 (servidor está nível 0).
 - `/live` (global): ajuda, agendar, aovivo, encerrar, cancelar,
   listar. Protocolo `BBR-LIVE-000001`, anúncio em
   🔴・LIVES-AO-VIVO com botão Assistir e título de Streamer Oficial.
