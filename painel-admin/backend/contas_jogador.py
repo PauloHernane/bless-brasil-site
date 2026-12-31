@@ -1373,6 +1373,51 @@ def staff_trocar_papel(identificador, papel):
             "papel": papel}
 
 
+def aplicar_papel_automatico(conta_id, papel, ator="sistema",
+                             motivo="setagem automatica"):
+    """Seta o papel do site sem tocar na senha.
+
+    Usado quando o cadastro de administracao aprovado no Discord e
+    concluido no site com o codigo unico: a conta ja nasceu com a
+    senha criada pela propria pessoa, guardada so como hash PBKDF2
+    com salt (senha_hash). Aqui so conferimos o formato do hash e
+    aplicamos o papel; senha em texto puro nunca e lida, criada ou
+    registrada. Papel fundador NUNCA entra por setagem automatica.
+    """
+    papel = str(papel or "").strip().lower()
+    if papel not in ("moderador", "administrador"):
+        raise ErroConta(400, "setagem automatica nao concede esse papel")
+    with _trava, _con() as con:
+        conta = con.execute(
+            "SELECT * FROM contas_jogador WHERE id=?",
+            (conta_id,)).fetchone()
+        if not conta:
+            raise ErroConta(404, "conta nao encontrada")
+        hash_ok = str(conta["senha_hash"] or "").startswith(
+            "pbkdf2_sha256$")
+        if not hash_ok:
+            raise ErroConta(
+                409, "senha da conta fora do padrao hash; "
+                     "setagem automatica recusada")
+        atual = _papel_valido(conta["papel"])
+        # Nunca rebaixa quem ja tem papel maior (ex.: fundador).
+        if NIVEL_PAPEL.get(atual, 0) >= NIVEL_PAPEL.get(papel, 0):
+            papel_final = atual
+        else:
+            papel_final = papel
+            con.execute(
+                "UPDATE contas_jogador SET papel=?,atualizado_em=? "
+                "WHERE id=?", (papel, _agora(), conta_id))
+        _auditar(con, str(ator or "sistema"),
+                 "papel_automatico_aplicado", conta_id,
+                 f"papel={papel_final} motivo={str(motivo)[:80]} "
+                 "senha=hash_pbkdf2")
+        con.commit()
+    return {"ok": True, "conta_id": conta_id, "nick": conta["nick"],
+            "papel_site": papel_final,
+            "senha": "hash PBKDF2 com salt (nunca texto puro)"}
+
+
 # ------------------------------------------------------------------
 # Conexao direta do APK (device flow, sem digitar codigo)
 # O APK inicia, abre url_conexao no navegador e consulta o status.

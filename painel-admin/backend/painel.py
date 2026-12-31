@@ -939,12 +939,6 @@ class Handler(BaseHTTPRequestHandler):
                 "cartorio_ficha_lider": True,
                 "cartorio_lista_vinculados": True,
                 "cartorio_fundador_excecao": True,
-                "documentos_discord_admin": True,
-                "documentos_comando": "/documentos",
-                "nome_administracao": True,
-                "nomeadmin_comando": "/nomeadmin",
-                "cadastro_botoes_aprovar": True,
-                "admin_login_vinculado_site_jogo": True,
                 "cartorio_conta_phone_site": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
@@ -957,6 +951,14 @@ class Handler(BaseHTTPRequestHandler):
                 "contas_jogador": True, "conta_site_apk": True,
                 "painel_monitoracao_geral": True,
                 "admin_contas_primeiro_acesso": True,
+                "admin_login_vinculado_site_jogo": True,
+                "admin_setagem_automatica": True,
+                "admin_senha_so_hash": "pbkdf2_sha256",
+                "documentos_discord_admin": True,
+                "documentos_comando": "/documentos",
+                "nome_administracao": True,
+                "nomeadmin_comando": "/nomeadmin",
+                "cadastro_botoes_aprovar": True,
                 "admin_papeis_permissoes": True,
                 "liberacao_contas_painel": True,
                 "recrutamento_codigo_botoes": True,
@@ -1394,11 +1396,11 @@ class Handler(BaseHTTPRequestHandler):
                 "usuario": s["usuario"] if s else None,
                 "nome": s.get("nome") if s else None,
                 "papel": s.get("papel") if s else None,
-                "permissoes": s.get("permissoes") if s else [],
                 "nick": s.get("nick") if s else None,
                 "vinculado_site_jogo": bool(
                     s.get("vinculado_site_jogo")) if s else False,
                 "servidores": s.get("servidores") if s else [],
+                "permissoes": s.get("permissoes") if s else [],
                 "senha_temporaria": bool(
                     s.get("senha_temporaria")) if s else False,
                 "csrf": s.get("csrf") if s else None,
@@ -1751,12 +1753,41 @@ class Handler(BaseHTTPRequestHandler):
                         auditoria("conta_reset_staff", resultado["conta_id"])
                     return self._conta_responder(200, resultado)
                 if rota == "/conta/cadastro":
+                    codigo_discord = str(
+                        dados.get("codigo_discord") or "").strip()
+                    if codigo_discord:
+                        # Confere antes de criar: nick/email iguais ao
+                        # formulario do Discord, codigo unico e valido.
+                        import cadastro_discord
+                        cadastro_discord.conferir_codigo(
+                            codigo_discord, dados.get("nick"),
+                            dados.get("email"))
                     resultado = contas_jogador.registrar(
                         dados.get("nick"), dados.get("email"),
                         dados.get("senha"), dados.get("servidor", "brasilia"),
                         self._conta_ip())
-                    auditoria("conta_cadastro",
-                              resultado["perfil"]["conta"]["id"])
+                    conta_id = resultado["perfil"]["conta"]["id"]
+                    auditoria("conta_cadastro", conta_id)
+                    if codigo_discord:
+                        # Vincula Discord<->site e, se for administracao
+                        # aprovada/pre-aprovada, seta o cargo automatico
+                        # (papel no site + nivel do jogo na fila). A
+                        # senha ja ficou guardada so como hash PBKDF2.
+                        import cadastro_discord
+                        vinculo = cadastro_discord.vincular_codigo(
+                            conta_id, codigo_discord, dados.get("nick"),
+                            dados.get("email"))
+                        resultado["vinculo_discord"] = vinculo
+                        resultado["perfil"] = contas_jogador.perfil(
+                            conta_id)
+                        setagem = (vinculo or {}).get(
+                            "setagem_automatica")
+                        if setagem:
+                            auditoria(
+                                "admin_setagem_automatica",
+                                f"{conta_id} {setagem['protocolo']} "
+                                f"papel={setagem['papel_site']} "
+                                f"nivel_jogo={setagem['nivel_jogo']}")
                     return self._conta_responder(201, resultado)
                 if rota == "/conta/login":
                     resultado = contas_jogador.login(
@@ -2480,8 +2511,7 @@ class Handler(BaseHTTPRequestHandler):
                 "bbr_rec_legal", "bbr_rec_ilegal", "bbr_rec_lider",
                 "bbr_divulgar_recrutamento", "bbr_bug_aprovar",
                 "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
-                ("bbr_form_", "bbr_ponto_", "bbr_recrutamento_",
-                 "bbr_aprovar_", "bbr_reprovar_"))
+                ("bbr_form_", "bbr_ponto_", "bbr_recrutamento_"))
             try:
                 if (interacao.get("type") == 3 and interacao.get("token")
                         and bbr_lento):

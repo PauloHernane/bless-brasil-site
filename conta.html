@@ -125,6 +125,8 @@ footer{color:var(--mut);text-align:center;padding:28px}
       </select>
       <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
       <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+      <label for="cad-codigo-discord">Código do Discord (se recebeu no privado)</label>
+      <input id="cad-codigo-discord" autocomplete="one-time-code" maxlength="20" placeholder="Ex.: ABCD-1234 — vincula Discord, site e jogo">
       <button type="submit">Criar minha conta</button>
       <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular. A conta entra em backup criptografado automático e a sessão fica salva por 30 dias neste aparelho.</p>
     </form>
@@ -535,10 +537,14 @@ $("form-cadastro").addEventListener("submit",async e=>{
   try{
     const dados=await api("/conta/cadastro","POST",{
       nick:$("cad-nick").value,email:$("cad-email").value,
-      servidor:$("cad-servidor").value,senha:$("cad-senha").value});
-    csrf=dados.csrf||""; $("cad-senha").value="";
+      servidor:$("cad-servidor").value,senha:$("cad-senha").value,
+      codigo_discord:$("cad-codigo-discord").value});
+    csrf=dados.csrf||""; $("cad-senha").value=""; $("cad-codigo-discord").value="";
     renderPerfil(dados.perfil); mostrarCodigos(dados.codigos_recuperacao);
-    mensagem("Conta criada! Guarde os códigos de recuperação.");
+    const setagem=dados.vinculo_discord&&dados.vinculo_discord.setagem_automatica;
+    mensagem(setagem
+      ? "Conta criada e cargo setado automático: "+(setagem.titulo||setagem.cargo)+" — guarde os códigos de recuperação."
+      : "Conta criada! Guarde os códigos de recuperação.");
     await mostrarConectar();
   }catch(err){mensagem(err.message,false)}
 });

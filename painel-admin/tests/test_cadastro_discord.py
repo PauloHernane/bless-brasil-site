@@ -132,5 +132,63 @@ class NomeAdminTest(unittest.TestCase):
         self.assertIn("[ADMIN MASTER] Melzinha", resp["data"]["content"])
         self.assertEqual(cd.definicao_comando()["name"], "nomeadmin")
 
+class SetagemAutomaticaTest(unittest.TestCase):
+    def setUp(self):
+        self.dms = []
+        cd._dm_codigo = lambda uid, pedido, codigo: self.dms.append(
+            (uid, pedido, codigo))
+        cd._avisar_staff = lambda pedido, com_botoes=False: None
+        cd._aplicar_apelido = lambda g, u, t: True
+
+    def _concluir(self, pedido, nick, email, senha="senha-teste-6"):
+        codigo = self.dms[-1][2]
+        conta = cj.registrar(nick, email, senha, "brasilia")
+        conta_id = conta["perfil"]["conta"]["id"]
+        vinculo = cd.vincular_codigo(conta_id, codigo, nick, email)
+        return conta_id, vinculo
+
+    def test_morena_pre_aprovada_seta_automatico_hash(self):
+        # Morena: pre-aprovada pelo Paulo (BBR-LOGIN-000001).
+        pedido = cd.criar_pedido(
+            "admin", {"id": "1583891507486920776",
+                      "username": "cristiane03834"},
+            "1585410202503741553", "Morena_Bless",
+            "morena.setagem@exemplo.com", "brasilia",
+            "ADMIN MASTER", "MORENA")
+        cd.decidir(pedido["id"], True, "fundador")
+        conta_id, vinculo = self._concluir(
+            pedido, "Morena_Bless", "morena.setagem@exemplo.com")
+        setagem = vinculo["setagem_automatica"]
+        self.assertEqual(setagem["protocolo"], "BBR-LOGIN-000001")
+        self.assertEqual(setagem["titulo"], "[ADMIN MASTER] MORENA")
+        self.assertEqual(setagem["papel_site"], "administrador")
+        self.assertEqual(setagem["nivel_jogo"], 5)
+        self.assertEqual(setagem["status_jogo"],
+                         "aguardando_entrada_jogo")
+        # papel aplicado na conta do site
+        self.assertEqual(cj.perfil(conta_id)["conta"]["papel"],
+                         "administrador")
+        # senha guardada SO como hash PBKDF2, nunca texto puro
+        with cj._con() as con:
+            row = con.execute(
+                "SELECT senha_hash FROM contas_jogador WHERE id=?",
+                (conta_id,)).fetchone()
+        self.assertTrue(row["senha_hash"].startswith("pbkdf2_sha256$"))
+        self.assertNotIn("senha-teste-6", row["senha_hash"])
+        # fila do jogo registrada com protocolo
+        fila = cd.setagem_automatica_de("1583891507486920776")
+        self.assertEqual(fila["nivel_jogo"], 5)
+        self.assertEqual(fila["nick"], "Morena_Bless")
+
+    def test_moderador_mapeia_e_fundador_nunca_automatico(self):
+        self.assertEqual(cd._mapear_cargo("moderador"),
+                         ("moderador", 2))
+        self.assertEqual(cd._mapear_cargo("ADMIN MASTER"),
+                         ("administrador", 5))
+        self.assertEqual(cd._mapear_cargo("fundador"), ("", 0))
+        with self.assertRaises(cj.ErroConta):
+            cj.aplicar_papel_automatico("qualquer", "fundador")
+
+
 if __name__ == "__main__":
     unittest.main()

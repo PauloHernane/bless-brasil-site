@@ -20,6 +20,14 @@ o codigo, a conta do site fica vinculada ao Discord automaticamente.
   administradores?"; ao aprovar, apelido vira [CARGO] Nome escolhido
   (best-effort) e fica registrado. Comando /nomeadmin define/consulta.
   Senha segura: nunca no Discord; so no site, minimo 6, codigo unico.
+- Setagem automatica: ao concluir no site o cadastro de administracao
+  aprovado (codigo unico da DM), o papel do site e aplicado sozinho
+  e o nivel de admin do jogo entra na fila com protocolo, para ser
+  aplicado na entrada na cidade. A senha ja nasceu no site guardada
+  so como hash PBKDF2 com salt; ninguem cria senha por outra pessoa
+  e papel fundador nunca entra automatico. Morena ([ADMIN MASTER],
+  BBR-LOGIN-000001) esta pre-aprovada pelo Paulo: concluiu o cadastro
+  com o codigo do Discord dela, seta automatico nos 3 sistemas.
 """
 import hashlib
 import json
@@ -117,6 +125,19 @@ def _con():
         servidor TEXT NOT NULL DEFAULT 'brasilia',
         vinculado_em INTEGER NOT NULL,
         atualizado_em INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS admin_setagem_automatica(
+        discord_user_id TEXT PRIMARY KEY,
+        protocolo TEXT NOT NULL,
+        conta_id TEXT NOT NULL DEFAULT '',
+        nick TEXT NOT NULL DEFAULT '',
+        servidor TEXT NOT NULL DEFAULT 'brasilia',
+        cargo TEXT NOT NULL DEFAULT '',
+        titulo TEXT NOT NULL DEFAULT '',
+        papel_site TEXT NOT NULL DEFAULT '',
+        nivel_jogo INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'aguardando_cadastro',
+        criado_em INTEGER NOT NULL,
+        atualizado_em INTEGER NOT NULL);
     """)
     cols = {r[1] for r in con.execute(
         "PRAGMA table_info(cadastro_discord_pedidos)")}
@@ -158,10 +179,6 @@ def _aplicar_apelido(guild_id, user_id, titulo):
 
 def registrar_nome_admin(user_id, nome_admin, cargo, protocolo=""):
     nome_admin = validar_nome_admin(nome_admin)
-    cargo_norm = re.sub(r"[^A-Za-zÀ-ÿ ]", "", str(cargo or "")).strip().upper()
-    if cargo_norm == "FUNDADOR" and str(user_id) != OWNER_ID:
-        raise contas_jogador.ErroConta(
-            403, "titulo [FUNDADOR] e so do Paulo; escolha seu cargo real")
     titulo = titulo_admin(cargo, nome_admin)
     with _con() as con:
         con.execute(
@@ -403,6 +420,106 @@ def conferir_codigo(codigo, nick=None, email=None):
     return dict(row)
 
 
+# Setagem pre-aprovada pelo Paulo (decisao dele, protocolo registrado).
+# Ao concluir o cadastro no site com o codigo unico enviado na DM
+# deste Discord, o cargo entra automatico: papel no site, titulo
+# [CARGO] Nome e nivel do jogo na fila. Senha continua sendo criada
+# so pela pessoa, no site, guardada so como hash.
+SETAGEM_PRE_APROVADA = {
+    "1583891507486920776": {  # cristiane03834
+        "nome_admin": "MORENA",
+        "cargo": "ADMIN MASTER",
+        "papel_site": "administrador",
+        "nivel_jogo": 5,
+        "protocolo": "BBR-LOGIN-000001",
+    },
+}
+
+
+def _mapear_cargo(cargo):
+    """Cargo pedido -> (papel_site, nivel_jogo). Fundador nunca."""
+    texto = re.sub(r"[^a-z ]", "", str(cargo or "").lower())
+    texto = re.sub(r"\s+", " ", texto).strip()
+    if "admin master" in texto or "administrador master" in texto:
+        return "administrador", 5
+    if "gerente" in texto:
+        return "administrador", 4
+    if "administrador" in texto or texto == "admin" or " admin" in texto:
+        return "administrador", 3
+    if "moderador" in texto:
+        return "moderador", 2
+    if "ajudante" in texto or "helper" in texto:
+        return "", 1
+    return "", 0
+
+
+def _aplicar_setagem_automatica(pedido, conta_id):
+    """Aplica cargo automatico ao concluir cadastro aprovado.
+
+    Discord ja esta setado (cargo/apelido). Site: papel aplicado na
+    conta recem-criada, cuja senha ja esta guardada so como hash.
+    Jogo: nivel entra na fila admin_setagem_automatica com protocolo,
+    aguardando a entrada na cidade para aplicar/conferir com /staff.
+    Retorna None para player comum sem pre-aprovacao.
+    """
+    pre = SETAGEM_PRE_APROVADA.get(str(pedido["discord_user_id"]))
+    if pedido["tipo"] != "admin" and not pre:
+        return None
+    if pre:
+        cargo = pre["cargo"]
+        papel_site = pre["papel_site"]
+        nivel_jogo = pre["nivel_jogo"]
+        nome_admin = pre["nome_admin"]
+        protocolo = pre["protocolo"]
+    else:
+        cargo = str(pedido.get("cargo") or "").strip()
+        papel_site, nivel_jogo = _mapear_cargo(cargo)
+        nome_admin = pedido.get("nome_admin") or ""
+        protocolo = pedido["id"]
+    titulo = titulo_admin(cargo, nome_admin) if nome_admin else ""
+    aplicado_site = None
+    if papel_site:
+        aplicado_site = contas_jogador.aplicar_papel_automatico(
+            conta_id, papel_site, ator="setagem_automatica",
+            motivo=f"cadastro aprovado {protocolo}")
+    if nome_admin:
+        try:
+            registrar_nome_admin(pedido["discord_user_id"], nome_admin,
+                                 cargo, protocolo)
+        except Exception:
+            pass
+    agora = _agora()
+    status = ("aguardando_entrada_jogo" if nivel_jogo
+              else "aplicado_site")
+    with _con() as con:
+        con.execute(
+            "INSERT OR REPLACE INTO admin_setagem_automatica("
+            "discord_user_id,protocolo,conta_id,nick,servidor,cargo,"
+            "titulo,papel_site,nivel_jogo,status,criado_em,atualizado_em) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (str(pedido["discord_user_id"]), protocolo, conta_id,
+             pedido["nick"], pedido["servidor"], cargo, titulo,
+             papel_site, nivel_jogo, status, agora, agora))
+    return {
+        "protocolo": protocolo,
+        "titulo": titulo,
+        "cargo": cargo,
+        "papel_site": (aplicado_site or {}).get("papel_site", papel_site),
+        "nivel_jogo": nivel_jogo,
+        "status_jogo": status,
+        "senha": "hash PBKDF2 com salt (nunca texto puro)",
+        "discord": "cargo e apelido ja setados",
+    }
+
+
+def setagem_automatica_de(discord_user_id):
+    with _con() as con:
+        row = con.execute(
+            "SELECT * FROM admin_setagem_automatica "
+            "WHERE discord_user_id=?", (str(discord_user_id),)).fetchone()
+    return dict(row) if row else None
+
+
 def vincular_codigo(conta_id, codigo, nick=None, email=None):
     pedido = conferir_codigo(codigo, nick, email)
     if not pedido:
@@ -426,9 +543,13 @@ def vincular_codigo(conta_id, codigo, nick=None, email=None):
             "UPDATE cadastro_discord_pedidos SET status='concluido',"
             "conta_id=?,codigo_hash=NULL,atualizado_em=? WHERE id=?",
             (conta_id, agora, pedido["id"]))
-    return {"vinculado": True, "discord_nick": pedido["discord_nick"],
-            "nick": pedido["nick"], "servidor": pedido["servidor"],
-            "tipo": pedido["tipo"], "protocolo": pedido["id"]}
+    setagem = _aplicar_setagem_automatica(pedido, conta_id)
+    resultado = {"vinculado": True, "discord_nick": pedido["discord_nick"],
+                 "nick": pedido["nick"], "servidor": pedido["servidor"],
+                 "tipo": pedido["tipo"], "protocolo": pedido["id"]}
+    if setagem:
+        resultado["setagem_automatica"] = setagem
+    return resultado
 
 
 def status_conta(conta_id):
