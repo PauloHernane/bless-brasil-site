@@ -56,8 +56,10 @@ import manutencao_unificada
 import personagem_testador
 import midia_publicacao
 import pix_direto
+import lives_oficiais
 import sala_comando
 import stone_pix
+import streamer_discord
 import tila
 
 BASE = Path(__file__).resolve().parent.parent
@@ -3151,6 +3153,273 @@ def _resposta_chave(payload, interacao):
                     components=payload.get("components"))
 
 
+_STREAMER = None
+_LIVES = None
+
+
+def _streamer():
+    """Setagem de Streamer Oficial (autorizado pelo Paulo 31/12/2026)."""
+    global _STREAMER
+    if _STREAMER is None:
+        _STREAMER = streamer_discord.SistemaStreamer(
+            db_path=str(STATE / "bless_streamer.db"))
+    return _STREAMER
+
+
+def _streamer_autorizado(discord_id):
+    """Midia autorizada: streamer aprovado/setado no BBR-STREAM ou
+    aprovado no cadastro antigo STR (aprovacao so do Paulo)."""
+    for cand in _streamer().listar()["candidaturas"]:
+        if (str(cand["discord_id"]) == str(discord_id)
+                and cand["status"] in ("aprovado", "setado")):
+            return True
+    try:
+        with db() as con:
+            row = con.execute(
+                "SELECT 1 FROM streamers_cadastro WHERE discord_user_id=? "
+                "AND status='APROVADO' LIMIT 1",
+                (str(discord_id),)).fetchone()
+        return bool(row)
+    except Exception:
+        return False
+
+
+def _lives():
+    """Lives oficiais: so streamer autorizado divulga (limitacoes:
+    1 live aberta, anti-spam 2h, titulo obrigatorio, sem ping)."""
+    global _LIVES
+    if _LIVES is None:
+        _LIVES = lives_oficiais.EspacoLives(
+            db_path=str(STATE / "bless_lives.db"),
+            streamer_aprovado=_streamer_autorizado)
+    return _LIVES
+
+
+def _cargos_staff_streamer(interacao):
+    """Staff p/ decidir streamer: Paulo ou Administrator/ManageGuild."""
+    if eh_paulo(interacao):
+        return ["fundador"]
+    member = interacao.get("member") or {}
+    try:
+        perms = int(member.get("permissions") or 0)
+    except (TypeError, ValueError):
+        perms = 0
+    return ["admin"] if perms & 0x28 else []
+
+
+def _executar_discord(metodo, caminho):
+    """Callback de setagem/revogacao: devolve o HTTP status."""
+    try:
+        _discord_rest(metodo, caminho, None,
+                      "Streamer Oficial Bless Brasil")
+        return 204
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+def _postar_canal(canal_id, payload):
+    corpo = {k: v for k, v in payload.items() if k != "channel_id"}
+    return _discord_rest("POST", f"/channels/{canal_id}/messages", corpo,
+                         "Streamer/Lives Bless Brasil")
+
+
+def _texto_ajuda_streamer():
+    req = streamer_discord.REQUISITOS_PAULO
+    linhas = ["🎬 **STREAMER OFICIAL — BLESS BRASIL**", "",
+              "**Requisitos:**"]
+    linhas += [f"• {r}" for r in req["pedimos"]]
+    linhas += ["", "**Para se registrar:**",
+               "`/streamer acao:registrar nick:Seu_Nick canal:<link> "
+               "lives:3 horarios:seg/qua/sex 20h divulgar_ip:true "
+               "respeitar_regras:true discord_microfone:true "
+               "lives_frequentes:true`",
+               "A staff avalia e, se aprovar, confirma a setagem do "
+               "cargo [📷] STREAMER (nada automático).",
+               f"IP da cidade: {streamer_discord.IP_CIDADE}"]
+    return "\n".join(linhas)
+
+
+def _comando_streamer(interacao, opts, user):
+    acao = str(opts.get("acao") or "ajuda")
+    sistema = _streamer()
+    cargos = _cargos_staff_streamer(interacao)
+    nome = user.get("username") or "staff"
+    try:
+        if acao == "ajuda":
+            return resposta(_texto_ajuda_streamer())
+        if acao == "registrar":
+            aceites = [k for k in ("divulgar_ip", "respeitar_regras",
+                                   "discord_microfone", "lives_frequentes")
+                       if opts.get(k) is True]
+            cand = sistema.registrar(
+                nick=str(opts.get("nick") or ""),
+                discord_id=str(user.get("id")),
+                canal_url=str(opts.get("canal") or ""),
+                lives_semana=opts.get("lives"),
+                horarios=str(opts.get("horarios") or ""),
+                aceites=aceites)
+            try:
+                _postar_canal(PANEL_CHANNEL_ID,
+                              sistema.payload_staff(cand))
+                aviso = " A staff foi avisada para avaliar."
+            except Exception:
+                aviso = " Guarde o protocolo e avise a staff."
+            return resposta(
+                f"🎬 Candidatura registrada: `{cand['codigo']}` "
+                f"({cand['plataforma']}, {cand['lives_semana']}x/semana)."
+                f"{aviso} Cargo só após aprovação e confirmação da "
+                "setagem — nada automático.")
+        if not cargos:
+            return resposta("🔒 Só a staff (Paulo/administração) decide "
+                            "streamer. Use `/streamer acao:ajuda`.")
+        if acao == "listar":
+            dados = sistema.listar()
+            linhas = ["🎬 **Candidaturas de Streamer Oficial**",
+                      f"Contagens: {dados['contagens'] or 'nenhuma'}"]
+            for c in dados["candidaturas"][-15:]:
+                linhas.append(f"• `{c['codigo']}` {c['nick']} "
+                              f"({c['plataforma']}) — {c['status']}")
+            return resposta("\n".join(linhas))
+        codigo = str(opts.get("codigo") or "").strip().upper()
+        if acao in ("aprovar", "recusar"):
+            cand = sistema.decidir(codigo, acao == "aprovar",
+                                   str(user.get("id")), nome, cargos,
+                                   str(opts.get("motivo") or ""))
+            if cand["status"] == "aprovado":
+                return resposta(
+                    f"✅ `{codigo}` aprovado. Confira o comando de "
+                    f"setagem:\n`{sistema.comando_setagem(cand)}`\n"
+                    "Para setar de verdade: `/streamer acao:setar "
+                    f"codigo:{codigo}`",
+                    components=[{"type": 1, "components": [
+                        {"type": 2, "style": 3, "label": "👑 Confirmar setagem",
+                         "custom_id": f"bbr_stream_setar:{codigo}"}]}])
+            return resposta(f"❌ `{codigo}` recusado e registrado.")
+        if acao == "setar":
+            r = sistema.confirmar_setagem(codigo, str(user.get("id")),
+                                          nome, cargos,
+                                          executar=_executar_discord)
+            try:
+                _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
+                              r["anuncio_sugerido"])
+            except Exception:
+                pass
+            return resposta(f"👑 Cargo {r['cargo']} setado: `{codigo}`. "
+                            "Anúncio postado em 📺・STREAMERS-OFICIAIS.")
+        if acao == "revogar":
+            sistema.revogar(codigo, str(user.get("id")), nome, cargos,
+                            str(opts.get("motivo") or ""),
+                            executar=_executar_discord)
+            return resposta(f"🚫 Streamer revogado: `{codigo}` "
+                            "(cargo removido, histórico guardado).")
+        if acao == "historico":
+            linhas = [f"📋 Histórico `{codigo}`:"]
+            for h in sistema.historico(codigo):
+                linhas.append(f"• {h['em'][:16]} {h['evento']} "
+                              f"por {h['ator'] or '-'} {h['detalhe'] or ''}")
+            return resposta("\n".join(linhas))
+    except streamer_discord.StreamerError as exc:
+        return resposta(f"⚠️ {exc}")
+    return resposta(_texto_ajuda_streamer())
+
+
+def _botao_streamer(interacao, custom, user):
+    sistema = _streamer()
+    cargos = _cargos_staff_streamer(interacao)
+    nome = user.get("username") or "staff"
+    try:
+        r = sistema.tratar_interacao(custom, str(user.get("id")), nome,
+                                     cargos, executar=_executar_discord)
+    except streamer_discord.StreamerError as exc:
+        return resposta(f"⚠️ {exc}")
+    if r.get("setado"):
+        try:
+            _postar_canal(streamer_discord.CANAL_STREAMERS_ID,
+                          r["anuncio_sugerido"])
+        except Exception:
+            pass
+        return resposta(f"👑 Cargo {r['cargo']} setado: `{r['codigo']}`.")
+    if "historico" in r:
+        linhas = [f"📋 Histórico `{r['codigo']}`:"]
+        for h in r["historico"]:
+            linhas.append(f"• {h['em'][:16]} {h['evento']} "
+                          f"por {h['ator'] or '-'} {h['detalhe'] or ''}")
+        return resposta("\n".join(linhas))
+    if r.get("status") == "aprovado":
+        return resposta(
+            f"✅ `{r['codigo']}` aprovado. {r['proximo_passo']}",
+            components=[{"type": 1, "components": [
+                {"type": 2, "style": 3, "label": "👑 Confirmar setagem",
+                 "custom_id": r["botao_setar"]}]}])
+    return resposta(f"🎬 `{r['codigo']}`: {r['status']}.")
+
+
+def _comando_live(interacao, opts, user):
+    acao = str(opts.get("acao") or "ajuda")
+    sistema = _lives()
+    try:
+        if acao == "ajuda":
+            return resposta(
+                "🔴 **LIVES OFICIAIS — BLESS BRASIL**\n"
+                "Só streamer oficial autorizado pela administração "
+                "divulga aqui (título [📷] STREAMER).\n"
+                "**Limitações:** 1 live aberta por streamer, anúncio "
+                "a cada 2h no máximo, título obrigatório (3–120 "
+                "caracteres), link só de plataforma conhecida e sem "
+                "ping em massa.\n"
+                "`/live acao:agendar nick:Seu_Nick titulo:<titulo> "
+                "link:<link da live>`\n"
+                "`/live acao:aovivo codigo:BBR-LIVE-000001` — anuncia "
+                "em 🔴・LIVES-AO-VIVO\n"
+                "`/live acao:encerrar codigo:BBR-LIVE-000001`\n"
+                "`/live acao:listar` — ao vivo e próximas")
+        if acao == "listar":
+            feed = sistema.feed_site()
+            linhas = ["🔴 **Ao vivo agora:**"]
+            linhas += [f"• {l['nick']} — {l['titulo']} ({l['url']})"
+                       for l in feed["ao_vivo"]] or ["• nenhuma"]
+            linhas.append("📅 **Próximas:**")
+            linhas += [f"• `{l['codigo']}` {l['nick']} — {l['titulo']}"
+                       for l in feed["proximas"]] or ["• nenhuma"]
+            return resposta("\n".join(linhas))
+        if acao == "agendar":
+            live = sistema.registrar(
+                nick=str(opts.get("nick") or user.get("username") or ""),
+                discord_id=str(user.get("id")),
+                url=str(opts.get("link") or ""),
+                titulo=str(opts.get("titulo") or ""),
+                cidade=str(opts.get("cidade") or "Brasília"))
+            return resposta(
+                f"📅 Live agendada: `{live['codigo']}` — {live['titulo']}. "
+                f"Quando começar: `/live acao:aovivo codigo:{live['codigo']}`")
+        codigo = str(opts.get("codigo") or "").strip().upper()
+        live = sistema.obter(codigo)
+        if (str(live["discord_id"]) != str(user.get("id"))
+                and not _cargos_staff_streamer(interacao)):
+            return resposta("🔒 Só o dono da live ou a staff mexe nela.")
+        if acao == "aovivo":
+            if (not _streamer_autorizado(live["discord_id"])
+                    and not _cargos_staff_streamer(interacao)):
+                return resposta(
+                    "🔒 Mídia não autorizada: o streamer precisa estar "
+                    "aprovado/setado pela administração para anunciar.")
+            sistema.entrar_ao_vivo(codigo)
+            payload = sistema.payloads_anuncio(codigo)
+            _postar_canal(lives_oficiais.CANAL_LIVES_ID,
+                          payload["discord"])
+            return resposta(f"🔴 AO VIVO anunciado em "
+                            f"🔴・LIVES-AO-VIVO: `{codigo}`.")
+        if acao == "encerrar":
+            sistema.encerrar(codigo)
+            return resposta(f"⏹️ Live encerrada: `{codigo}`.")
+        if acao == "cancelar":
+            sistema.cancelar(codigo)
+            return resposta(f"🚫 Live cancelada: `{codigo}`.")
+    except lives_oficiais.LiveError as exc:
+        return resposta(f"⚠️ {exc}")
+    return resposta("Use `/live acao:ajuda`.")
+
+
 def _campo(cid, rotulo, obrigatorio=True, dica="", longo=False):
     return (cid, rotulo, obrigatorio, dica, 2 if longo else 1)
 
@@ -4290,6 +4559,10 @@ def tratar_comando(interacao):
         return _resposta_chave(_chaves_cmds().handle_command(
             user.get("id"), str(opts.get("acao") or "ajuda"),
             str(opts.get("tipo") or "")), interacao)
+    if nome == "streamer":
+        return _comando_streamer(interacao, opts, user)
+    if nome == "live":
+        return _comando_live(interacao, opts, user)
     if nome == "tila":
         if not eh_admin_alto(interacao):
             return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
@@ -5234,6 +5507,8 @@ def registrar_comandos_doacoes():
          "description": "Economia da cidade: moeda, circulacao e cambio"},
         tila.definicao_comando(),
         dict(chaves_discord.SLASH_COMMAND),
+        streamer_discord.definicao_comando(),
+        lives_oficiais.definicao_comando(),
         {"name": "doacoes", "type": 1, "dm_permission": False,
          "description": "Total, meta e ranking de doacoes confirmadas"},
     ]
@@ -6134,6 +6409,10 @@ def tratar_componente(interacao):
                 "components": [], "flags": 64}}
         return _resposta_chave(
             _chaves_cmds().handle_button(user.get("id"), custom), interacao)
+    if custom.startswith("bbr_stream_"):
+        member = interacao.get("member") or {}
+        user = member.get("user") or interacao.get("user") or {}
+        return _botao_streamer(interacao, custom, user)
     if custom.startswith("tila:"):
         if not eh_admin_alto(interacao):
             return resposta("🔒 A **TILA** SÓ OBEDECE À ADMINISTRAÇÃO "
