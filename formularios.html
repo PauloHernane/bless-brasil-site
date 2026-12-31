@@ -28,6 +28,8 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 <h1>📝 Recrutamento Bless Brasil</h1>
 <p>Servidor <b>Brasília</b> · Formulário por organização · 19 organizações</p>
 <p class="mut">Escolha sua organização e responda o formulário: ele vai direto para a equipe com <b>código BBR-REC</b> e botões de aprovar/recusar. Aprovado na fase 1, você é chamado para a <b>fase 2 em call de áudio</b> do cargo. Guarde seu código.</p>
+<p class="mut">👑 <b>Quer ser líder?</b> Novo líder — principalmente de organização comprada — só é setado com <b>mínimo de 10 pessoas entrando com ele</b> na organização. A ordem é <b>Discord → site → jogo</b>: primeiro o cargo e a equipe no Discord, depois o nome publicado no site e só então a setagem no jogo.</p>
+<p class="mut">👑 <b>Organização paga:</b> líder + 10 pessoas = <b>11 no total</b>, validade de <b>30 dias</b>. Sem renovação no dia 29, todos são retirados no dia 30 nas primeiras horas; quem não renova não volta para a mesma organização nem pega outra por 7 dias, salvo a administração colocar no cargo. Preços oficiais e plano completo em <a style="color:#f5c542" href="organizacoes.html#organizacoes-pagas">Organizações pagas</a>; compra e renovação só com a administração/fundador.</p>
 <p><a class="btn" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
 <a class="btn alt" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>
 <a class="btn alt" href="organizacoes.html">🏛️ Organizações e líderes</a>
@@ -74,25 +76,25 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 </main>
 <script>
 const ORGS=[
-["PREF","🏛️ Bless Prefeitura","Governo da cidade"],
-["PF","🕵️ Bless Polícia Federal","Investigações federais"],
-["EB","🎖️ Bless Exército Brasileiro","Defesa e operações"],
-["HOSP","🏥 Bless Hospital","Saúde e resgate"],
-["NEWS","📰 Bless News","Imprensa e Jornal News"],
-["PP","🚓 Bless Polícia Penal","Custódia prisional"],
-["SMT","🚦 Bless SMT","Trânsito da cidade"],
-["PMM","👮 Bless Polícia Militar Municipal","Patrulhamento municipal"],
-["PM","🚔 Bless Polícia Militar","Convencional · hierarquia [PM] Soldado → Coronel"],
-["BLA","✈️ Bless Linhas Aéreas","Aviação da cidade"],
-["MEC","🔧 Bless Mecânica","Oficina oficial"],
-["ROXOS","🟣 Bless Roxos","Facção de território"],
-["VERDES","🟢 Bless Verdes","Facção de território"],
-["COLINA","⛰️ Bless Máfia da Colina","Território e comunidade"],
-["LITORAL","🌊 Bless Máfia do Litoral","Território e comércio"],
-["PCDF","🔎 Bless PCDF","Polícia Civil do DF"],
-["PRF","🛣️ Bless PRF","Rodovias federais"],
-["BOPE","💥 Bless BOPE","Operações especiais"],
-["CBMDF","🚒 Bless Bombeiros (CBMDF)","Resgate e incêndios"]];
+["PREF","🏛️ Prefeitura Bless","Governo da cidade"],
+["PF","🕵️ Polícia Federal Bless","Investigações federais"],
+["EB","🎖️ Exército Brasileiro Bless","Defesa e operações"],
+["HOSP","🏥 Hospital Bless","Saúde e resgate"],
+["NEWS","📰 News Bless","Imprensa e Jornal News"],
+["PP","🚓 Polícia Penal Bless","Custódia prisional"],
+["SMT","🚦 SMT Bless","Trânsito da cidade"],
+["PMM","👮 Polícia Militar Municipal Bless","Patrulhamento municipal"],
+["PM","🚔 Polícia Militar Bless","Convencional · hierarquia [PM] Soldado → Coronel"],
+["BLA","✈️ Linhas Aéreas Bless","Aviação da cidade"],
+["MEC","🔧 Mecânica Bless","Oficina oficial"],
+["ROXOS","🟣 Roxos Bless","Facção de território"],
+["VERDES","🟢 Verdes Bless","Facção de território"],
+["COLINA","⛰️ Máfia da Colina Bless","Território e comunidade"],
+["LITORAL","🌊 Máfia do Litoral Bless","Território e comércio"],
+["PCDF","🔎 PCDF Bless","Polícia Civil do DF"],
+["PRF","🛣️ PRF Bless","Rodovias federais"],
+["BOPE","💥 BOPE Bless","Operações especiais"],
+["CBMDF","🚒 Bombeiros Bless (CBMDF)","Resgate e incêndios"]];
 const sel=document.getElementById("org");
 sel.innerHTML=ORGS.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");
 document.getElementById("lista-orgs").innerHTML=ORGS.map(o=>
