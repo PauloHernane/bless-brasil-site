@@ -658,6 +658,47 @@ class Handler(BaseHTTPRequestHandler):
         perms = (s or {}).get("permissoes") or []
         return "*" in perms or permissao in perms
 
+    def _gamemode_quem(self, fundador=False, escrita=False):
+        """Quem pode usar o sistema de gamemode (BBR-GM).
+
+        - Token BLESS_GAMEMODE_ADMIN_TOKEN (criado pelo /chave, colado
+          no Render): Pipa le/baixa/autoriza com autorizacao do Paulo.
+        - Sessao do painel: fundador faz tudo; administrador sobe, lista
+          e le. Autorizar/distribuir/rollback/baixar so fundador/token.
+        Devolve o nome de quem agiu, ou None (erro em self._gm_erro).
+        """
+        import gamemode_upload
+        if gamemode_upload.token_valido(
+                self.headers.get("X-Bless-Token", "")):
+            return "Paulo/Pipa (token autorizado)"
+        token, sessao = self.sessao()
+        if not sessao:
+            self._gm_erro = (401, "faca login no painel ou use o token "
+                                  "do fundador/Pipa")
+            return None
+        papel = sessao.get("papel")
+        if papel not in ("fundador", "administrador"):
+            self._gm_erro = (403, "somente a administracao usa o "
+                                  "sistema de gamemode")
+            return None
+        if fundador and papel != "fundador":
+            self._gm_erro = (403, "somente o fundador (ou o token dele) "
+                                  "autoriza, distribui, faz rollback "
+                                  "e baixa gamemode")
+            return None
+        if escrita and not self._csrf_ok(token, sessao):
+            self._gm_erro = (403, "token CSRF invalido; recarregue a "
+                                  "pagina")
+            return None
+        return sessao.get("nome") or sessao.get("usuario") or papel
+
+    def _gamemode_backup(self):
+        try:
+            import persistencia
+            persistencia.agendar_backup("gamemode")
+        except Exception:
+            pass
+
     def _manutencao_bloqueia(self, rota):
         """Interruptor do fundador: desligado so se ele apertar.
 
@@ -908,6 +949,11 @@ class Handler(BaseHTTPRequestHandler):
                 "chave_discord": True,
                 "chave_comando": "/chave",
                 "chave_so_paulo": True,
+                "gamemode_upload": True,
+                "gamemode_pagina": "/gamemode",
+                "gamemode_protocolo": "BBR-GM",
+                "gamemode_token_configurado": bool(
+                    os.environ.get("BLESS_GAMEMODE_ADMIN_TOKEN")),
                 "ia_juiza": True,
                 "ia_juiza_auto": os.environ.get("IA_JUIZA_AUTO", "0") == "1",
                 "ia_juiza_token_configurado": bool(
@@ -934,6 +980,56 @@ class Handler(BaseHTTPRequestHandler):
                 "autorizacoes_paulo": True,
                 "tickets_jogo_intervalo_seg": int(os.environ.get(
                     "TICKETS_JOGO_INTERVALO_SEG", "30"))})
+        if rota == "/gamemode":
+            quem = self._gamemode_quem()
+            if not quem:
+                codigo, msg = self._gm_erro
+                return self.responder(codigo, (
+                    "<!doctype html><html lang=\"pt-BR\"><meta "
+                    "charset=\"utf-8\"><body style=\"font-family:"
+                    "system-ui;background:#17102b;color:#f5efff;"
+                    "padding:24px\"><h1>👑 Gamemodes Bless Brasil</h1>"
+                    f"<p>{msg}.</p><p><a style=\"color:#f2c94c\" "
+                    "href=\"/\">Entrar no painel</a> e depois abrir "
+                    "/gamemode de novo.</p></body></html>").encode(),
+                    "text/html", extras={"Cache-Control": "no-store"})
+            arq = STATIC / "gamemode.html"
+            return self.responder(200, arq.read_bytes(), "text/html",
+                                  extras={"Cache-Control": "no-store"})
+        if rota in ("/gamemode/api/lista", "/gamemode/api/ler",
+                    "/gamemode/api/baixar"):
+            import gamemode_upload
+            quem = self._gamemode_quem(
+                fundador=(rota == "/gamemode/api/baixar"))
+            if not quem:
+                codigo, msg = self._gm_erro
+                return self.responder(codigo, {"erro": msg},
+                                      extras={"Cache-Control": "no-store"})
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                if rota == "/gamemode/api/lista":
+                    return self.responder(200, {
+                        "gamemodes": gamemode_upload.listar(
+                            (qs.get("cidade") or [""])[0])},
+                        extras={"Cache-Control": "no-store"})
+                protocolo = (qs.get("protocolo") or [""])[0]
+                if rota == "/gamemode/api/ler":
+                    item = gamemode_upload.ler(protocolo)
+                    if not item:
+                        return self.responder(
+                            404, {"erro": "protocolo nao encontrado"})
+                    return self.responder(
+                        200, item, extras={"Cache-Control": "no-store"})
+                nome, dados = gamemode_upload.baixar(protocolo, quem)
+                auditoria("gamemode_baixou", f"{protocolo} {quem}")
+                self._gamemode_backup()
+                return self.responder(
+                    200, dados, "application/octet-stream", extras={
+                        "Content-Disposition":
+                            f'attachment; filename="{nome}"',
+                        "Cache-Control": "no-store"})
+            except (KeyError, ValueError) as exc:
+                return self.responder(400, {"erro": str(exc)})
         if rota == "/.well-known/bless-ia.json":
             import ia_hub
             return self.responder(200, ia_hub.descoberta(), extras={
@@ -1379,6 +1475,61 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
                 "manutencao": True})
+        if rota.startswith("/gamemode/api/"):
+            import gamemode_upload
+            acao = rota[len("/gamemode/api/"):]
+            quem = self._gamemode_quem(
+                fundador=(acao in ("autorizar", "distribuir",
+                                   "rollback")),
+                escrita=True)
+            if not quem:
+                codigo, msg = self._gm_erro
+                return self.responder(codigo, {"erro": msg},
+                                      extras={"Cache-Control": "no-store"})
+            try:
+                if acao == "upload":
+                    tamanho = int(self.headers.get(
+                        "Content-Length", 0) or 0)
+                    if tamanho > gamemode_upload.MAX_BYTES:
+                        return self.responder(413, {
+                            "erro": "arquivo maior que "
+                                    f"{gamemode_upload.MAX_BYTES // 1024 // 1024} MB"})
+                    corpo = self.rfile.read(tamanho) if tamanho else b""
+                    qs = parse_qs(urlparse(self.path).query)
+                    item = gamemode_upload.salvar_upload(
+                        (qs.get("cidade") or ["teste"])[0],
+                        (qs.get("nome") or ["gamemode.pwn"])[0],
+                        (qs.get("autor") or [quem])[0],
+                        (qs.get("changelog") or [""])[0], corpo)
+                    item.pop("arquivo", None)
+                    auditoria("gamemode_upload",
+                              f"{item.get('protocolo')} {quem} "
+                              f"{item.get('estado')}")
+                    self._gamemode_backup()
+                    return self.responder(201, item, extras={
+                        "Cache-Control": "no-store"})
+                dados = self.corpo_json()
+                if acao == "autorizar":
+                    resultado = gamemode_upload.autorizar(
+                        dados.get("protocolo", ""), quem,
+                        bool(dados.get("aprovar")),
+                        dados.get("motivo", ""))
+                elif acao == "distribuir":
+                    resultado = gamemode_upload.distribuir(
+                        dados.get("protocolo", ""), quem)
+                elif acao == "rollback":
+                    resultado = gamemode_upload.rollback(
+                        dados.get("cidade", "brasilia"), quem)
+                else:
+                    return self.responder(
+                        404, {"erro": "rota de gamemode nao encontrada"})
+                auditoria(f"gamemode_{acao}",
+                          f"{resultado.get('protocolo')} {quem}")
+                self._gamemode_backup()
+                return self.responder(200, resultado, extras={
+                    "Cache-Control": "no-store"})
+            except (KeyError, ValueError) as exc:
+                return self.responder(400, {"erro": str(exc)})
         if rota in ("/recrutamento/candidaturas",
                     "/conta/recrutamento/candidaturas"):
             # Publico (site): codigo sequencial BBR-REC-000001.

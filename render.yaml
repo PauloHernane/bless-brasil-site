@@ -106,6 +106,8 @@ services:
         value: "1586131476238569523"
       - key: BLESS_BACKUP_CHAVE
         sync: false
+      - key: BLESS_GAMEMODE_ADMIN_TOKEN
+        sync: false
       - key: DISCORD_BACKUP_CHANNEL_ID
         value: "1587782029536264313"
       - key: BLESS_BACKUP_INTERVALO_SEG
