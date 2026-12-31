@@ -836,6 +836,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(204, b"", extras=self._conta_cors())
         return self.responder(404, {"erro": "nao encontrado"})
 
+    def _rg_sincronizar(self, conta_id):
+        """Cadastro RG do dono logado: nick da conta + Discord vinculado
+        por codigo (verificado) + conta do site = checklist do site."""
+        import cadastro_rg, contas_jogador
+        perfil = contas_jogador.perfil(conta_id)
+        nick = perfil["conta"]["nick"]
+        discord_id = ""
+        try:
+            import cadastro_discord
+            discord_id, _nick = cadastro_discord.discord_user_id_conta(
+                conta_id)
+        except Exception:
+            discord_id = ""
+        return cadastro_rg.iniciar_cadastro(
+            nick, discord_user_id=discord_id, conta_site=True)
+
     def do_GET(self):
         rota = urlparse(self.path).path
         if self._manutencao_bloqueia(rota):
@@ -843,7 +859,8 @@ class Handler(BaseHTTPRequestHandler):
                 "erro": "sistema em manutencao pelo fundador",
                 "manutencao": True})
         if rota in ("/conta/sessao", "/conta/perfil", "/conta/cartorio",
-                    "/conta/apk/sessao") \
+                    "/conta/apk/sessao", "/conta/rg",
+                    "/conta/rg/cartao") \
                 or rota.startswith("/conta/forum/"):
             import contas_jogador
             try:
@@ -852,6 +869,22 @@ class Handler(BaseHTTPRequestHandler):
                 elif rota == "/conta/perfil":
                     auth = contas_jogador.autenticar(self._conta_token())
                     resultado = contas_jogador.perfil(auth["conta_id"])
+                elif rota == "/conta/rg":
+                    auth = contas_jogador.autenticar(self._conta_token())
+                    resultado = self._rg_sincronizar(auth["conta_id"])
+                elif rota == "/conta/rg/cartao":
+                    auth = contas_jogador.autenticar(self._conta_token())
+                    st = self._rg_sincronizar(auth["conta_id"])
+                    import cadastro_rg
+                    try:
+                        png = cadastro_rg.cartao_bytes(st["nick"])
+                    except cadastro_rg.ErroCadastro as exc:
+                        return self._conta_responder(
+                            400, {"erro": str(exc)})
+                    extras = self._conta_cors()
+                    extras["Cache-Control"] = "private, no-store"
+                    return self.responder(200, png, "image/png",
+                                          extras=extras)
                 elif rota == "/conta/cartorio":
                     # Dono logado ve a propria carteira completa ficticia.
                     auth = contas_jogador.autenticar(self._conta_token())
@@ -959,6 +992,10 @@ class Handler(BaseHTTPRequestHandler):
                 "nome_administracao": True,
                 "nomeadmin_comando": "/nomeadmin",
                 "cadastro_botoes_aprovar": True,
+                "cadastro_rg_foto": True,
+                "cadastro_rg_protocolo": "BBR-RG",
+                "cadastro_rg_rota": "/conta/rg",
+                "cadastro_rg_liberacao_geral": True,
                 "admin_papeis_permissoes": True,
                 "liberacao_contas_painel": True,
                 "recrutamento_codigo_botoes": True,
@@ -1501,6 +1538,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(exc.status, {"erro": exc.mensagem})
             return self.responder(
                 200, resultado, extras={"Cache-Control": "no-store"})
+        if rota == "/api/cadastro-rg":
+            if not self._pode(s, "contas.ver"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import cadastro_rg
+            qs = parse_qs(urlparse(self.path).query)
+            return self.responder(
+                200, cadastro_rg.listar(
+                    estado=(qs.get("estado") or [""])[0] or None),
+                extras={"Cache-Control": "no-store"})
         if rota == "/api/recrutamento/candidaturas":
             if not self._pode(s, "recrutamento.gerenciar"):
                 return self.responder(403, {"erro": "sem permissao"})
@@ -1725,6 +1771,43 @@ class Handler(BaseHTTPRequestHandler):
                     candidatura.get("aviso_staff_enviado", False),
                 "discord_vinculado": bool(discord_user_id)},
                 extras=self._conta_cors())
+        if rota == "/conta/rg/foto":
+            # Foto do personagem: JSON {tipo:avatar} ou imagem crua
+            # (image/*, ate 3 MB). EXIF removido no modulo; nunca
+            # documento real. Sessao web + CSRF obrigatorios.
+            import cadastro_rg, contas_jogador
+            try:
+                auth = contas_jogador.autenticar(
+                    self._conta_token(), "web")
+                contas_jogador.conferir_csrf(
+                    auth, self.headers.get("X-CSRF", ""))
+                st = self._rg_sincronizar(auth["conta_id"])
+                tipo_ct = (self.headers.get("Content-Type") or "")
+                if tipo_ct.startswith("image/"):
+                    n = int(self.headers.get("Content-Length", 0))
+                    if n <= 0 or n > 3 * 1024 * 1024:
+                        return self._conta_responder(400, {
+                            "erro": "foto ate 3 MB"})
+                    resultado = cadastro_rg.registrar_foto(
+                        st["nick"], tipo="enviada",
+                        imagem_bytes=self.rfile.read(n))
+                else:
+                    dados_foto = self.corpo_json()
+                    resultado = cadastro_rg.registrar_foto(
+                        st["nick"],
+                        tipo=dados_foto.get("tipo") or "avatar")
+                auditoria("cadastro_rg_foto",
+                          f"{st['nick']} {resultado['protocolo']}")
+                try:
+                    import persistencia
+                    persistencia.agendar_backup("cadastro_rg")
+                except Exception:
+                    pass
+                return self._conta_responder(200, resultado)
+            except contas_jogador.ErroConta as exc:
+                return self._conta_erro(exc)
+            except cadastro_rg.ErroCadastro as exc:
+                return self._conta_responder(400, {"erro": str(exc)})
         if rota.startswith("/conta/") or rota in (
                 "/staff/conta/recuperacao/codigo", "/staff/conta/papel"):
             import contas_jogador
@@ -2690,6 +2773,32 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self.responder(200, {"ok": True, "manutencao": estado})
+        if rota == "/api/cadastro-rg/decidir":
+            if not self._pode(s, "contas.gerenciar"):
+                return self.responder(403, {
+                    "erro": "somente a administracao alta decide o "
+                            "cadastro RG"})
+            import cadastro_rg
+            niveis = {"fundador": 6, "administrador": 4,
+                      "moderador": 2, "observador": 0}
+            try:
+                resultado = cadastro_rg.decidir(
+                    dados.get("nick"), bool(dados.get("aprovar")),
+                    quem=s.get("nome") or s["usuario"],
+                    nivel_quem=niveis.get(s.get("papel"), 0),
+                    nivel_alvo=int(dados.get("nivel_alvo") or 0),
+                    motivo=dados.get("motivo", ""))
+            except cadastro_rg.ErroCadastro as exc:
+                return self.responder(400, {"erro": str(exc)})
+            auditoria("cadastro_rg_decidir",
+                      f"{resultado['nick']} {resultado['estado']} "
+                      f"{resultado['protocolo']}")
+            try:
+                import persistencia
+                persistencia.agendar_backup("cadastro_rg")
+            except Exception:
+                pass
+            return self.responder(200, resultado)
         if rota.startswith("/api/contas/"):
             if not self._pode(s, "contas.gerenciar"):
                 return self.responder(

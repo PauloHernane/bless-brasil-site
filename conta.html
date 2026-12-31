@@ -233,6 +233,16 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <p class="sub">Trocou de celular? O aparelho novo só entra depois que você liberar aqui, logado no site. Aparelho que você não reconhece: revogue na hora.</p>
       <div id="aparelhos-lista"><p class="sub">Carregando aparelhos…</p></div>
     </div>
+    <div class="card" style="margin-top:18px">
+      <h2>🪪 Cadastro e RG Bless Brasil</h2>
+      <p class="sub">Liberação geral no jogo, Discord e site só com o cadastro completo: mesmo nick, Discord vinculado, conta no site, <b>foto do personagem</b> e aprovação da staff. O RG é <b>fictício do personagem</b> — nunca envie foto ou número de documento real.</p>
+      <div id="rg-status"><p class="sub">Carregando seu cadastro…</p></div>
+      <img id="rg-cartao" alt="Cartão RG fictício Bless Brasil" style="display:none;max-width:100%;border-radius:12px;margin:10px 0">
+      <button type="button" id="btn-rg-avatar">📸 Usar foto gerada (avatar)</button>
+      <label for="rg-foto">Ou enviar foto do personagem (imagem, até 3 MB)</label>
+      <input id="rg-foto" type="file" accept="image/*">
+      <button type="button" class="alt" id="btn-rg-enviar">Enviar foto do personagem</button>
+    </div>
     <div id="perfis" style="margin-top:18px"></div>
   </section>
 </main>
@@ -383,6 +393,7 @@ function renderPerfil(dados){
   }
   $("perfil-aviso").textContent=dados.aviso_banco||"";
   renderAparelhos(dados.aparelhos||[]);
+  carregarRG();
   $("perfis").innerHTML=(dados.perfis||[]).map(p=>{
     const processos=(p.processos||[]).map(x=>itemLista(
       x.numero+" · "+(x.status||""),
@@ -443,6 +454,55 @@ async function acaoAparelho(rota,id){
     mensagem(dados.mensagem||"Aparelho atualizado.");
   }catch(e){ mensagem(e.message,false); }
 }
+async function carregarRG(){
+  const box=$("rg-status"); if(!box) return;
+  try{
+    const st=await api("/conta/rg");
+    const c=st.checklist||{};
+    const marca=ok=>ok?"✅":"⬜";
+    box.innerHTML=
+      `<span class="pill">Protocolo <b>${esc(st.protocolo||"—")}</b></span>`+
+      `<span class="pill">Estado <b>${esc(st.estado)}</b></span>`+
+      `<span class="pill">RG Bless <b>${esc(st.rg||"—")}</b></span>`+
+      `<div class="lista">`+
+      itemLista(marca(c.nick)+" Nick Nome_Sobrenome", st.nick)+
+      itemLista(marca(c.discord)+" Discord vinculado", c.discord?"Vinculado por código":"Faça o cadastro no Discord e use o código aqui")+
+      itemLista(marca(c.site)+" Conta no site", "Mesma senha do jogo")+
+      itemLista(marca(c.foto)+" Foto do personagem", st.foto_tipo||"Envie abaixo")+
+      itemLista(marca(c.documentos)+" RG/CPF fictícios Bless", (st.rg||"")+" · "+(st.cpf||""))+
+      itemLista(marca(c.aprovacao)+" Aprovação da staff", st.liberado?"Liberação geral ativa":"Aguardando")+
+      `</div><p class="sub">➡️ ${esc(st.proximo_passo||"")}</p>`;
+    const r=await fetch(API+"/conta/rg/cartao",{credentials:"include"});
+    if(r.ok){
+      const img=$("rg-cartao");
+      img.src=URL.createObjectURL(await r.blob());
+      img.style.display="block";
+    }
+  }catch(e){
+    box.innerHTML="<p class='sub'>Não consegui carregar o cadastro RG agora. Recarregue a página.</p>";
+  }
+}
+$("btn-rg-avatar").addEventListener("click",async()=>{
+  try{
+    await api("/conta/rg/foto","POST",{tipo:"avatar"},true);
+    mensagem("📸 Foto gerada salva. Agora é aguardar a aprovação da staff.");
+    carregarRG();
+  }catch(e){ mensagem(e.message,false); }
+});
+$("btn-rg-enviar").addEventListener("click",async()=>{
+  const arq=$("rg-foto").files[0];
+  if(!arq){ mensagem("Escolha a foto do personagem primeiro.",false); return; }
+  if(arq.size>3*1024*1024){ mensagem("Foto até 3 MB.",false); return; }
+  try{
+    const r=await fetch(API+"/conta/rg/foto",{method:"POST",
+      headers:{"Content-Type":arq.type||"image/png","X-CSRF":csrf},
+      credentials:"include",body:arq});
+    const dados=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(dados.erro||("Erro "+r.status));
+    mensagem("📸 Foto enviada (sem localização). Agora é aguardar a aprovação da staff.");
+    carregarRG();
+  }catch(e){ mensagem(e.message,false); }
+});
 async function carregarSessao(){
   try{
     const dados=await api("/conta/sessao");
