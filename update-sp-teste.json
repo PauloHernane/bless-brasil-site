@@ -1,13 +1,13 @@
 {
   "app": "Bless Brasil",
   "packageName": "com.bless.cidade",
-  "versionCode": 225,
-  "versionName": "sp-teste-25",
-  "fileName": "Bless-Brasil-sp-teste-v225.apk",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1VER-BTL3cb0h59Dk9wep0WpAhINBL1wE&export=download&confirm=t",
-  "fileUrl": "https://drive.usercontent.google.com/download?id=1VER-BTL3cb0h59Dk9wep0WpAhINBL1wE&export=download&confirm=t",
+  "versionCode": 226,
+  "versionName": "sp-teste-26",
+  "fileName": "Bless-Brasil-sp-teste-v226.apk",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1VTJYxadI1eSQbVCjpjCtD5eF8TQKxUwe&export=download&confirm=t",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1VTJYxadI1eSQbVCjpjCtD5eF8TQKxUwe&export=download&confirm=t",
   "apkSize": 41988427,
-  "apkSha256": "9e96ac2ea777f027c60d701650dbc5c5800208826b8f2df13356e3c203c69147",
+  "apkSha256": "f936ec4090b7f0ab3a90b040300b5ffe26fa58f711808d5f6433a2ead88db0a4",
   "mandatory": false,
-  "notes": "Correcao PED.DAT, login/admin e erro antigo. Atualiza direto no aparelho, sem apagar cache/dados."
+  "notes": "Varredura APK e protocolos: bancos de textura ausentes pulados, autologin so no login, essenciais completos. Atualiza direto, sem apagar cache/dados."
 }
