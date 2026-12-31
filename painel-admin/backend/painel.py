@@ -2636,6 +2636,37 @@ class Handler(BaseHTTPRequestHandler):
                     print(f"[discord] tipo=3 interacao={custom_id} "
                           "resposta=deferida", flush=True)
                     return self.responder(200, resultado)
+                # Aprovacoes por cargo (piloto 2026-12-31): clique em
+                # Aprovar/Reprovar abre o modal de motivo na hora
+                # (rapido, sem REST); o envio do modal decide e faz
+                # REST (DM/historico/PATCH), entao defere para nao
+                # passar dos 3s do Discord. Detalhes e leitura local.
+                if custom_id.startswith("bbr_aprovacao_"):
+                    import aprovacoes as _apr
+
+                    def _tratar_aprovacao(interacao_apr):
+                        resultado_apr = _apr.tratar_interacao(
+                            interacao_apr)
+                        try:
+                            import persistencia
+                            persistencia.agendar_backup("aprovacoes")
+                        except Exception:
+                            pass
+                        return resultado_apr
+
+                    if (interacao.get("type") == 5
+                            and interacao.get("token")):
+                        resultado = discord_painel._responder_depois(
+                            interacao, _tratar_aprovacao)
+                        print(f"[discord] tipo=5 interacao={custom_id} "
+                              "resposta=deferida", flush=True)
+                        return self.responder(200, resultado)
+                    resultado = _tratar_aprovacao(interacao)
+                    print(f"[discord] tipo={interacao.get('type')} "
+                          f"interacao={custom_id} resposta=direta "
+                          f"{int((time.time() - inicio) * 1000)}ms",
+                          flush=True)
+                    return self.responder(200, resultado)
                 # Sistema da IA separado do bot responde primeiro;
                 # comando que nao e da IA (None) cai para o bot
                 # antigo, sem quebrar nada.
@@ -3174,6 +3205,23 @@ if __name__ == "__main__":
                 discord_painel.registrar_comandos_doacoes()
             except Exception as exc:
                 print(f"AVISO: comandos de doacoes nao registrados: "
+                      f"{type(exc).__name__}", flush=True)
+            # Piloto de aprovacoes por cargo: um assunto de teste sem
+            # efeito real no canal privado do Paulo, uma vez so
+            # (idempotente entre deploys). Backup sincrono logo apos
+            # publicar para o registro sobreviver a um deploy.
+            try:
+                import aprovacoes
+                _piloto, _piloto_novo = aprovacoes.garantir_piloto()
+                if _piloto:
+                    print(f"[aprovacoes] piloto {_piloto['codigo']} "
+                          f"status={_piloto['status']} "
+                          f"novo={_piloto_novo}", flush=True)
+                    if _piloto_novo:
+                        import persistencia
+                        persistencia.backup_sincrono("aprovacoes-piloto")
+            except Exception as exc:
+                print(f"AVISO: piloto de aprovacoes nao iniciou: "
                       f"{type(exc).__name__}", flush=True)
             discord_painel.iniciar_agendador_recrutamento()
             discord_painel.iniciar_sincronizacao_tickets_jogo()
