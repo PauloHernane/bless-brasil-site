@@ -598,6 +598,29 @@ def _garantir_piloto(rest=None):
     if row:
         assunto = _publico(row)
         if assunto["status"] == "pendente" and not assunto["mensagem_id"]:
+            # Se o assunto ja foi postado por fora (ex.: token do host
+            # invalido e postagem pelo conector), adota a mensagem
+            # existente em vez de postar duplicado quando o token
+            # voltar.
+            try:
+                recentes = (rest or _rest_padrao)(
+                    "GET",
+                    f"/channels/{assunto['canal_id']}/messages?limit=20")
+                for msg in recentes or []:
+                    botoes = [b for linha in msg.get("components", [])
+                              for b in linha.get("components", [])]
+                    if any(assunto["codigo"] in str(
+                            b.get("custom_id", "")) for b in botoes):
+                        with _trava, _con() as con:
+                            con.execute(
+                                "UPDATE aprovacoes_assuntos SET "
+                                "mensagem_id=? WHERE codigo=?",
+                                (str(msg.get("id", "")),
+                                 assunto["codigo"]))
+                            con.commit()
+                        return buscar(assunto["codigo"]), False
+            except Exception:
+                pass
             return publicar(assunto["codigo"], rest=rest), False
         return assunto, False
     assunto = criar_assunto(
@@ -637,14 +660,18 @@ def estado_piloto():
     try:
         with _con() as con:
             row = con.execute(
-                "SELECT status,mensagem_id FROM aprovacoes_assuntos "
-                "WHERE tipo='piloto_teste' ORDER BY criado_em "
-                "LIMIT 1").fetchone()
+                "SELECT codigo,status,mensagem_id FROM "
+                "aprovacoes_assuntos WHERE tipo='piloto_teste' "
+                "ORDER BY criado_em LIMIT 1").fetchone()
         if not row:
-            return {"existe": False, "publicado": False,
+            return {"existe": False, "publicado": False, "codigo": "",
                     "status": "", "erro": _piloto_erro}
+        # O protocolo ja aparece publico no embed do assunto; expor
+        # aqui permite conferir/postar o piloto se o token do host
+        # estiver invalido.
         return {"existe": True, "publicado": bool(row["mensagem_id"]),
-                "status": row["status"], "erro": _piloto_erro}
+                "codigo": row["codigo"], "status": row["status"],
+                "erro": _piloto_erro}
     except Exception as exc:
         return {"existe": False, "publicado": False, "status": "",
                 "erro": type(exc).__name__}
