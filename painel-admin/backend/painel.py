@@ -2441,7 +2441,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bbr_rec_legal", "bbr_rec_ilegal", "bbr_rec_lider",
                 "bbr_divulgar_recrutamento", "bbr_bug_aprovar",
                 "bbr_bug_recusar", "bbr_staff_form") or custom_id.startswith(
-                ("bbr_form_", "bbr_ponto_", "bbr_recrutamento_"))
+                ("bbr_form_", "bbr_ponto_", "bbr_recrutamento_",
+                 "bbr_aprovar_", "bbr_reprovar_"))
             try:
                 if (interacao.get("type") == 3 and interacao.get("token")
                         and bbr_lento):

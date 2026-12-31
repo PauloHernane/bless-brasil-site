@@ -1809,6 +1809,9 @@ ORGS_FORMULARIO = {
     "linhas-aereas": "Bless Linhas Aéreas", "mecanica": "Mecânica",
     "roxos": "Roxos", "verdes": "Verdes",
     "mafia-colina": "Máfia da Colina", "mafia-litoral": "Máfia do Litoral",
+    "pcdf": "PCDF", "policia-civil": "PCDF", "prf": "PRF",
+    "policia-rodoviaria-federal": "PRF", "bope": "BOPE",
+    "bombeiros": "Bombeiros", "cbmdf": "Bombeiros",
 }
 
 def _perguntas_formulario(org_nome):

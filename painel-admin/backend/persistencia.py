@@ -437,10 +437,24 @@ def restaurar_se_preciso():
     """
     global _restaurado_em, _ultimo_erro
     locais = contas_locais()
-    # Recrutamento volta no restore completo (disco apagado); sozinho
-    # ele nao dispara download de backup a cada boot sem candidaturas.
-    faltando = {chave for chave in ("jogadores", "admins")
+    # Recrutamento tambem volta: sem isto, contas restauradas mas
+    # recrutamento.db vazio = botao Discord responde "codigo nao
+    # encontrado" e o contador BBR-REC volta atras.
+    faltando = {chave for chave in ("jogadores", "admins", "recrutamento")
                 if not locais.get(chave)}
+    if faltando == {"recrutamento"}:
+        # Sem candidatura nenhuma nunca: nao varrer o canal a cada
+        # boot. Marca a ultima checagem sem resultado por 6h.
+        marca = STATE / "recrutamento-restore-check.json"
+        try:
+            ultimo = int(json.loads(marca.read_text(
+                encoding="utf-8")).get("em") or 0)
+        except Exception:
+            ultimo = 0
+        if int(time.time()) - ultimo < 6 * 3600:
+            return {"ok": True, "restaurado": False,
+                    "motivo": "recrutamento checado recentemente",
+                    "contas": locais}
     if not faltando:
         return {"ok": True, "restaurado": False, "motivo": "estado local",
                 "contas": locais}
@@ -450,7 +464,8 @@ def restaurar_se_preciso():
     restaurados = []
     ignorados = 0
     try:
-        for pacote in _baixar_backups():
+        limite = 300 if faltando == {"recrutamento"} else 1000
+        for pacote in _baixar_backups(limite_mensagens=limite):
             if not faltando:
                 break
             try:
@@ -473,6 +488,13 @@ def restaurar_se_preciso():
                     somente={arquivos_por_conta[chave] for chave in uteis})
             faltando -= uteis
             locais = contas_locais()
+        if not restaurados and faltando == {"recrutamento"}:
+            try:
+                STATE.mkdir(parents=True, exist_ok=True)
+                (STATE / "recrutamento-restore-check.json").write_text(
+                    json.dumps({"em": int(time.time())}), encoding="utf-8")
+            except Exception:
+                pass
         if restaurados:
             _restaurado_em = int(time.time())
             _ultimo_erro = ""

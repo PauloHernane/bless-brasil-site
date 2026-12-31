@@ -213,3 +213,41 @@ class Fase2SetagemTest(unittest.TestCase):
         with self.assertRaises(rec.ErroRecrutamento):
             rec.aprovar_setagem_cargo(c2["codigo"], "999", "Paulo")
         self.assertFalse(any(m == "PUT" for m, _, _ in self.chamadas))
+
+
+class BotaoCodigoSumidoTest(unittest.TestCase):
+    """Redeploy zerou o banco: botao antigo nao pode dar nao encontrado."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        rec.DB_PATH = Path(self.tmp.name) / "recrutamento.db"
+        rec.BOT_TOKEN = ""
+        rec.CANAL_STAFF = ""
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_botao_reconstroi_do_embed_e_decide(self):
+        interacao = {
+            "type": 3,
+            "data": {"custom_id": "bbr_recrutamento_aprovar:BBR-REC-7"},
+            "member": {"user": {"id": "222", "username": "staff"},
+                       "roles": ["1586021561431892039"],
+                       "permissions": "0"},
+            "message": {"embeds": [{
+                "description": "Código `BBR-REC-000007` • <@123456789>",
+                "fields": [
+                    {"name": "Nick", "value": "Dg_Games"},
+                    {"name": "Organização", "value": "BOPE"},
+                    {"name": "Status", "value": "pendente"}]}]}}
+        resp = rec.tratar_interacao(interacao)
+        self.assertIn("Aprovada", resp["data"]["content"])
+        self.assertIn("BBR-REC-000007", resp["data"]["content"])
+        hist = rec.historico_codigo("BBR-REC-000007")
+        self.assertEqual(hist["candidatura"]["nick"], "Dg_Games")
+        self.assertEqual([h["evento"] for h in hist["historico"]],
+                         ["recuperada_botao", "aprovado"])
+        # Contador nao repete o codigo recuperado.
+        nova = rec.criar_candidatura(
+            "PF", "Outro", {"p1": "Quero servir."}, avisar_staff=False)
+        self.assertEqual(nova["codigo"], "BBR-REC-000008")

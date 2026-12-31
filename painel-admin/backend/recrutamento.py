@@ -313,7 +313,7 @@ def historico_codigo(codigo):
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         eventos = con.execute(
             "SELECT codigo,evento,ator_id,ator_nome,detalhe,criado_em "
             "FROM recrutamento_historico WHERE codigo=? "
@@ -339,7 +339,7 @@ def decidir_candidatura(codigo, aprovar, ator_id, ator_nome, motivo="",
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         if row["status"] != "pendente":
             raise ErroRecrutamento(
                 f"candidatura ja esta {row['status']}", 409)
@@ -380,7 +380,7 @@ def vincular_discord(codigo, discord_user_id, ator_id, ator_nome,
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         con.execute(
             "UPDATE recrutamento_candidaturas SET discord_user_id=?,"
             "discord_nick=CASE WHEN ?<>'' THEN ? ELSE discord_nick END,"
@@ -480,7 +480,7 @@ def convocar_fase2(codigo, ator_id, ator_nome, cargo_nome="",
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         if row["status"] != "pendente":
             raise ErroRecrutamento(
                 f"candidatura ja esta {row['status']}", 409)
@@ -544,7 +544,7 @@ def decidir_fase2(codigo, aprovar, ator_id, ator_nome, motivo="",
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         fase2 = _buscar_fase2(con, codigo)
         if not fase2 or fase2["status"] != "aguardando_call":
             raise ErroRecrutamento(
@@ -863,7 +863,7 @@ def preparar_setagem_cargo(codigo, solicitado_por_id, solicitado_por_nome,
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         if row["status"] == "recusado":
             raise ErroRecrutamento(
                 "protecao: candidatura recusada nao recebe cargo", 409)
@@ -932,7 +932,7 @@ def aprovar_setagem_cargo(codigo, aprovado_por_id, aprovado_por_nome,
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         if row["status"] != "aprovado":
             raise ErroRecrutamento(
                 "protecao: candidatura nao aprovada nao recebe cargo", 409)
@@ -983,7 +983,7 @@ def recusar_setagem_cargo(codigo, recusado_por_id, recusado_por_nome,
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
             (codigo,)).fetchone()
         if not row:
-            raise ErroRecrutamento("codigo nao encontrado", 404)
+            raise ErroRecrutamento("codigo nao encontrado: confira o codigo BBR-REC-000000 ou peca nova candidatura", 404)
         setagem = _buscar_setagem(con, codigo)
         if not setagem or setagem["status"] != "aguardando_aprovacao_paulo":
             raise ErroRecrutamento(
@@ -1025,6 +1025,65 @@ def _eh_cargo_fase2(interacao, codigo):
                 and fase2["cargo_role_id"] in cargos)
 
 
+def _normalizar_codigo(bruto):
+    """Aceita BBR-REC-1 / bbr-rec-000001 e devolve BBR-REC-000001."""
+    m = re.search(r"BBR-REC-(\d{1,6})", str(bruto or "").upper())
+    return f"BBR-REC-{int(m.group(1)):06d}" if m else str(
+        bruto or "").strip().upper()
+
+
+def _reconstruir_da_mensagem(interacao, codigo):
+    """Botao antigo com banco zerado (redeploy Render): recria a
+    candidatura a partir do embed da propria mensagem do botao, em vez
+    de responder 'codigo nao encontrado'. So staff/Paulo chama isto
+    (ver tratar_interacao). Contador avanca para nao repetir codigo."""
+    m = re.fullmatch(r"BBR-REC-(\d{6})", codigo or "")
+    if not m:
+        return False
+    numero = int(m.group(1))
+    msg = interacao.get("message") or {}
+    campos = {}
+    descricao = ""
+    for embed in msg.get("embeds") or []:
+        descricao += str(embed.get("description") or "") + "\n"
+        for campo in embed.get("fields") or []:
+            campos[str(campo.get("name") or "").strip().lower()] = str(
+                campo.get("value") or "").strip()
+    nick = (campos.get("nick") or "Candidato")[:32]
+    org = (campos.get("organização") or campos.get("organizacao")
+           or "").strip().upper()
+    if org not in ORGANIZACOES:
+        org = "BOPE" if org == "BOPE" else org[:20] or "PREF"
+        if org not in ORGANIZACOES:
+            org = "PREF"
+    status = (campos.get("status") or "pendente").strip().lower()
+    if status not in ("pendente", "aprovado", "recusado"):
+        status = "pendente"
+    mencao = re.search(r"<@(\d{5,25})>", descricao)
+    discord_id = mencao.group(1) if mencao else ""
+    agora = _agora()
+    with _trava, _con() as con:
+        existe = con.execute(
+            "SELECT 1 FROM recrutamento_candidaturas WHERE codigo=?",
+            (codigo,)).fetchone()
+        if existe:
+            return False
+        con.execute(
+            "INSERT INTO recrutamento_candidaturas"
+            "(codigo,numero,organizacao,nick,discord_user_id,discord_nick,"
+            "respostas_json,status,criado_em,atualizado_em) "
+            "VALUES(?,?,?,?,?,?,?, ?,?,?)",
+            (codigo, numero, org, nick, discord_id, "",
+             json.dumps({"recuperada": "botao Discord apos redeploy"},
+                        ensure_ascii=False), status, agora, agora))
+        con.execute(
+            "UPDATE recrutamento_contador SET ultimo=MAX(ultimo,?) "
+            "WHERE id=1", (numero,))
+        _historico(con, codigo, "recuperada_botao", "", "sistema",
+                   "banco zerado no redeploy; recriada do embed do botao")
+        con.commit()
+    return True
+
 def tratar_interacao(interacao):
     """Botoes Discord. Retorna None para outros sistemas."""
     custom = str((interacao.get("data") or {}).get("custom_id", ""))
@@ -1042,10 +1101,18 @@ def tratar_interacao(interacao):
         return None
     if interacao.get("type") != 3:
         return _resposta("⚠️ Interação de recrutamento não reconhecida.")
-    codigo = custom.split(":", 1)[1].strip().upper()
+    codigo = _normalizar_codigo(custom.split(":", 1)[1])
     user = ((interacao.get("member") or {}).get("user")
             or interacao.get("user") or {})
     nome = user.get("global_name") or user.get("username") or user.get("id")
+    # Codigo sumiu do banco (disco efemero/redeploy): staff/Paulo
+    # recria do embed do botao antes de decidir; nunca "nao encontrado"
+    # para botao legitimo ja postado.
+    if _eh_staff(interacao) or str(user.get("id", "")) == OWNER_ID:
+        try:
+            _reconstruir_da_mensagem(interacao, codigo)
+        except Exception:
+            pass
     # Setagem: somente Paulo confere/aprova/recusa. Nada automatico.
     if custom.startswith(("bbr_recrutamento_setar_aprovar:",
                           "bbr_recrutamento_setar_recusar:")):
