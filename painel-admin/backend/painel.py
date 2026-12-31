@@ -441,6 +441,9 @@ CATEGORIAS = [
     {"id": "monitor", "nome": "Monitoração Geral", "icone": "📡",
      "descricao": "Cidade, APK, Discord, sites, servidores Brasília/RJ, "
                   "doações, diamantes, processos, contas e alertas."},
+    {"id": "apk", "nome": "APK / Construção", "icone": "📱",
+     "descricao": "Versao oficial, erros, pipeline de construcao/correcao "
+                  "e preparador de atualizacao do APK com aprovacao."},
     {"id": "visao", "nome": "Visao Geral", "icone": "🏙️",
      "descricao": "Players online, servidor, cidade e acontecimentos ao vivo."},
     {"id": "jogadores", "nome": "Jogadores Online", "icone": "👥",

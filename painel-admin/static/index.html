@@ -229,6 +229,7 @@ function tabelaJogadores(comAcoes){comAcoes=comAcoes&&pode('cidade.acoes');
 }
 function render(){
   if(ABA==='monitor'){$('conteudo').innerHTML=renderMonitor();return}
+  if(ABA==='apk'){$('conteudo').innerHTML=renderApk();return}
   if(ABA==='administracao'){$('conteudo').innerHTML=renderAdmin();return}
   if(ABA==='liberacao'){$('conteudo').innerHTML=renderLiberacao();return}
   const s=D.servidor,r=D.recursos||{},q=D.sqlite||{};
@@ -637,6 +638,77 @@ function renderMonitor(){
     </div>`;
   }
   return h;
+}
+const URL_UPDATE_APK='https://paulohernane.github.io/bless-brasil-site/update.json';
+let UPDATE_ATUAL=null;
+async function apkCarregarUpdate(){
+  try{const r=await fetch(URL_UPDATE_APK);UPDATE_ATUAL=await r.json();
+    const vc=$('apk-version-code'),vn=$('apk-version-name'),nt=$('apk-notas'),md=$('apk-obrigatoria');
+    if(vc&&UPDATE_ATUAL.versionCode)vc.value=Number(UPDATE_ATUAL.versionCode)+1;
+    if(vn&&UPDATE_ATUAL.versionName)vn.value=UPDATE_ATUAL.versionName;
+    if(nt&&UPDATE_ATUAL.notes)nt.value=UPDATE_ATUAL.notes;
+    if(md)md.checked=!!UPDATE_ATUAL.mandatory;
+    aviso('✅ update.json oficial carregado (código '+(UPDATE_ATUAL.versionCode??'—')+')');
+  }catch(e){aviso('⚠️ Não consegui ler o update.json oficial: '+e.message)}
+}
+function apkGerarUpdate(){
+  const base=UPDATE_ATUAL||{};
+  const novo={...base,
+    versionCode:Number($('apk-version-code').value||0),
+    versionName:$('apk-version-name').value.trim(),
+    mandatory:$('apk-obrigatoria').checked,
+    notes:$('apk-notas').value.trim()};
+  if(!novo.versionCode||!novo.versionName){aviso('⚠️ Preencha código e nome da versão.');return}
+  if(base.versionCode&&novo.versionCode<=Number(base.versionCode)){
+    aviso('⚠️ O código novo precisa ser maior que o oficial ('+base.versionCode+').');return}
+  $('apk-json').textContent=JSON.stringify(novo,null,2);
+  aviso('🧪 Rascunho gerado. Nada foi publicado: confira e aprove antes.');
+}
+function apkBaixarJson(){
+  const txt=$('apk-json').textContent.trim();
+  if(!txt){aviso('⚠️ Gere o rascunho primeiro.');return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));
+  a.download='update.json';a.click();URL.revokeObjectURL(a.href);
+}
+function renderApk(){
+  const apk=(MON&&MON.apk)||{erros:{ultimas_24h:'—',ultimos_7d:'—',recentes:[]}};
+  return `<h2>📱 APK / Construção e Atualização</h2>
+  <p class="mut">Área privada da administração. Construir, corrigir e publicar
+  o APK passa por aprovação: nada sobe sozinho para os jogadores.</p>
+  <div class="grid">
+    <div class="card"><div class="num">${esc(apk.versao_oficial??'—')}</div>
+      versão oficial · código ${esc(apk.version_code??'—')}<br>
+      <span class="mut">cache v${esc(apk.cache_versao??'—')} · dados v${esc(apk.dados_versao??'—')}</span></div>
+    <div class="card"><div class="num">${apk.erros.ultimas_24h}</div>
+      erros de APK nas últimas 24h · ${apk.erros.ultimos_7d} em 7 dias</div>
+    <div class="card"><h3>🔗 Arquivos oficiais</h3>
+      <p><a href="${URL_UPDATE_APK}" target="_blank" rel="noopener">update.json oficial</a><br>
+      <a href="https://github.com/PauloHernane/bless-brasil-site/releases" target="_blank" rel="noopener">Releases do APK no GitHub</a></p>
+      <p class="mut">${esc(apk.detalhe||'')}</p></div>
+  </div>
+  <div class="card"><h3>🛠️ Pipeline de construção e correção</h3>
+    <p>1️⃣ <b>Construir:</b> Android Studio + SDK + Gradle compilam o APK de teste.</p>
+    <p>2️⃣ <b>Corrigir:</b> erros recentes abaixo e a fila de manutenção apontam o que arrumar.</p>
+    <p>3️⃣ <b>Testar:</b> o fundador entra na cidade com a versão de teste e confirma.</p>
+    <p>4️⃣ <b>Promover:</b> só depois do teste a versão vira oficial no update.json,
+    com rollback preparado.</p>
+    ${(apk.erros.recentes||[]).map(e=>`<p>⚠️ ${esc(e.aparelho)} · Android ${esc(e.android)}<br>
+      <span class="mut">${esc(e.causa)} · ${quando(e.quando)}</span></p>`).join('')||
+      '<p class="mut">Sem erros recentes registrados.</p>'}</div>
+  <div class="card"><h3>🧪 Preparador de atualização (rascunho)</h3>
+    <p class="mut">Carregue o update.json oficial, ajuste a próxima versão e gere o
+    rascunho para conferir. Publicar continua sendo um passo separado, com aprovação.</p>
+    <button class="acao sec" onclick="apkCarregarUpdate()">↻ Carregar update.json oficial</button>
+    <div class="linha">
+      <input id="apk-version-code" type="number" placeholder="Código da nova versão (ex.: 115)">
+      <input id="apk-version-name" placeholder="Nome da versão (ex.: build_1.0.10)">
+    </div>
+    <div class="linha"><input id="apk-notas" placeholder="Notas da atualização para os jogadores"></div>
+    <label><input id="apk-obrigatoria" type="checkbox"> Atualização obrigatória</label><br>
+    <button class="acao" onclick="apkGerarUpdate()">Gerar rascunho</button>
+    <button class="acao sec" onclick="apkBaixarJson()">⬇️ Baixar update.json do rascunho</button>
+    <pre id="apk-json"></pre></div>`;
 }
 function renderAdmin(){
   if(!pode('admin.gerenciar')&&!pode('admin.aprovar'))return '<div class="card">🔒 Somente a administração alta gerencia administradores.</div>';
