@@ -112,27 +112,8 @@ footer{color:var(--mut);text-align:center;padding:28px}
   </section>
 
   <section id="deslogado" class="grid">
-    <form class="card" id="form-cadastro">
-      <h2>Criar conta</h2>
-      <label for="cad-nick">Nick no jogo</label>
-      <input id="cad-nick" autocomplete="username" maxlength="24" required placeholder="Ex.: Dg_Games">
-      <label for="cad-email">Email</label>
-      <input id="cad-email" type="email" autocomplete="email" required placeholder="voce@email.com">
-      <label for="cad-servidor">Servidor principal</label>
-      <select id="cad-servidor">
-        <option value="brasilia">Brasília — SA-MP</option>
-        <option value="rj">RJ — jogo próprio / Render</option>
-      </select>
-      <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
-      <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      <label for="cad-codigo-discord">Código do Discord (se recebeu no privado)</label>
-      <input id="cad-codigo-discord" autocomplete="one-time-code" maxlength="20" placeholder="Ex.: ABCD-1234 — vincula Discord, site e jogo">
-      <button type="submit">Criar minha conta</button>
-      <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular. A conta entra em backup criptografado automático e a sessão fica salva por 30 dias neste aparelho.</p>
-    </form>
-
     <form class="card" id="form-login">
-      <h2>Entrar</h2>
+      <h2>Entrar — já tenho conta</h2>
       <label for="login-id">Email ou nick</label>
       <input id="login-id" autocomplete="username" required>
       <label for="login-senha">Senha</label>
@@ -148,6 +129,25 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <input id="rec-nova" type="password" autocomplete="new-password" minlength="6" maxlength="128">
       <button type="button" class="alt" id="btn-recuperar">Redefinir com código</button>
       <button type="button" class="alt" id="btn-solicitar">Solicitar ajuda da staff</button>
+    </form>
+
+    <form class="card" id="form-cadastro">
+      <h2>Criar conta — ainda não tenho</h2>
+      <label for="cad-nick">Nick no jogo</label>
+      <input id="cad-nick" autocomplete="username" maxlength="24" required placeholder="Ex.: Dg_Games">
+      <label for="cad-email">Email</label>
+      <input id="cad-email" type="email" autocomplete="email" required placeholder="voce@email.com">
+      <label for="cad-servidor">Servidor principal</label>
+      <select id="cad-servidor">
+        <option value="brasilia">Brasília — SA-MP</option>
+        <option value="rj">RJ — jogo próprio / Render</option>
+      </select>
+      <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
+      <input id="cad-senha" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+      <label for="cad-codigo-discord">Código do Discord (se recebeu no privado)</label>
+      <input id="cad-codigo-discord" autocomplete="one-time-code" maxlength="20" placeholder="Ex.: ABCD-1234 — vincula Discord, site e jogo">
+      <button type="submit">Criar minha conta</button>
+      <p class="sub">Ao criar, você recebe códigos de recuperação. Guarde fora do celular. A conta entra em backup criptografado automático e a sessão fica salva por 30 dias neste aparelho.</p>
     </form>
   </section>
 
