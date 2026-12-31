@@ -954,7 +954,14 @@ class Handler(BaseHTTPRequestHandler):
                     contas_jogador.migracao_codigos_expostos_aplicada())
             except Exception:
                 codigos_expostos_invalidados = False
+            try:
+                import aprovacoes as _apr_health
+                aprovacoes_piloto = _apr_health.estado_piloto()
+            except Exception:
+                aprovacoes_piloto = {"existe": False, "publicado": False,
+                                     "status": "", "erro": "import"}
             return self.responder(200, {
+                "aprovacoes_piloto": aprovacoes_piloto,
                 "codigos_expostos_invalidados":
                     codigos_expostos_invalidados,
                 "conta_codigos_clicaveis": True,
@@ -3206,32 +3213,6 @@ if __name__ == "__main__":
             except Exception as exc:
                 print(f"AVISO: comandos de doacoes nao registrados: "
                       f"{type(exc).__name__}", flush=True)
-            # Piloto de aprovacoes por cargo: um assunto de teste sem
-            # efeito real no canal privado do Paulo, uma vez so
-            # (idempotente entre deploys). Backup sincrono logo apos
-            # publicar para o registro sobreviver a um deploy.
-            def _tentar_piloto(tentativa=1):
-                try:
-                    import aprovacoes
-                    _piloto, _piloto_novo = aprovacoes.garantir_piloto()
-                    if _piloto:
-                        print(f"[aprovacoes] piloto {_piloto['codigo']} "
-                              f"status={_piloto['status']} "
-                              f"novo={_piloto_novo}", flush=True)
-                        if _piloto_novo:
-                            import persistencia
-                            persistencia.backup_sincrono(
-                                "aprovacoes-piloto")
-                except Exception as exc:
-                    print(f"AVISO: piloto de aprovacoes nao iniciou: "
-                          f"{type(exc).__name__} "
-                          f"(tentativa {tentativa})", flush=True)
-                    if tentativa < 3:
-                        threading.Timer(
-                            120, _tentar_piloto,
-                            args=(tentativa + 1,)).start()
-
-            _tentar_piloto()
             discord_painel.iniciar_agendador_recrutamento()
             discord_painel.iniciar_sincronizacao_tickets_jogo()
             discord_painel.iniciar_sincronizacao_ponto_jogo()
@@ -3281,6 +3262,38 @@ if __name__ == "__main__":
             print(f"AVISO: agendador de recrutamento nao iniciou: "
                   f"{type(exc).__name__}", flush=True)
 
+    # Piloto de aprovacoes por cargo em thread propria, sem esperar
+    # as sincronizacoes de subida: um assunto de teste sem efeito
+    # real no canal privado do Paulo, uma vez so (idempotente entre
+    # deploys). Backup sincrono logo apos publicar para o registro
+    # sobreviver a um deploy.
+    def _tentar_piloto(tentativa=1):
+        time.sleep(8 if tentativa == 1 else 60)
+        try:
+            import aprovacoes
+            _piloto, _piloto_novo = aprovacoes.garantir_piloto()
+            aprovacoes._piloto_erro = ""
+            if _piloto:
+                print(f"[aprovacoes] piloto {_piloto['codigo']} "
+                      f"status={_piloto['status']} "
+                      f"novo={_piloto_novo}", flush=True)
+                if _piloto_novo:
+                    import persistencia
+                    persistencia.backup_sincrono("aprovacoes-piloto")
+        except Exception as exc:
+            try:
+                import aprovacoes
+                aprovacoes._piloto_erro = type(exc).__name__
+            except Exception:
+                pass
+            print(f"AVISO: piloto de aprovacoes nao iniciou: "
+                  f"{type(exc).__name__} (tentativa {tentativa})",
+                  flush=True)
+            if tentativa < 5:
+                _tentar_piloto(tentativa + 1)
+
+    threading.Thread(target=_tentar_piloto, daemon=True,
+                     name="aprovacoes-piloto").start()
     threading.Thread(target=iniciar_background, daemon=True,
                      name="background").start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

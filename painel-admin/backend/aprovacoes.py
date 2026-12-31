@@ -47,6 +47,7 @@ PILOTO_GUILD_ID = os.environ.get(
     "APROVACOES_PILOTO_GUILD_ID", "1585410202503741553")
 ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _trava = threading.Lock()
+_trava_piloto = threading.Lock()
 _EFEITOS = {}
 
 
@@ -559,6 +560,11 @@ def garantir_piloto(rest=None):
     """
     if os.environ.get("APROVACOES_PILOTO", "1") == "0":
         return None, False
+    with _trava_piloto:
+        return _garantir_piloto(rest)
+
+
+def _garantir_piloto(rest=None):
     with _con() as con:
         row = con.execute(
             "SELECT * FROM aprovacoes_assuntos WHERE tipo='piloto_teste' "
@@ -595,3 +601,24 @@ def garantir_piloto(rest=None):
         cargos_nomes="Somente o Paulo (fundador) — piloto",
         prazo_horas=168)
     return publicar(assunto["codigo"], rest=rest), True
+
+
+_piloto_erro = ""
+
+
+def estado_piloto():
+    """Estado do piloto para o /health (sem codigo nem dados pessoais)."""
+    try:
+        with _con() as con:
+            row = con.execute(
+                "SELECT status,mensagem_id FROM aprovacoes_assuntos "
+                "WHERE tipo='piloto_teste' ORDER BY criado_em "
+                "LIMIT 1").fetchone()
+        if not row:
+            return {"existe": False, "publicado": False,
+                    "status": "", "erro": _piloto_erro}
+        return {"existe": True, "publicado": bool(row["mensagem_id"]),
+                "status": row["status"], "erro": _piloto_erro}
+    except Exception as exc:
+        return {"existe": False, "publicado": False, "status": "",
+                "erro": type(exc).__name__}
