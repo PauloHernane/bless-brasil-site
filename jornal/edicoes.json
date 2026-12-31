@@ -37,10 +37,19 @@
         "materias_da_cidade": "https://discord.com/channels/1585410202503741553/1586965232595767357/1588195218841280653",
         "divulgacao_recrutamento": "https://discord.com/channels/1585410202503741553/1587483603292528640/1588195227909361735"
       }
+    },
+    {
+      "data": "2026-12-31",
+      "discord": null,
+      "numero": 4,
+      "protocolo": "BBR-NEWS-0003",
+      "tipo": "bless-news",
+      "titulo": "Beta do launcher Bless Brasil: atualização direta e personagem",
+      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0003.html"
     }
   ],
   "jornal": "JORNAL BLESS BRASIL / BLESS NEWS",
-  "proxima_edicao": 4,
+  "proxima_edicao": 5,
   "regra": "Cada informação ou atualização publicada recebe a próxima edição sequencial, a partir da Edição Nº 1, e fica registrada neste arquivo.",
-  "ultima_edicao": 3
+  "ultima_edicao": 4
 }
