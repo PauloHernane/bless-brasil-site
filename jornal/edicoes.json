@@ -40,12 +40,17 @@
     },
     {
       "data": "2026-12-31",
-      "discord": null,
+      "discord": "https://discord.com/channels/1585410202503741553/1587654161531539588/1588234638046793820",
       "numero": 4,
       "protocolo": "BBR-NEWS-0003",
       "tipo": "bless-news",
       "titulo": "Beta do launcher Bless Brasil: atualização direta e personagem",
-      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0003.html"
+      "url": "https://paulohernane.github.io/bless-brasil-site/jornal/bbr-news-0003.html",
+      "discord_publicacoes": {
+        "avisos": "https://discord.com/channels/1585410202503741553/1586112961993515189/1588234630878859389",
+        "jornal_news": "https://discord.com/channels/1585410202503741553/1587654161531539588/1588234638046793820",
+        "divulgacao_recrutamento": "https://discord.com/channels/1585410202503741553/1587483603292528640/1588234647438106655"
+      }
     }
   ],
   "jornal": "JORNAL BLESS BRASIL / BLESS NEWS",
