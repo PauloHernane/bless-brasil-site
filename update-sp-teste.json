@@ -1,13 +1,13 @@
 {
   "app": "Bless Brasil",
   "packageName": "com.bless.cidade",
-  "versionCode": 226,
-  "versionName": "sp-teste-26",
-  "fileName": "Bless-Brasil-sp-teste-v226.apk",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1VTJYxadI1eSQbVCjpjCtD5eF8TQKxUwe&export=download&confirm=t",
-  "fileUrl": "https://drive.usercontent.google.com/download?id=1VTJYxadI1eSQbVCjpjCtD5eF8TQKxUwe&export=download&confirm=t",
+  "versionCode": 227,
+  "versionName": "sp-teste-27",
+  "fileName": "Bless-Brasil-sp-teste-v227.apk",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1FCTeWhj9iOV5cIER3TRtVNADL3U4K9s-&export=download&confirm=t",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1FCTeWhj9iOV5cIER3TRtVNADL3U4K9s-&export=download&confirm=t",
   "apkSize": 41988427,
-  "apkSha256": "f936ec4090b7f0ab3a90b040300b5ffe26fa58f711808d5f6433a2ead88db0a4",
+  "apkSha256": "e441c6b46a33101be0c6e5242ebe29943c132d7aaac333e7a2046c1d438e50bd",
   "mandatory": false,
-  "notes": "Varredura APK e protocolos: bancos de textura ausentes pulados, autologin so no login, essenciais completos. Atualiza direto, sem apagar cache/dados."
+  "notes": "Correcao queda ao entrar (modelo de objeto sem dados no cache nao derruba mais) e graficos otimizados por aparelho. Atualiza direto, sem apagar cache/dados."
 }
