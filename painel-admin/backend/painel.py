@@ -931,6 +931,10 @@ class Handler(BaseHTTPRequestHandler):
                 "cartorio_documentacao_completa": True,
                 "cartorio_protocolo_prefeito": True,
                 "cartorio_lista_privada": True,
+                "cartorio_puxar_admin": True,
+                "cartorio_ficha_lider": True,
+                "cartorio_lista_vinculados": True,
+                "cartorio_fundador_excecao": True,
                 "cartorio_conta_phone_site": True,
                 "ia_hub": True, "comando_conecte": "/conecte",
                 "ia_hub_token_configurado": bool(os.environ.get("BLESS_IA_HUB_TOKEN")),
@@ -1460,6 +1464,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(
                 200, cartorio_justica.lista_privada(),
                 extras={"Cache-Control": "no-store"})
+        if rota in ("/api/cartorio/puxar", "/api/cartorio/vinculados"):
+            # Admin puxa documentos/ficha completa do player ou líder e
+            # a lista de vinculados. Fundador é exceção (só ele mesmo).
+            if not self._pode(s, "contas.ver"):
+                return self.responder(403, {"erro": "sem permissao"})
+            import documentos_admin
+            qs = parse_qs(urlparse(self.path).query)
+            quem = s.get("nome") or s.get("usuario") or s.get("papel")
+            try:
+                if rota == "/api/cartorio/puxar":
+                    resultado = documentos_admin.puxar(
+                        (qs.get("nick") or [""])[0], quem, s.get("papel"))
+                else:
+                    resultado = documentos_admin.lista_vinculados(
+                        quem, s.get("papel"),
+                        busca=(qs.get("busca") or [""])[0])
+                    resultado["auditoria"] = documentos_admin.auditoria(30)
+            except documentos_admin.ErroDocumentos as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            return self.responder(
+                200, resultado, extras={"Cache-Control": "no-store"})
         if rota == "/api/recrutamento/candidaturas":
             if not self._pode(s, "recrutamento.gerenciar"):
                 return self.responder(403, {"erro": "sem permissao"})
