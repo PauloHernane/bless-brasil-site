@@ -1814,20 +1814,137 @@ ORGS_FORMULARIO = {
     "bombeiros": "Bombeiros", "cbmdf": "Bombeiros",
 }
 
-def _perguntas_formulario(org_nome):
+# Nivel 3 = organizacoes legais; Nivel 2 = gangues, mafias e faccoes.
+ORG_NIVEL_FORMULARIO = {
+    "prefeitura": 3, "policia-federal": 3, "exercito": 3,
+    "hospital": 3, "bless-news": 3, "policia-penal": 3, "smt": 3,
+    "pmm": 3, "linhas-aereas": 3, "mecanica": 3, "pcdf": 3,
+    "policia-civil": 3, "prf": 3, "policia-rodoviaria-federal": 3,
+    "bope": 3, "bombeiros": 3, "cbmdf": 3,
+    "roxos": 2, "verdes": 2, "mafia-colina": 2, "mafia-litoral": 2,
+}
+ORG_SLUG_CANONICO = {
+    "policia-civil": "pcdf", "policia-rodoviaria-federal": "prf",
+    "cbmdf": "bombeiros",
+}
+# Tres perguntas proprias de cada organizacao/faccao, alem das comuns.
+PERGUNTAS_ESPECIFICAS_FORMULARIO = {
+    "prefeitura": (
+        "Como você atenderia um cidadão pedindo documento, empresa ou alvará?",
+        "O que faz se descobrir corrupção ou favorecimento dentro da Prefeitura?",
+        "Cite 3 serviços da Prefeitura e como organizaria a fila de atendimento."),
+    "policia-federal": (
+        "Como conduziria uma investigação federal sem vazar informação?",
+        "O que é abordagem, busca e apreensão dentro do RP?",
+        "Se um suspeito fugir para outra cidade, como você registra e continua o caso?"),
+    "exercito": (
+        "Explique hierarquia, continência e obediência no Exército Brasileiro.",
+        "Como você guarda um quartel, comboio ou área militar em operação?",
+        "O que faz se receber ordem de um superior que quebra as regras da cidade?"),
+    "hospital": (
+        "Como você atende um ferido grave que chega desacordado ao hospital?",
+        "Explique triagem: quem você atende primeiro num acidente com vários feridos?",
+        "O que nunca pode fazer com prontuário e informação de paciente?"),
+    "bless-news": (
+        "Como você confirma uma notícia antes de publicar no Bless News?",
+        "Escreva uma manchete curta sobre um acidente na cidade, sem inventar fato.",
+        "O que faz se uma fonte pedir para esconder o nome dela?"),
+    "policia-penal": (
+        "Como você faz a revista e a entrada de um preso na unidade prisional?",
+        "O que faz se encontrar objeto proibido numa cela?",
+        "Como mantém a ordem numa rebelião sem abuso de força?"),
+    "smt": (
+        "Como você aborda um motorista que furou o sinal e fugiu?",
+        "Explique multa, guincho e apreensão de veículo no RP.",
+        "Como organiza o trânsito num acidente fechando uma avenida?"),
+    "pmm": (
+        "Como é uma abordagem policial segura a um suspeito armado?",
+        "Explique código Q: cite 3 códigos e o significado de cada um.",
+        "O que faz se um colega usar força além do necessário numa ocorrência?"),
+    "linhas-aereas": (
+        "Como você atende passageiro atrasado, com bagagem perdida ou voo cancelado?",
+        "Explique check-in, embarque e segurança antes da decolagem.",
+        "O que faz se um passageiro causar confusão dentro da aeronave?"),
+    "mecanica": (
+        "Como você passa orçamento de reparo sem cobrar valor escondido?",
+        "Explique a diferença entre reparo, revisão, pintura e preparação do veículo.",
+        "O que faz se o cliente não tiver dinheiro para pagar o serviço pronto?"),
+    "pcdf": (
+        "Como você preserva uma cena de crime e coleta provas?",
+        "Explique inquérito, depoimento e mandado dentro do RP.",
+        "Como interroga um suspeito sem forçar confissão?"),
+    "prf": (
+        "Como você faz uma blitz segura numa rodovia movimentada?",
+        "O que faz ao encontrar veículo roubado ou carga ilegal na abordagem?",
+        "Como registra acidente com vítima e libera a pista com segurança?"),
+    "bope": (
+        "Quando o BOPE deve ser chamado em vez da polícia comum?",
+        "Explique negociação, cerco e entrada tática numa operação.",
+        "Como você protege refém e morador durante uma incursão?"),
+    "bombeiros": (
+        "Como você age ao chegar num incêndio com vítima dentro do prédio?",
+        "Explique resgate em acidente de carro com pessoa presa nas ferragens.",
+        "Quais equipamentos você confere antes de sair para uma ocorrência?"),
+    "roxos": (
+        "Por que quer entrar nos Roxos e o que sabe do território deles?",
+        "Como você respeita hierarquia, cor e regra interna da facção?",
+        "O que faz se outra facção invadir o morro dos Roxos?"),
+    "verdes": (
+        "Por que quer entrar nos Verdes e o que sabe do território deles?",
+        "Como você respeita hierarquia, cor e regra interna da facção?",
+        "O que faz se outra facção invadir o morro dos Verdes?"),
+    "mafia-colina": (
+        "Por que quer entrar na Máfia da Colina e o que sabe dela?",
+        "Como você mantém sigilo de reunião, rota e nome de membro?",
+        "O que faz se a polícia apertar o território da Colina?"),
+    "mafia-litoral": (
+        "Por que quer entrar na Máfia do Litoral e o que sabe dela?",
+        "Como você mantém sigilo de reunião, rota e nome de membro?",
+        "O que faz se a polícia apertar o território do Litoral?"),
+}
+
+def _identificacao_formulario(slug, org_nome, protocolo=None, autor_id=None):
+    nivel = ORG_NIVEL_FORMULARIO.get(slug)
+    tipo = ("Organizações" if nivel == 3 else
+            "Gangues, máfias e facções" if nivel == 2 else "Organização")
+    linhas = [
+        "🪪 **IDENTIFICAÇÃO DA ORGANIZAÇÃO**",
+        f"• Organização/facção: **{org_nome}**",
+        f"• Nível: **{nivel} — {tipo}**" if nivel else "• Nível: **a confirmar**",
+        f"• Código do formulário: `{slug}`",
+    ]
+    if protocolo:
+        linhas.append(f"• Protocolo: **{protocolo}**")
+    if autor_id:
+        linhas.append(f"• Candidato: <@{autor_id}>")
+    return "\n".join(linhas)
+
+def _perguntas_formulario(org_nome, slug=None, protocolo=None, autor_id=None):
+    slug = str(slug or "").strip().lower()
+    canonico = ORG_SLUG_CANONICO.get(slug, slug)
+    especificas = PERGUNTAS_ESPECIFICAS_FORMULARIO.get(canonico, (
+        f"Cite 2 regras internas de {org_nome} e por que existem.",
+        f"Como você representaria {org_nome} diante da cidade?",
+        f"Qual função você quer exercer em {org_nome} e por quê?"))
+    identificacao = (_identificacao_formulario(slug, org_nome, protocolo,
+                                               autor_id) + "\n"
+                     if slug else "")
     return (
         f"📝 **FORMULÁRIO DE RECRUTAMENTO — {org_nome.upper()}**\n"
-        "Responda tudo aqui, numerado:\n"
-        "1️⃣ Nome comum do personagem e idade no RP:\n"
-        "2️⃣ Idade real e horário que joga:\n"
-        "3️⃣ O que é RP? Explique com suas palavras:\n"
-        "4️⃣ O que é código Q? Cite 3 códigos Q e o significado:\n"
-        "5️⃣ Cite 3 leis RP da cidade e o que acontece se quebrar:\n"
-        f"6️⃣ Cite 2 leis internas de {org_nome} e por que existem:\n"
-        "7️⃣ O que você faz se um líder der ordem contra as leis RP?\n"
-        "8️⃣ Por que quer entrar nesta organização?\n"
+        + identificacao
+        + "Responda tudo aqui, numerado. Não envie senha, código, CPF "
+          "nem dado pessoal real:\n"
+        "1️⃣ Nome comum do personagem, idade no RP e horário que joga:\n"
+        "2️⃣ O que é RP? Explique com suas palavras:\n"
+        "3️⃣ Cite 3 leis RP da cidade e o que acontece se quebrar:\n"
+        "4️⃣ O que você faz se um líder der ordem contra as leis RP?\n"
+        f"5️⃣ {especificas[0]}\n"
+        f"6️⃣ {especificas[1]}\n"
+        f"7️⃣ {especificas[2]}\n"
+        f"8️⃣ Por que quer entrar em {org_nome} e o que traz para a equipe?\n"
         "⚖️ Só o **líder**, o **vice-líder** e o **admin líder do "
-        "servidor** aprovam ou reprovam.\nCriador: Dggames")
+        "servidor** aprovam ou reprovam. Nenhum cargo é setado automático.\n"
+        "Criador: Dggames")
 
 def processar_formulario(dados):
     custom = str((dados.get("data") or {}).get("custom_id") or "")
@@ -1850,7 +1967,8 @@ def processar_formulario(dados):
             canal = _rest("POST", f"/guilds/{guild_id}/channels", {
                 "name": f"form-{slug}-{nome_player}", "type": 0,
                 "parent_id": categoria.get("id") if categoria else None,
-                "topic": f"Formulario {org_nome} - {protocolo}",
+                "topic": (f"Formulario {org_nome} Nivel "
+                          f"{ORG_NIVEL_FORMULARIO.get(slug, '?')} - {protocolo}"),
                 "permission_overwrites": [
                     {"id": guild_id, "type": 0, "deny": str(1 << 10)},
                     {"id": str(autor.get("id")), "type": 1,
@@ -1858,7 +1976,8 @@ def processar_formulario(dados):
             _rest("POST", f"/channels/{canal['id']}/messages", {
                 "content": (f"@here <@{autor.get('id')}> Protocolo "
                             f"**{protocolo}**\n"
-                            + _perguntas_formulario(org_nome)),
+                            + _perguntas_formulario(org_nome, slug, protocolo,
+                                            autor.get("id"))),
                 "allowed_mentions": {"parse": ["everyone"],
                                      "users": [str(autor.get('id'))]},
                 "components": [{"type": 1, "components": [
