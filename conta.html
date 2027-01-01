@@ -76,6 +76,8 @@ button.danger{background:rgba(251,113,133,.18);color:#ffd7dd;border-color:rgba(2
 .codigo.clicavel.copiado .codigo-dica{color:#99f6e4}
 footer{color:var(--mut);text-align:center;padding:28px}
 .aviso{border-left:4px solid var(--gold);padding-left:13px;color:var(--mut);line-height:1.55}
+#btn-solicitar{display:block;width:100%;font-size:17px;padding:15px 18px;margin-top:12px}
+.ajuda-nota{margin:8px 0 0;color:var(--mut);line-height:1.45;font-size:14px}
 @media(max-width:760px){
  nav{order:3;width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
  nav::-webkit-scrollbar{display:none}
@@ -125,6 +127,8 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <label for="login-senha">Senha</label>
       <input id="login-senha" type="password" autocomplete="current-password" required>
       <button type="submit">Entrar na conta</button>
+      <button type="button" class="alt" id="btn-solicitar">🆘 Solicitar ajuda da staff</button>
+      <p class="ajuda-nota">Sem conseguir entrar? Preencha <b>Email ou nick</b> acima e toque no botão para enviar o pedido à staff. Fundador: use o nick <b>Dg_Games</b>; o código chega só no seu canal privado do Discord.</p>
       <h3>Esqueci a senha</h3>
       <p class="sub">Use um código de recuperação guardado no cadastro. Fundador: toque em Solicitar ajuda com o nick Dg_Games e o código novo chega só no seu canal privado do Discord.</p>
       <label for="rec-email">Email da conta</label>
@@ -134,7 +138,6 @@ footer{color:var(--mut);text-align:center;padding:28px}
       <label for="rec-nova">Nova senha (mínimo 6 caracteres)</label>
       <input id="rec-nova" type="password" autocomplete="new-password" minlength="6" maxlength="128">
       <button type="button" class="alt" id="btn-recuperar">Redefinir com código</button>
-      <button type="button" class="alt" id="btn-solicitar">Solicitar ajuda da staff</button>
     </form>
 
     <form class="card" id="form-cadastro">
@@ -634,9 +637,14 @@ $("btn-recuperar").addEventListener("click",async()=>{
   }catch(err){mensagem(err.message,false)}
 });
 $("btn-solicitar").addEventListener("click",async()=>{
+  const identificador=($("login-id").value||$("rec-email").value).trim();
+  if(!identificador){
+    mensagem("Preencha Email ou nick acima e toque de novo em Solicitar ajuda da staff.",false);
+    $("login-id").focus();
+    return;
+  }
   try{
-    const dados=await api("/conta/recuperar/solicitar","POST",{
-      identificador:$("rec-email").value||$("login-id").value});
+    const dados=await api("/conta/recuperar/solicitar","POST",{identificador});
     mensagem(dados.mensagem);
   }catch(err){mensagem(err.message,false)}
 });
