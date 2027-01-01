@@ -267,6 +267,8 @@ def criar_candidatura(organizacao, nick, respostas, discord_user_id="",
     candidatura = _publico(row)
     if avisar_staff:
         candidatura["aviso_staff_enviado"] = avisar_staff_discord(candidatura)
+        candidatura["aviso_candidato_enviado"] = \
+            avisar_candidato_recebido_discord(candidatura)
     return candidatura
 
 
@@ -606,6 +608,11 @@ def payload_staff(candidatura):
                  "value": candidatura["organizacao"], "inline": True},
                 {"name": "Status", "value": candidatura["status"],
                  "inline": True},
+                {"name": "Documentação",
+                 "value": (f"{len(candidatura.get('respostas') or {})} "
+                           "respostas recebidas — ler completa no painel "
+                           "de recrutamento pelo código."),
+                 "inline": False},
             ])],
         "components": [{"type": 1, "components": [
             {"type": 2, "style": 3, "label": "✅ Aprovar",
@@ -673,6 +680,35 @@ def avisar_candidato_discord(candidatura):
                       {"recipient_id": user_id})
         _rest("POST", f"/channels/{canal['id']}/messages",
               payload_candidato(candidatura))
+        return True
+    except Exception:
+        return False
+
+
+def payload_candidato_recebido(candidatura):
+    texto = (
+        f"✅ Recebemos seu cadastro de recrutamento!\n"
+        f"Código: `{candidatura['codigo']}` • Organização/empresa: "
+        f"**{candidatura['organizacao']}** • Status: **pendente**\n\n"
+        "Condições: candidatar não garante cargo; a decisão final é do "
+        "fundador Paulo. Líder novo só é setado com 10 pessoas entrando "
+        "com ele (líder + 10 = 11), na ordem Discord → site → jogo. "
+        "Organização/empresa paga vale 30 dias (renovar até o dia 29). "
+        "Aprovado na fase 1, você é chamado para a fase 2 em call.\n\n"
+        "Guarde seu código. A equipe nunca pede senha nem dados pessoais.")
+    return {"embeds": [_embed("📝 Cadastro recebido — Bless Brasil", texto)],
+            "allowed_mentions": {"parse": []}}
+
+
+def avisar_candidato_recebido_discord(candidatura):
+    user_id = str(candidatura.get("discord_user_id") or "")
+    if not BOT_TOKEN or not user_id:
+        return False
+    try:
+        canal = _rest("POST", "/users/@me/channels",
+                      {"recipient_id": user_id})
+        _rest("POST", f"/channels/{canal['id']}/messages",
+              payload_candidato_recebido(candidatura))
         return True
     except Exception:
         return False

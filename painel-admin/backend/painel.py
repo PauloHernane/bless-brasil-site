@@ -1882,6 +1882,8 @@ class Handler(BaseHTTPRequestHandler):
                 "nick": candidatura["nick"], "status": "pendente",
                 "aviso_staff_enviado":
                     candidatura.get("aviso_staff_enviado", False),
+                "aviso_candidato_enviado":
+                    candidatura.get("aviso_candidato_enviado", False),
                 "discord_vinculado": bool(discord_user_id)},
                 extras=self._conta_cors())
         if rota == "/conta/rg/foto":
