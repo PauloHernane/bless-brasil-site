@@ -1,6 +1,6 @@
 {
-  "apkSha256": "e05070b0875b0be6e5918353618815c0c99dd7749d9e28bedb5b0ca19729ca86",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1dFKp0GpL4a5lWVL7MLwlAnYn78qJn6fD&export=download&confirm=t",
+  "apkSha256": "728ebbfb18379df0441736a0e498cb5b02da23ee4f93a95e77b7d51bd22bf579",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1zbCEhIn28n8es0pINI7zZBvA1Y39wAZY&export=download&confirm=t",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "6528c66a388ba406d043b4387377b0925650626e7c54de0e8b234811e5554c0b",
   "cacheFullSize": 929761368,
@@ -16,7 +16,7 @@
   "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
   "dataVersion": 4,
   "mandatory": false,
-  "notes": "Atualizacao Bless Brasil: botao JOGAR limpo, uma engrenagem so e sistemas organizados.",
-  "versionCode": 209,
-  "versionName": "sp-teste-9"
+  "notes": "Atualizacao Bless Brasil: APK em portugues, sistemas organizados e atualizacao dentro do APK.",
+  "versionCode": 214,
+  "versionName": "sp-teste-14"
 }
