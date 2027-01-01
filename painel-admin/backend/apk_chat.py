@@ -19,7 +19,7 @@ BASE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
 STATE.mkdir(parents=True, exist_ok=True)
 DB = STATE / "apk_chat.db"
-CANAL_ID = os.environ.get("DISCORD_APK_ERROS_CHANNEL_ID", "1586131476238569523")
+CANAL_ID = os.environ.get("DISCORD_APK_CANAL_ID", "1587450720288903290")
 _trava = threading.Lock()
 
 
