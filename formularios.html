@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recrutamento por Organização | Bless Brasil</title>
-<meta name="description" content="Formulários de recrutamento das 19 organizações do Bless Brasil (servidor Brasília). Envie pelo Discord de Organizações ou por ticket. Nunca informe senha ou dados pessoais.">
+<meta name="description" content="Formulários de recrutamento das 19 organizações e 5 empresas do Bless Brasil (servidor Brasília). Envie pelo Discord de Organizações ou por ticket. Nunca informe senha ou dados pessoais.">
 <style>
 :root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}
@@ -26,9 +26,9 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 </style></head><body><main>
 <div class="hero">
 <h1>📝 Recrutamento Bless Brasil</h1>
-<p>Servidor <b>Brasília</b> · Formulário por organização · 19 organizações</p>
-<p class="mut">Escolha sua organização e responda o formulário: ele vai direto para a equipe com <b>código BBR-REC</b> e botões de aprovar/recusar. Aprovado na fase 1, você é chamado para a <b>fase 2 em call de áudio</b> do cargo. Guarde seu código.</p>
-<p class="mut">👑 <b>Quer ser líder?</b> Novo líder — principalmente de organização comprada — só é setado com <b>mínimo de 10 pessoas entrando com ele</b> na organização. A ordem é <b>Discord → site → jogo</b>: primeiro o cargo e a equipe no Discord, depois o nome publicado no site e só então a setagem no jogo.</p>
+<p>Servidor <b>Brasília</b> · Formulário por organização ou empresa · 19 organizações e 5 empresas</p>
+<p class="mut">Escolha sua organização ou empresa e responda o formulário: ele vai direto para a equipe com <b>código BBR-REC</b> e botões de aprovar/recusar. Aprovado na fase 1, você é chamado para a <b>fase 2 em call de áudio</b> do cargo. Guarde seu código.</p>
+<p class="mut">👑 <b>Quer ser líder?</b> Novo líder — principalmente de organização ou empresa comprada — só é setado com <b>mínimo de 10 pessoas entrando com ele</b> na organização/empresa. A ordem é <b>Discord → site → jogo</b>: primeiro o cargo e a equipe no Discord, depois o nome publicado no site e só então a setagem no jogo.</p>
 <p class="mut">👑 <b>Organização paga:</b> líder + 10 pessoas = <b>11 no total</b>, validade de <b>30 dias</b>. Sem renovação no dia 29, todos são retirados no dia 30 nas primeiras horas; quem não renova não volta para a mesma organização nem pega outra por 7 dias, salvo a administração colocar no cargo. Preços oficiais e plano completo em <a style="color:#f5c542" href="organizacoes.html#organizacoes-pagas">Organizações pagas</a>; compra e renovação só com a administração/fundador.</p>
 <p><a class="btn" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
 <a class="btn alt" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>
@@ -37,15 +37,15 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 </div>
 
 <section class="card" id="organizacoes">
-<h2>Escolha sua organização</h2>
-<p class="mut">Toque em “Quero entrar” — o formulário já abre com a organização escolhida.</p>
+<h2>Escolha sua organização ou empresa</h2>
+<p class="mut">Toque em “Quero entrar” — o formulário já abre com a organização/empresa escolhida.</p>
 <div class="orgs" id="lista-orgs"></div>
 </section>
 
 <form class="card" id="form">
 <h2>Formulário de recrutamento</h2>
 <p class="aviso">🔐 <b>Nunca informe senha, CPF, endereço, telefone ou qualquer dado pessoal.</b> Só nick do jogo/Discord e respostas de roleplay. A equipe nunca pede senha.</p>
-<label>Organização ou facção</label><select id="org" required></select>
+<label>Organização, empresa ou facção</label><select id="org" required></select>
 <label>Seu nick no jogo</label><input id="nick" required maxlength="32" placeholder="Ex.: Dg_Games">
 <label>Seu nick no Discord (só nick)</label><input id="discord-nick" maxlength="60" placeholder="Ex.: dg_games">
 <p class="mut">Logado em <a style="color:#f5c542" href="conta.html">Minha conta</a> com Discord vinculado, o resultado e a call chegam no seu privado.</p>
@@ -94,7 +94,12 @@ const ORGS=[
 ["PCDF","🔎 PCDF Bless","Polícia Civil do DF"],
 ["PRF","🛣️ PRF Bless","Rodovias federais"],
 ["BOPE","💥 BOPE Bless","Operações especiais"],
-["CBMDF","🚒 Bombeiros Bless (CBMDF)","Resgate e incêndios"]];
+["CBMDF","🚒 Bombeiros Bless (CBMDF)","Resgate e incêndios"],
+["UBER","🚗 Uber Bless","Empresa de aplicativo · corridas"],
+["99","🚕 99 Bless","Empresa de aplicativo · corridas"],
+["INDRIVER","🚙 inDriver Bless","Empresa de aplicativo · corridas negociadas"],
+["TAXI","🚖 Táxi Bless","Táxi oficial da cidade"],
+["99FOOD","🍔 99Food Bless","Entregas de comida"]];
 const sel=document.getElementById("org");
 sel.innerHTML=ORGS.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");
 document.getElementById("lista-orgs").innerHTML=ORGS.map(o=>
@@ -113,14 +118,14 @@ const perguntas=[
 "O que é Meta Gaming e Power Gaming?",
 "Cite 5 códigos Q e o significado de cada um.",
 "Cite 5 leis RP da cidade e a consequência de quebrar cada uma.",
-"Por que você quer entrar nesta organização ou facção?",
-"Cite 3 leis internas desta organização ou facção.",
+"Por que você quer entrar nesta organização, empresa ou facção?",
+"Cite 3 leis internas desta organização, empresa ou facção.",
 "O que você faz se um líder mandar quebrar uma lei RP?",
-"Como você age em uma abordagem ou ação da organização?",
-"Você sabe usar rádio, bate-ponto e tablet da organização? Explique.",
+"Como você age em uma abordagem ou ação da organização/empresa?",
+"Você sabe usar rádio, bate-ponto e tablet da organização/empresa? Explique.",
 "Você já foi punido ou expulso de alguma organização no jogo? Conte a verdade.",
 "Como você trata um player novo que errou sem querer?",
-"Qual sua meta dentro da organização em 21 dias de gestão?",
+"Qual sua meta dentro da organização/empresa em 21 dias de gestão?",
 "Você aceita seguir hierarquia, leis RP, código Q e avaliação da equipe?"];
 document.getElementById("perguntas").innerHTML=perguntas.map((p,i)=>
 `<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}" maxlength="1500"></textarea>`).join("");

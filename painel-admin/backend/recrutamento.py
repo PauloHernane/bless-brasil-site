@@ -40,6 +40,9 @@ ORGANIZACOES = {
     "PREF", "PF", "EB", "HOSP", "NEWS", "PP", "SMT", "PMM", "PM", "BLA",
     "MEC", "ROXOS", "VERDES", "COLINA", "LITORAL", "PCDF", "PRF",
     "BOPE", "CBMDF",
+    # Empresas de aplicativo/transporte (lideranca vendida, sem preco
+    # oficial publicado; decisao e setagem so do fundador).
+    "UBER", "99", "INDRIVER", "TAXI", "99FOOD",
 }
 HIERARQUIAS = {"PM": ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
                       "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"]}
