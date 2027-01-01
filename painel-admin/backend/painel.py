@@ -1264,6 +1264,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(png)
             return
 
+        if rota == "/apk/gamedata/manifest.json":
+            import apk_gamedata
+            return self.responder(200, apk_gamedata.MANIFEST,
+                                  extras={"Cache-Control": "public, max-age=300"})
         if rota == "/apk/chat/pagina":
             import apk_chat
             corpo = apk_chat.PAGINA.encode()
