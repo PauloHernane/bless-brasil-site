@@ -75,8 +75,8 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
     <input id="senha" type="password" placeholder="Sua senha" autocomplete="current-password">
     <button class="acao" style="width:100%" onclick="entrar()">ENTRAR</button>
     <p id="loginErro" style="color:var(--red);font-weight:750"></p>
-    <p class="mut">Primeiro acesso? Se a administração ainda não foi
-    configurada, a tela de criação aparece aqui automaticamente.</p>
+    <p class="mut">Já tem acesso? Entre acima. Criar acesso novo fica
+    abaixo e só deve ser usado no primeiro acesso, com código de instalação.</p>
     <p class="mut"><a href="https://paulohernane.github.io/bless-brasil-site/">Site oficial</a> ·
     <a href="https://paulohernane.github.io/bless-brasil-site/conta.html">Minha conta</a> ·
     <a href="https://paulohernane.github.io/bless-brasil-site/painel.html">Monitoração pública</a></p>
@@ -142,7 +142,8 @@ async function sessao(){
   else{$('login').classList.remove('oculto');$('app').classList.add('oculto');
     try{const e=await api('/api/admin/estado');
       if(!e.configurado&&e.setup_disponivel){
-        $('card-login').classList.add('oculto');
+        // Login sempre primeiro: setup disponível nunca esconde o Entrar.
+        $('card-login').classList.remove('oculto');
         $('card-setup').classList.remove('oculto');
         if(e.instrucao)$('setup-instrucao').textContent=e.instrucao;
       }}catch(_){}}
