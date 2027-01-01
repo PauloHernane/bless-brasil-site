@@ -1,6 +1,6 @@
 {
-  "apkSha256": "eb367f7e0a37de3631e7c1363cbf07b1ff0e5a2a89f8b09503e101f2697edebc",
-  "apkUrl": "https://github.com/PauloHernane/bless-brasil-site/releases/download/1.4.4/APK.Bless.Brasil.apk",
+  "apkSha256": "991e995227d407b8af40e18885bd4dfde6ad7a786b08b1775c5eb4eee097d169",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=18dJuSS6oKpYSdo-r1DElHhi_I9AlzaV-&export=download&confirm=t",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "6528c66a388ba406d043b4387377b0925650626e7c54de0e8b234811e5554c0b",
   "cacheFullSize": 929761368,
@@ -16,7 +16,7 @@
   "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
   "dataVersion": 4,
   "mandatory": false,
-  "notes": "Dados da cidade v4: arquivos faltantes cutscene/script/anim. Toque em ATUALIZAR no app.",
-  "versionCode": 114,
-  "versionName": "build_1.0.9"
+  "notes": "Atualizacao Bless Brasil: sistemas organizados na engrenagem, chat com a Muse, servidores, relatorio de erro e botao JOGAR corrigido.",
+  "versionCode": 207,
+  "versionName": "sp-teste-7"
 }
