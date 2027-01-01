@@ -81,13 +81,13 @@ class TestAprovacoes(unittest.TestCase):
         nomes = [f["name"] for f in embed["fields"]]
         for esperado in ("📋 O que é o assunto", "🧭 Contexto",
                          "✅ Se APROVAR, acontece isto",
-                         "❌ Se REPROVAR, acontece isto",
+                         "❌ Se NÃO APROVAR, acontece isto",
                          "🎖️ Quem pode decidir", "⏰ Prazo"):
             self.assertIn(esperado, nomes)
         botoes = payload["components"][0]["components"]
         self.assertEqual(
             [b["label"] for b in botoes],
-            ["✅ Aprovar", "❌ Reprovar", "📋 Detalhes / Histórico"])
+            ["✅ Aprovar", "❌ Não aprovar"])
         self.assertTrue(all(
             b["custom_id"].startswith("bbr_aprovacao_") for b in botoes))
         self.assertFalse(botoes[0]["disabled"])
@@ -113,19 +113,15 @@ class TestAprovacoes(unittest.TestCase):
         rest = FakeRest()
         publicado = aprovacoes.publicar(assunto["codigo"], rest=rest)
         self.assertEqual(publicado["mensagem_id"], "888888888888888888")
-        # clique abre modal de motivo
-        modal = aprovacoes.tratar_interacao(interacao(
-            f"bbr_aprovacao_aprovar:{assunto['codigo']}", [CARGO_LIDER]))
-        self.assertEqual(modal["type"], 9)
-        # envio do modal decide
+        # um clique decide, sem formulario/motivo/codigo
         resposta = aprovacoes.tratar_interacao(interacao(
-            f"bbr_aprovacao_modal_aprovar:{assunto['codigo']}",
-            [CARGO_LIDER], tipo=5, motivo="documentos completos"),
+            f"bbr_aprovacao_aprovar:{assunto['codigo']}", [CARGO_LIDER]),
             rest=rest)
+        self.assertEqual(resposta["type"], 4)
         self.assertIn("✅ Aprovado", resposta["data"]["content"])
         decidido = aprovacoes.buscar(assunto["codigo"])
         self.assertEqual(decidido["status"], "aprovado")
-        self.assertEqual(decidido["motivo"], "documentos completos")
+        self.assertEqual(decidido["motivo"], "")
         # botoes travados no payload final
         botoes = aprovacoes.payload_mensagem(
             decidido)["components"][0]["components"]
@@ -153,20 +149,21 @@ class TestAprovacoes(unittest.TestCase):
         assunto = assunto_base(tipo="teste-efeito")
         rest = FakeRest()
         resposta = aprovacoes.tratar_interacao(interacao(
-            f"bbr_aprovacao_modal_reprovar:{assunto['codigo']}",
-            [CARGO_LIDER], tipo=5, motivo="nivel insuficiente"),
-            rest=rest)
-        self.assertIn("❌ Reprovado", resposta["data"]["content"])
+            f"bbr_aprovacao_reprovar:{assunto['codigo']}",
+            [CARGO_LIDER]), rest=rest)
+        self.assertIn("❌ Não aprovado", resposta["data"]["content"])
         self.assertEqual(feitos, [assunto["codigo"]])
         self.assertEqual(aprovacoes.buscar(assunto["codigo"])["status"],
                          "reprovado")
 
     def test_paulo_decide_sem_cargo(self):
         assunto = assunto_base()
-        modal = aprovacoes.tratar_interacao(interacao(
-            f"bbr_aprovacao_aprovar:{assunto['codigo']}", [],
-            user_id=aprovacoes.OWNER_ID))
-        self.assertEqual(modal["type"], 9)
+        resposta = aprovacoes.tratar_interacao(
+            interacao(f"bbr_aprovacao_aprovar:{assunto['codigo']}", [],
+                      user_id=aprovacoes.OWNER_ID), rest=FakeRest())
+        self.assertEqual(resposta["type"], 4)
+        self.assertEqual(aprovacoes.buscar(assunto["codigo"])["status"],
+                         "aprovado")
 
     def test_detalhes_mostra_historico(self):
         assunto = assunto_base()
@@ -189,7 +186,7 @@ class TestAprovacoes(unittest.TestCase):
         botoes = posts[0][2]["components"][0]["components"]
         self.assertEqual(
             [b["label"] for b in botoes],
-            ["✅ Aprovar", "❌ Reprovar", "📋 Detalhes / Histórico"])
+            ["✅ Aprovar", "❌ Não aprovar"])
         # segunda subida nao posta de novo
         de_novo, criado2 = aprovacoes.garantir_piloto(rest=rest)
         self.assertFalse(criado2)
@@ -200,6 +197,33 @@ class TestAprovacoes(unittest.TestCase):
     def test_outro_sistema_retorna_none(self):
         self.assertIsNone(aprovacoes.tratar_interacao(
             interacao("bbr_recrutamento_aprovar:X", [CARGO_LIDER])))
+
+
+
+class TestTesteManutencaoApk(unittest.TestCase):
+    def test_teste_apk_marca_paulo_um_clique(self):
+        rest = FakeRest()
+        assunto, criado = aprovacoes.garantir_teste_manutencao_apk(
+            rest=rest)
+        self.assertTrue(criado)
+        self.assertEqual(assunto["tipo"], "manutencao_apk_teste")
+        posts = [c for c in rest.chamadas if c[0] == "POST"]
+        self.assertEqual(len(posts), 1)
+        payload = posts[0][2]
+        self.assertIn(f"<@{aprovacoes.OWNER_ID}>", payload["content"])
+        botoes = payload["components"][0]["components"]
+        self.assertEqual([b["label"] for b in botoes],
+                         ["✅ Aprovar", "❌ Não aprovar"])
+        campos = {f["name"]: f["value"]
+                  for f in payload["embeds"][0]["fields"]}
+        self.assertIn("build de teste",
+                      campos["✅ Se APROVAR, acontece isto"])
+        self.assertIn("cancela a correção",
+                      campos["❌ Se NÃO APROVAR, acontece isto"])
+        de_novo, criado2 = aprovacoes.garantir_teste_manutencao_apk(
+            rest=rest)
+        self.assertFalse(criado2)
+        self.assertEqual(de_novo["codigo"], assunto["codigo"])
 
 
 if __name__ == "__main__":

@@ -101,6 +101,48 @@ class T(unittest.TestCase):
         finally:
             d.painel.executar_acao = original
 
+    def test_corrigir_bug_um_clique_sem_formulario(self):
+        # Pedido do Paulo: somente aprovo ou nao, sem codigo/CONFIRMAR.
+        import time as _time
+        with d.manutencao_ia.db() as con:
+            for codigo in ("COR-TESTE1", "COR-TESTE2"):
+                con.execute(
+                    "INSERT OR REPLACE INTO correcoes_fila VALUES "
+                    "(?,?,?,?,?,?,'aguardando_aprovacao_fundador',?,?,'')",
+                    (codigo, "REL-T", "BUG-T", "codigo_apk",
+                     "Corrigir fechamento do APK ao entrar na cidade",
+                     "medio", int(_time.time()), int(_time.time())))
+            con.commit()
+        r = d.tratar_interacao(componente(
+            'adm_act:apk-corrigir', [], paulo=True))
+        self.assertEqual(r['type'], 4)  # nao abre formulario (type 9)
+        self.assertIn('Se aprovar', r['data']['content'])
+        self.assertIn('Se não aprovar', r['data']['content'])
+        ids = [c['custom_id'] for row in r['data']['components']
+               for c in row['components']]
+        self.assertIn('cor_decisao:aprovar:COR-TESTE1', ids)
+        self.assertIn('cor_decisao:nao:COR-TESTE1', ids)
+        # nao aprovar: um clique cancela
+        r = d.tratar_interacao(componente(
+            'cor_decisao:nao:COR-TESTE1', [], paulo=True))
+        self.assertIn('Não aprovada em um clique', r['data']['content'])
+        self.assertEqual(
+            d.manutencao_ia.buscar_correcao('COR-TESTE1')['status'],
+            'cancelada')
+        # aprovar: um clique libera (efeito mockado)
+        original = d.apk_manutencao.corrigir_bug
+        d.apk_manutencao.corrigir_bug = lambda c, a: f'correcao {c} ok'
+        try:
+            r = d.tratar_interacao(componente(
+                'cor_decisao:aprovar:COR-TESTE2', [], paulo=True))
+        finally:
+            d.apk_manutencao.corrigir_bug = original
+        self.assertIn('Aprovada em um clique', r['data']['content'])
+        # outra pessoa nao decide
+        r = d.tratar_interacao(componente(
+            'cor_decisao:aprovar:COR-TESTE2', [ADMIN]))
+        self.assertIn('SOMENTE O PAULO', r['data']['content'])
+
 
 if __name__ == '__main__':
     unittest.main()

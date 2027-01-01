@@ -3708,10 +3708,8 @@ ACOES_ADMIN = {
                         "🔎 IDENTIFICAR BUGS AGORA", 1, True,
                         [_CONFIRMAR]),
     "manut-corrigir-bug": ("bot_manutencao",
-                           "🛠️ CORRIGIR BUG (APROVAR COR-...)", 3,
-                           True,
-                           [_campo("codigo", "Código COR-..."),
-                            _CONFIRMAR]),
+                           "🛠️ CORRIGIR BUG — APROVAR OU NÃO", 3,
+                           True, None),
     "manut-org-renomear": ("bot_manutencao",
                            "✏️ RENOMEAR ORG/FACÇÃO/MÁFIA", 1, True,
                            [_campo("organizacao",
@@ -3799,9 +3797,8 @@ ACOES_ADMIN = {
                                   "baixa/media/alta/critica",
                                   False)]),
     "apk-corrigir": ("apk_manutencao",
-                     "✅ CORRIGIR BUG (APROVAR COR-...)", 3, True,
-                     [_campo("codigo", "Código COR-..."),
-                      _CONFIRMAR]),
+                     "✅ CORRIGIR BUG — APROVAR OU NÃO", 3, True,
+                     None),
     "apk-atualizacao": ("apk_manutencao",
                         "🔄 PEDIR ATUALIZAÇÃO", 1, True,
                         [_campo("sistema",
@@ -3867,8 +3864,8 @@ ACOES_ADMIN = {
                            _campo("severidade",
                                   "baixa/media/alta/critica", False)]),
     "uni-corrigir": ("manutencao_unificada",
-                     "✅ CORRIGIR BUG (APROVAR COR-...)", 3, True,
-                     [_campo("codigo", "Código COR-..."), _CONFIRMAR]),
+                     "✅ CORRIGIR BUG — APROVAR OU NÃO", 3, True,
+                     None),
     "uni-atualizacao": ("manutencao_unificada",
                         "🔄 PEDIR ATUALIZAÇÃO DE UM SERVIÇO", 1, True,
                         [_campo("sistema",
@@ -3898,10 +3895,8 @@ ACOES_ADMIN = {
     "uni-testador-historico": ("manutencao_unificada",
                                "🧪 ROTAS DO TESTADOR", 2, True, None),
     "guardia-aprovar-correcao": ("manutencao",
-                                 "✅ APROVAR CORREÇÃO (FUNDADOR)", 3,
-                                 True,
-                                 [_campo("codigo", "Código COR-..."),
-                                  _CONFIRMAR]),
+                                 "✅ CORREÇÃO — APROVAR OU NÃO", 3,
+                                 True, None),
     "bots-status": ("corretor_bots", "🩺 STATUS DOS BOTS", 1,
                     True, None),
     "bots-diagnosticar": ("corretor_bots",
@@ -3933,10 +3928,8 @@ ACOES_ADMIN = {
                                    False, "", True),
                             _CONFIRMAR]),
     "bots-aprovar-correcao": ("corretor_bots",
-                              "✅ APROVAR CORREÇÃO CBOT-...", 3,
-                              True,
-                              [_campo("codigo", "Código CBOT-..."),
-                               _CONFIRMAR]),
+                              "✅ CORREÇÃO DOS BOTS — APROVAR OU NÃO",
+                              3, True, None),
     "bots-logs": ("corretor_bots", "📜 LOGS DOS BOTS", 2,
                   True, None),
     "bots-historico": ("corretor_bots",
@@ -4671,6 +4664,104 @@ def _executar_admin(acao, campos, interacao):
     return resposta("✅ " + resultado)
 
 
+# Pedido do Paulo (2027-01-01): decisao de correcao somente
+# Aprovar/Nao aprovar, um clique, sem formulario, sem digitar
+# codigo COR-... e sem CONFIRMAR. O assunto vai explicado antes
+# dos botoes, com impacto de aprovar e de nao aprovar.
+ACOES_DECISAO_COR = ("manut-corrigir-bug", "apk-corrigir",
+                     "uni-corrigir", "guardia-aprovar-correcao")
+
+
+def _botoes_decisao(prefixo, codigo):
+    return {"type": 1, "components": [
+        {"type": 2, "style": 3, "label": f"✅ Aprovar {codigo}",
+         "custom_id": f"{prefixo}:aprovar:{codigo}"},
+        {"type": 2, "style": 4, "label": f"❌ Não aprovar {codigo}",
+         "custom_id": f"{prefixo}:nao:{codigo}"}]}
+
+
+def resposta_decisao_correcoes(tipo="cor"):
+    """Lista correcoes esperando decisao, explicadas, com botoes."""
+    if tipo == "cbot":
+        pendentes = corretor_bots.correcoes_aguardando_aprovacao(5)
+        titulo = "🩺 **CORREÇÕES DOS BOTS — APROVAR OU NÃO**"
+        prefixo = "cbot_decisao"
+        impacto = ("✅ **Se aprovar:** a correção entra na fila de "
+                   "execução dos bots.\n❌ **Se não aprovar:** a "
+                   "correção é cancelada e nada muda nos bots.")
+    else:
+        pendentes = manutencao_ia.correcoes_aguardando_aprovacao(5)
+        titulo = "📱 **MANUTENÇÃO DOS APKS — CORREÇÕES PARA DECIDIR**"
+        prefixo = "cor_decisao"
+        impacto = ("✅ **Se aprovar:** a correção é liberada para "
+                   "gerar build de teste e atualização segura na "
+                   "fila (cidade vazia, com aviso); nada é publicado "
+                   "para os jogadores sem seu teste na cidade.\n"
+                   "❌ **Se não aprovar:** a correção é cancelada, "
+                   "nada é gerado nem publicado e o bug continua na "
+                   "fila para outra solução.")
+    if not pendentes:
+        return resposta(
+            titulo + "\n\n✅ Nenhuma correção esperando decisão "
+            "agora. Quando uma correção de bug ficar pronta, ela "
+            "aparece aqui explicada, só para tocar em Aprovar ou "
+            "Não aprovar.")
+    linhas = [titulo, "",
+              "É só tocar em **Aprovar** ou **Não aprovar** em cada "
+              "correção. Sem formulário, sem digitar código.", ""]
+    componentes = []
+    for cor in pendentes:
+        linhas.append(
+            f"🛠️ `{cor['codigo']}` — {cor['descricao'][:220]}\n"
+            f"Tipo: {str(cor.get('tipo') or '').replace('_', ' ')} · "
+            f"risco: {cor.get('risco') or 'medio'}")
+        componentes.append(_botoes_decisao(prefixo, cor["codigo"]))
+    linhas += ["", impacto]
+    return resposta("\n".join(linhas)[:1950],
+                    components=componentes)
+
+
+def decidir_correcao(interacao, tipo, aprovar, codigo):
+    """Um clique do Paulo decide a correcao COR/CBOT."""
+    if not eh_paulo(interacao):
+        return resposta("🔒 SOMENTE O PAULO DECIDE CORREÇÃO: "
+                        "APROVAR OU NÃO APROVAR.")
+    member = interacao.get("member") or {}
+    user = member.get("user") or interacao.get("user") or {}
+    ator = f"discord:{user.get('id')}"
+    codigo = str(codigo or "").strip().upper()
+    try:
+        if tipo == "cbot":
+            cor = (corretor_bots.aprovar_correcao(codigo, ator)
+                   if aprovar else
+                   corretor_bots.recusar_correcao(codigo, ator))
+            auditar(ator, "cbot_decisao", codigo)
+            return resposta(
+                f"{'✅ Aprovada' if aprovar else '❌ Não aprovada'} "
+                f"`{cor['codigo']}` em um clique — "
+                f"{cor['status'].replace('_', ' ')}.")
+        atual = manutencao_ia.buscar_correcao(codigo)
+        if not atual:
+            return resposta("⚠️ Correção não encontrada na fila.")
+        if atual["status"] != "aguardando_aprovacao_fundador":
+            return resposta(
+                f"⚠️ `{codigo}` já foi decidida: "
+                f"{atual['status'].replace('_', ' ')}.")
+        if aprovar:
+            resultado = apk_manutencao.corrigir_bug(codigo, ator)
+            auditar(ator, "cor_decisao_aprovar", codigo)
+            return resposta("✅ **Aprovada em um clique.**\n"
+                            + resultado)
+        cor = manutencao_ia.recusar_correcao(codigo, ator)
+        auditar(ator, "cor_decisao_nao_aprovar", codigo)
+        return resposta(
+            f"❌ **Não aprovada em um clique.** `{cor['codigo']}` "
+            "cancelada: nada foi gerado nem publicado e o bug "
+            "continua na fila para outra solução.")
+    except ValueError as exc:
+        return resposta("⚠️ " + str(exc))
+
+
 def modal_admin(acao):
     _cat, rotulo, _estilo, _fund, campos = ACOES_ADMIN[acao]
     return {"type": 9, "data": {
@@ -4700,6 +4791,10 @@ def tratar_admin_componente(interacao):
         acao = custom.split(":", 1)[1]
         if acao not in ACOES_ADMIN:
             return resposta("Comando de administração não reconhecido.")
+        if acao in ACOES_DECISAO_COR:
+            return resposta_decisao_correcoes("cor")
+        if acao == "bots-aprovar-correcao":
+            return resposta_decisao_correcoes("cbot")
         if ACOES_ADMIN[acao][4] is None:
             return _executar_admin(acao, {}, interacao)
         return modal_admin(acao)
@@ -4910,19 +5005,9 @@ def tratar_comando(interacao):
             return resposta(manutencao_ia.texto_relatorio_geral())
         if nome == "guardia-aprovar-correcao":
             if not eh_fundador(interacao):
-                return resposta("🔒 SOMENTE O FUNDADOR APROVA "
+                return resposta("🔒 SOMENTE O PAULO DECIDE "
                                 "CORREÇÃO.")
-            if str(opts.get("confirmar", "")).strip().upper() != \
-                    "CONFIRMAR":
-                return resposta("Digite CONFIRMAR para aprovar.")
-            cor = manutencao_ia.aprovar_correcao(
-                opts.get("codigo", ""), ator)
-            auditar(ator, "guardia_aprovar_correcao",
-                    opts.get("codigo", ""))
-            return resposta(
-                f"✅ `{cor['codigo']}` aprovada: "
-                f"{cor['status'].replace('_', ' ')}."
-                if cor else "Correção não encontrada.")
+            return resposta_decisao_correcoes("cor")
         if nome == "guardia-varredura":
             r = manutencao_ia.varredura()
             return resposta("🔎 " + r["resumo"] + "\n\n"
@@ -6636,6 +6721,11 @@ def tratar_menu_modal(interacao):
 
 def tratar_componente(interacao):
     custom = interacao.get("data", {}).get("custom_id", "")
+    if custom.startswith(("cor_decisao:", "cbot_decisao:")):
+        prefixo, decisao, codigo = custom.split(":", 2)
+        return decidir_correcao(
+            interacao, "cbot" if prefixo == "cbot_decisao" else "cor",
+            decisao == "aprovar", codigo)
     if custom.startswith("bbr_chave:"):
         if not eh_paulo(interacao):
             return resposta("🔒 O **/chave** É SOMENTE DO PAULO.")
@@ -6699,11 +6789,12 @@ def tratar_componente(interacao):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         ator = f"discord:{user.get('id')}"
+        if acao_c == "aprovar-correcao":
+            return resposta_decisao_correcoes("cbot")
         modais_c = {
             "autocorrigir": "bots-autocorrigir",
             "registrar-erro": "bots-registrar-erro",
-            "resolver-erro": "bots-resolver-erro",
-            "aprovar-correcao": "bots-aprovar-correcao"}
+            "resolver-erro": "bots-resolver-erro"}
         if acao_c in modais_c:
             return modal_admin(modais_c[acao_c])
         if acao_c == "unificada":
@@ -6752,8 +6843,9 @@ def tratar_componente(interacao):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         ator = f"discord:{user.get('id')}"
+        if acao_u == "corrigir":
+            return resposta_decisao_correcoes("cor")
         modais_u = {"registrar-bug": "uni-registrar-bug",
-                    "corrigir": "uni-corrigir",
                     "atualizacao": "uni-atualizacao",
                     "varredura": "uni-varredura",
                     "sistema-ativar": "uni-sistema-ativar",
@@ -6792,9 +6884,10 @@ def tratar_componente(interacao):
         member = interacao.get("member") or {}
         user = member.get("user") or interacao.get("user") or {}
         ator = f"discord:{user.get('id')}"
+        if acao_a == "corrigir":
+            return resposta_decisao_correcoes("cor")
         modais = {"log": "apk-log",
                   "registrar-bug": "apk-registrar-bug",
-                  "corrigir": "apk-corrigir",
                   "atualizacao": "apk-atualizacao",
                   "versao-teste": "apk-versao-teste",
                   "confirmar-teste": "apk-confirmar-teste",
@@ -6835,7 +6928,7 @@ def tratar_componente(interacao):
         if acao_g == "relatorio":
             return modal_admin("guardia-relatorio")
         if acao_g == "correcoes":
-            return resposta(manutencao_ia.texto_relatorio_geral())
+            return resposta_decisao_correcoes("cor")
         return resposta("Botao nao reconhecido.")
     if custom == "menu_cat" or custom.startswith(
             ("menu:", "menu_org_", "menu_estacao")):

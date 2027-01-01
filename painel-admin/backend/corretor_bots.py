@@ -424,6 +424,41 @@ def aprovar_correcao(codigo, ator):
     return item
 
 
+def correcoes_aguardando_aprovacao(limite=5):
+    with db() as con:
+        return [dict(r) for r in con.execute(
+            "SELECT * FROM bot_correcoes WHERE "
+            "status='aguardando_aprovacao_paulo' "
+            "ORDER BY criado_em LIMIT ?", (limite,))]
+
+
+def recusar_correcao(codigo, ator):
+    """Paulo nao aprovou: cancela a correcao CBOT."""
+    codigo = str(codigo or "").strip().upper()
+    with _lock, db() as con:
+        row = con.execute(
+            "SELECT * FROM bot_correcoes WHERE codigo=?",
+            (codigo,)).fetchone()
+        if not row:
+            raise ValueError("CORRECAO CBOT NAO ENCONTRADA.")
+        if row["status"] != "aguardando_aprovacao_paulo":
+            return dict(row)
+        con.execute(
+            "UPDATE bot_correcoes SET status='cancelada',"
+            "atualizado_em=?,resultado=? WHERE codigo=?",
+            (int(time.time()), f"nao aprovada por {ator}"[:160],
+             codigo))
+        item = dict(con.execute(
+            "SELECT * FROM bot_correcoes WHERE codigo=?",
+            (codigo,)).fetchone())
+    registrar_log("correcao", "bless_brasil",
+                  f"Correcao {codigo} nao aprovada pelo Paulo",
+                  item["descricao"], ator)
+    if AUDITAR:
+        AUDITAR(ator, "corretor_bots:recusar", codigo)
+    return item
+
+
 def _configurado(nome):
     return bool(os.environ.get(nome, "").strip())
 

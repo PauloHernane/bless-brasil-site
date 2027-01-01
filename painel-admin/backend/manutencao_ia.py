@@ -559,6 +559,8 @@ def aprovar_correcao(codigo, ator=""):
                           (str(codigo).upper(),)).fetchone()
         if not row:
             return None
+        if row["status"] != "aguardando_aprovacao_fundador":
+            return dict(row)
         novo_status = ("aprovada_aguardando_build"
                        if row["tipo"] in ("codigo_apk", "gamemode")
                        else "aprovada")
@@ -567,6 +569,43 @@ def aprovar_correcao(codigo, ator=""):
             " resultado=? WHERE codigo=?",
             (novo_status, int(time.time()),
              f"aprovada por {ator}"[:120], row["codigo"]))
+        return dict(con.execute(
+            "SELECT * FROM correcoes_fila WHERE codigo=?",
+            (row["codigo"],)).fetchone())
+
+
+def correcoes_aguardando_aprovacao(limite=5):
+    """COR-... esperando o Paulo decidir (Aprovar/Nao aprovar)."""
+    with db() as con:
+        return [dict(r) for r in con.execute(
+            "SELECT * FROM correcoes_fila WHERE "
+            "status='aguardando_aprovacao_fundador' "
+            "ORDER BY criado_em LIMIT ?", (limite,))]
+
+
+def buscar_correcao(codigo):
+    with db() as con:
+        row = con.execute(
+            "SELECT * FROM correcoes_fila WHERE codigo=?",
+            (str(codigo or "").strip().upper(),)).fetchone()
+    return dict(row) if row else None
+
+
+def recusar_correcao(codigo, ator=""):
+    """Paulo nao aprovou: cancela a correcao, nada e aplicado."""
+    with _lock, db() as con:
+        row = con.execute(
+            "SELECT * FROM correcoes_fila WHERE codigo=?",
+            (str(codigo or "").strip().upper(),)).fetchone()
+        if not row:
+            return None
+        if row["status"] != "aguardando_aprovacao_fundador":
+            return dict(row)
+        con.execute(
+            "UPDATE correcoes_fila SET status='cancelada', "
+            "atualizado_em=?, resultado=? WHERE codigo=?",
+            (int(time.time()), f"nao aprovada por {ator}"[:120],
+             row["codigo"]))
         return dict(con.execute(
             "SELECT * FROM correcoes_fila WHERE codigo=?",
             (row["codigo"],)).fetchone())

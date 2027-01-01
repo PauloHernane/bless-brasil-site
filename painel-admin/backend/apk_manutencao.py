@@ -293,7 +293,7 @@ def registrar_bug(sistema, titulo, detalhe, severidade, ator):
             f"{'registrado' if novo else 'já existia (somou ocorrência)'}"
             f" em **{SISTEMAS[sid]}** [{sev.upper()}].\n"
             f"📥 Tarefa: `{tarefa}`. Depois da varredura, aprove a "
-            "correção COR-... em CORRIGIR BUG.")
+            "correção em CORRIGIR BUG: só Aprovar ou Não aprovar.")
 
 
 def corrigir_bug(codigo_cor, ator):
@@ -304,7 +304,7 @@ def corrigir_bug(codigo_cor, ator):
         cor = GUARDIA.aprovar_correcao(codigo_cor, ator)
         if not cor:
             raise ValueError("Correção não encontrada. Veja "
-                             "CORREÇÕES NA FILA e use o código COR-....")
+                             "CORREÇÕES NA FILA e toque em Aprovar ou Não aprovar.")
         att = GUARDIA.enfileirar_atualizacao(
             f"Correcao {cor['codigo']}: {cor['descricao'][:120]}", ator)
         resultado = (f"🛠️ Correção `{cor['codigo']}` aprovada e "

@@ -461,7 +461,7 @@ def corrigir_bug(codigo_cor, ator):
     cor = GUARDIA.aprovar_correcao(codigo_cor, ator)
     if not cor:
         raise ValueError("Correção não encontrada. Veja CORREÇÕES "
-                         "NA FILA e use o código COR-....")
+                         "NA FILA e toque em Aprovar ou Não aprovar.")
     att = GUARDIA.enfileirar_atualizacao(
         f"Correcao {cor['codigo']}: {cor['descricao'][:120]}", ator)
     codigo = _registrar("corrigir_bug", cor["codigo"],

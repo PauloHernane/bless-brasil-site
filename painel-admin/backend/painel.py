@@ -2748,11 +2748,11 @@ class Handler(BaseHTTPRequestHandler):
                     print(f"[discord] tipo=3 interacao={custom_id} "
                           "resposta=deferida", flush=True)
                     return self.responder(200, resultado)
-                # Aprovacoes por cargo (piloto 2026-12-31): clique em
-                # Aprovar/Reprovar abre o modal de motivo na hora
-                # (rapido, sem REST); o envio do modal decide e faz
+                # Aprovacoes por cargo: pedido do Paulo
+                # (2027-01-01) decisao em um clique, Aprovar/Nao
+                # aprovar, sem formulario. O clique decide e faz
                 # REST (DM/historico/PATCH), entao defere para nao
-                # passar dos 3s do Discord. Detalhes e leitura local.
+                # passar dos 3s do Discord.
                 if custom_id.startswith("bbr_aprovacao_"):
                     import aprovacoes as _apr
 
@@ -2766,11 +2766,13 @@ class Handler(BaseHTTPRequestHandler):
                             pass
                         return resultado_apr
 
-                    if (interacao.get("type") == 5
-                            and interacao.get("token")):
+                    if (interacao.get("token")
+                            and (interacao.get("type") == 5
+                                 or "_aprovar:" in custom_id
+                                 or "_reprovar:" in custom_id)):
                         resultado = discord_painel._responder_depois(
                             interacao, _tratar_aprovacao)
-                        print(f"[discord] tipo=5 interacao={custom_id} "
+                        print(f"[discord] tipo={interacao.get('type')} interacao={custom_id} "
                               "resposta=deferida", flush=True)
                         return self.responder(200, resultado)
                     resultado = _tratar_aprovacao(interacao)
@@ -3377,14 +3379,20 @@ if __name__ == "__main__":
         try:
             import aprovacoes
             _piloto, _piloto_novo = aprovacoes.garantir_piloto()
+            _teste, _teste_novo = \
+                aprovacoes.garantir_teste_manutencao_apk()
             aprovacoes._piloto_erro = ""
             if _piloto:
                 print(f"[aprovacoes] piloto {_piloto['codigo']} "
                       f"status={_piloto['status']} "
                       f"novo={_piloto_novo}", flush=True)
-                if _piloto_novo:
-                    import persistencia
-                    persistencia.backup_sincrono("aprovacoes-piloto")
+            if _teste:
+                print(f"[aprovacoes] teste manutencao APK "
+                      f"{_teste['codigo']} status={_teste['status']} "
+                      f"novo={_teste_novo}", flush=True)
+            if _piloto_novo or _teste_novo:
+                import persistencia
+                persistencia.backup_sincrono("aprovacoes-piloto")
         except Exception as exc:
             try:
                 import aprovacoes

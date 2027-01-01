@@ -262,7 +262,7 @@ def payload_mensagem(assunto):
         {"name": "🧭 Contexto", "value": assunto["contexto"][:1024]},
         {"name": "✅ Se APROVAR, acontece isto",
          "value": assunto["impacto_aprovar"][:1024]},
-        {"name": "❌ Se REPROVAR, acontece isto",
+        {"name": "❌ Se NÃO APROVAR, acontece isto",
          "value": assunto["impacto_reprovar"][:1024]},
         {"name": "🎖️ Quem pode decidir", "value": quem_decide[:1024],
          "inline": True},
@@ -281,9 +281,11 @@ def payload_mensagem(assunto):
     embed = {
         "title": f"⚖️ Aprovação necessária — {assunto['titulo']}"[:256],
         "description": ("Leia a explicação completa antes de decidir. "
-                        "Só quem tem o cargo indicado consegue aprovar "
-                        "ou reprovar; a decisão fica registrada no "
-                        "histórico com quem decidiu e o motivo."),
+                        "Decisão em um clique: só tocar em Aprovar ou "
+                        "Não aprovar, sem formulário e sem digitar "
+                        "código. Só quem tem o cargo indicado consegue "
+                        "decidir; fica registrado no histórico quem "
+                        "decidiu."),
         "color": cores.get(status, 0xD4AF37),
         "fields": campos,
         "image": {"url": PAPEL_PAREDE},
@@ -292,14 +294,20 @@ def payload_mensagem(assunto):
     botoes = [
         {"type": 2, "style": 3, "label": "✅ Aprovar",
          "custom_id": f"{PREFIXO}aprovar:{codigo}", "disabled": decidido},
-        {"type": 2, "style": 4, "label": "❌ Reprovar",
+        {"type": 2, "style": 4, "label": "❌ Não aprovar",
          "custom_id": f"{PREFIXO}reprovar:{codigo}", "disabled": decidido},
-        {"type": 2, "style": 2, "label": "📋 Detalhes / Histórico",
-         "custom_id": f"{PREFIXO}detalhes:{codigo}"},
     ]
-    return {"embeds": [embed],
-            "components": [{"type": 1, "components": botoes}],
-            "allowed_mentions": {"parse": []}}
+    payload = {"embeds": [embed],
+               "components": [{"type": 1, "components": botoes}],
+               "allowed_mentions": {"parse": []}}
+    if assunto.get("tipo") == "manutencao_apk_teste" and not decidido:
+        # Marca o Paulo: e ele quem decide a manutencao dos APKs.
+        payload["content"] = (
+            f"<@{OWNER_ID}> 📱 **Manutenção dos APKs** — assunto "
+            "explicado abaixo. É só tocar em **Aprovar** ou "
+            "**Não aprovar**, sem formulário.")
+        payload["allowed_mentions"] = {"users": [str(OWNER_ID)]}
+    return payload
 
 
 def _rest_padrao(metodo, caminho, corpo=None):
@@ -344,7 +352,7 @@ def publicar(codigo, rest=None):
             f"📋 O que é: {assunto['descricao']}\n"
             f"🧭 Contexto: {assunto['contexto']}\n"
             f"✅ Se APROVAR: {assunto['impacto_aprovar']}\n"
-            f"❌ Se REPROVAR: {assunto['impacto_reprovar']}\n"
+            f"❌ Se NÃO APROVAR: {assunto['impacto_reprovar']}\n"
             f"🎖️ Quem pode decidir: "
             f"{assunto.get('cargos_nomes') or 'somente o Paulo'} · "
             f"protocolo `{assunto['codigo']}` · prazo "
@@ -480,6 +488,33 @@ def _resposta(texto):
     return {"type": 4, "data": {"content": texto[:1900], "flags": 64}}
 
 
+def _decidir_e_responder(codigo, aprovar, user, nome, motivo, rest):
+    """Um clique decide: sem formulario, sem codigo, sem CONFIRMAR.
+
+    Motivo e opcional e nunca obrigatorio (so vem de formulario
+    antigo ja aberto)."""
+    decidido = decidir(codigo, aprovar, user.get("id"), nome, motivo)
+    efeito = _executar_efeito(decidido)
+    avisado = _avisar_solicitante(decidido, rest)
+    _gravar_historico_canal(decidido, rest)
+    if decidido.get("mensagem_id") and decidido.get("canal_id"):
+        try:
+            rest("PATCH",
+                 f"/channels/{decidido['canal_id']}/messages/"
+                 f"{decidido['mensagem_id']}",
+                 payload_mensagem(decidido))
+        except Exception:
+            pass
+    return _resposta(
+        f"{'✅ Aprovado' if decidido['status'] == 'aprovado' else '❌ Não aprovado'} "
+        f"`{codigo}` por {nome}, em um clique. Efeito: {efeito}. "
+        + ("Solicitante avisado no privado."
+           if avisado else
+           "Não consegui avisar o solicitante no privado."
+           if avisado is False else
+           "Decisão gravada no histórico."))
+
+
 def _modal_decisao(codigo, aprovar):
     acao = "aprovar" if aprovar else "reprovar"
     return {"type": 9, "data": {
@@ -529,8 +564,11 @@ def tratar_interacao(interacao, rest=None):
                     quem = assunto.get("cargos_nomes") or "o cargo indicado"
                     return _resposta(
                         f"🔒 Só quem tem o cargo de decisão ({quem}) ou o "
-                        "Paulo pode aprovar/reprovar este assunto.")
-                return _modal_decisao(codigo, acao == "aprovar")
+                        "Paulo pode aprovar ou não aprovar este assunto.")
+                # Pedido do Paulo (2027-01-01): somente aprovo ou nao,
+                # um clique, sem formulario/codigo/CONFIRMAR.
+                return _decidir_e_responder(
+                    codigo, acao == "aprovar", user, nome, "", rest)
             return _resposta("⚠️ Botão de aprovação não reconhecido.")
         if interacao.get("type") == 5:
             resto = custom[len(PREFIXO):]
@@ -548,28 +586,9 @@ def tratar_interacao(interacao, rest=None):
                 for comp in linha.get("components", []):
                     if comp.get("custom_id") == "motivo":
                         motivo = str(comp.get("value") or "").strip()
-            decidido = decidir(codigo, acao == "modal_aprovar",
-                               user.get("id"), nome, motivo)
-            efeito = _executar_efeito(decidido)
-            avisado = _avisar_solicitante(decidido, rest)
-            _gravar_historico_canal(decidido, rest)
-            # Edita a mensagem original travando os botoes, se possivel.
-            if decidido.get("mensagem_id") and decidido.get("canal_id"):
-                try:
-                    rest("PATCH",
-                         f"/channels/{decidido['canal_id']}/messages/"
-                         f"{decidido['mensagem_id']}",
-                         payload_mensagem(decidido))
-                except Exception:
-                    pass
-            return _resposta(
-                f"{'✅ Aprovado' if decidido['status'] == 'aprovado' else '❌ Reprovado'} "
-                f"`{codigo}` por {nome}. Efeito: {efeito}. "
-                + ("Solicitante avisado no privado."
-                   if avisado else
-                   "Não consegui avisar o solicitante no privado."
-                   if avisado is False else
-                   "Decisão gravada no histórico."))
+            return _decidir_e_responder(
+                codigo, acao == "modal_aprovar", user, nome, motivo,
+                rest)
     except ErroAprovacao as exc:
         return _resposta(f"⚠️ {exc.mensagem}")
     return _resposta("⚠️ Interação de aprovação não reconhecida.")
@@ -622,6 +641,17 @@ def _garantir_piloto(rest=None):
             except Exception:
                 pass
             return publicar(assunto["codigo"], rest=rest), False
+        if assunto["status"] == "pendente" and assunto["mensagem_id"]:
+            # Atualiza botoes/texto da mensagem ja postada (um
+            # clique, Aprovar/Nao aprovar) sem postar duplicado.
+            try:
+                (rest or _rest_padrao)(
+                    "PATCH",
+                    f"/channels/{assunto['canal_id']}/messages/"
+                    f"{assunto['mensagem_id']}",
+                    payload_mensagem(assunto))
+            except Exception:
+                pass
         return assunto, False
     assunto = criar_assunto(
         tipo="piloto_teste",
@@ -634,14 +664,14 @@ def _garantir_piloto(rest=None):
                   "jogo, em cargos ou em dinheiro.",
         contexto="Todo canal de líder/admin por cargo terá assuntos "
                  "explicados assim: o que é, quem pediu, contexto, "
-                 "impacto de aprovar e de reprovar, quem pode decidir "
+                 "impacto de aprovar e de não aprovar, quem pode decidir "
                  "e prazo. Só quem tem o cargo decisor (neste piloto, "
-                 "só o Paulo) consegue decidir, uma única vez, com "
-                 "motivo gravado no histórico.",
-        impacto_aprovar="Registra APROVADO com seu nome e motivo, "
+                 "só o Paulo) consegue decidir, uma única vez, em um "
+                 "clique e sem formulário.",
+        impacto_aprovar="Registra APROVADO com seu nome, "
                         "trava os botões e grava no histórico. "
                         "Nenhum efeito real é executado.",
-        impacto_reprovar="Registra REPROVADO com seu nome e motivo, "
+        impacto_reprovar="Registra NÃO APROVADO com seu nome, "
                          "trava os botões e grava no histórico. "
                          "Nenhum efeito real é executado.",
         solicitante_nome="Muse (piloto aprovado pelo Paulo)",
@@ -675,3 +705,75 @@ def estado_piloto():
     except Exception as exc:
         return {"existe": False, "publicado": False, "status": "",
                 "erro": type(exc).__name__}
+
+
+def garantir_teste_manutencao_apk(rest=None):
+    """Assunto de teste da manutencao dos APKs, uma unica vez.
+
+    Pedido do Paulo (2027-01-01): decisao somente Aprovar/Nao
+    aprovar, um clique. Este assunto valida o formato novo no tema
+    manutencao/correcao de bug do APK, explicado com impacto, sem
+    efeito real: nenhuma build e publicada nem promovida por ele.
+    Idempotente entre deploys pelo tipo.
+    """
+    if os.environ.get("APROVACOES_PILOTO", "1") == "0":
+        return None, False
+    with _trava_piloto:
+        with _con() as con:
+            row = con.execute(
+                "SELECT * FROM aprovacoes_assuntos WHERE "
+                "tipo='manutencao_apk_teste' ORDER BY criado_em "
+                "LIMIT 1").fetchone()
+        if row:
+            assunto = _publico(row)
+            if assunto["status"] == "pendente" \
+                    and not assunto["mensagem_id"]:
+                return publicar(assunto["codigo"], rest=rest), False
+            if assunto["status"] == "pendente" \
+                    and assunto["mensagem_id"]:
+                try:
+                    (rest or _rest_padrao)(
+                        "PATCH",
+                        f"/channels/{assunto['canal_id']}/messages/"
+                        f"{assunto['mensagem_id']}",
+                        payload_mensagem(assunto))
+                except Exception:
+                    pass
+            return assunto, False
+        assunto = criar_assunto(
+            tipo="manutencao_apk_teste",
+            titulo="Manutenção dos APKs — correção de bug (teste, "
+                   "sem publicar nada)",
+            canal_id=PILOTO_CANAL_ID,
+            descricao="Teste do formato novo de decisão na "
+                      "manutenção dos APKs: quando uma correção de "
+                      "bug do APK estiver pronta na fila segura, o "
+                      "assunto chega explicado assim e o Paulo decide "
+                      "em um clique, sem formulário, sem digitar "
+                      "código COR-... e sem CONFIRMAR. Este assunto "
+                      "é só teste: nenhuma correção, build ou "
+                      "atualização é publicada por ele.",
+            contexto="Regra da manutenção dos APKs: correção de "
+                     "código nunca sobe sozinha. Aprovada, ela gera "
+                     "build de teste, o Paulo entra e anda na "
+                     "cidade, e só depois de confirmar o teste a "
+                     "versão pode ser promovida para os jogadores. "
+                     "Publicação continua decisão do fundador.",
+            impacto_aprovar="Neste teste, só registra APROVADO com "
+                            "seu nome e trava os botões. Numa "
+                            "correção real, aprovar libera a "
+                            "correção para gerar build de teste "
+                            "(ainda sem publicar para jogadores).",
+            impacto_reprovar="Neste teste, só registra NÃO "
+                             "APROVADO com seu nome e trava os "
+                             "botões. Numa correção real, não "
+                             "aprovar cancela a correção: nada é "
+                             "gerado, publicado ou promovido, e o "
+                             "bug continua na fila para outra "
+                             "solução.",
+            solicitante_nome="Muse (teste pedido pelo Paulo)",
+            guild_id=PILOTO_GUILD_ID,
+            cargos_decisores=[],
+            cargos_nomes="Somente o Paulo (fundador)",
+            prazo_horas=168)
+        return publicar(assunto["codigo"], rest=rest), True
