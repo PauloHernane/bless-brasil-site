@@ -891,6 +891,91 @@ def avisar_paulo_setagem_discord(candidatura):
         return False
 
 
+# --- Setagem ligada (regra de Paulo, 2027-01-01) -------------------------
+# Pessoa setada no painel/Discord por Paulo so recebe posse/lideranca
+# depois de confirmar, com o MESMO nick: logou na cidade, cadastro
+# completo e registrado na cidade (Contas/<nick>.ini). Aprovado por
+# Paulo: Discord -> site -> jogo (fila.ini p/ filterscript conferir de
+# novo e setar OrgLider + Lider da organizacao).
+ORG_ID_CIDADE = {"PREF": 1, "PP": 2, "SMT": 3, "PMM": 4, "CBMDF": 5,
+                 "EB": 6, "BOPE": 7, "PM": 8, "PRF": 9, "PCDF": 10,
+                 "ROXOS": 11, "VERDES": 13, "MEC": 14, "COLINA": 15,
+                 "PF": 39, "LITORAL": 41, "HOSP": 42, "NEWS": 43,
+                 "BLA": 49}
+OPT_KEY = os.environ.get("OPTIKLINK_API_KEY", "")
+OPT_SERVER = os.environ.get("OPTIKLINK_SERVER_ID", "dc741216")
+
+
+def _optik_arquivo(metodo, arquivo, conteudo=None):
+    if not OPT_KEY:
+        raise ErroRecrutamento(
+            "sem acesso ao servidor da cidade para conferir a setagem", 503)
+    from urllib.parse import quote as _q
+    url = ("https://control.optiklink.net/api/client/servers/"
+           f"{OPT_SERVER}/files/"
+           + ("contents" if metodo == "GET" else "write")
+           + f"?file={_q(arquivo)}")
+    req = urllib.request.Request(
+        url, method=metodo,
+        data=conteudo.encode() if conteudo is not None else None,
+        headers={"Authorization": f"Bearer {OPT_KEY}",
+                 "Accept": "application/json",
+                 "Content-Type": "text/plain"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+
+def _trava_cidade(nick):
+    """Os 3 itens de Paulo. Retorna pendencias (vazio = liberado).
+    Senha nunca e lida: so a presenca das chaves conta."""
+    if not re.match(r"^[A-Za-z0-9_\.\[\]\(\)]{3,24}$", str(nick or "")):
+        return ["nick invalido para conferir na cidade"]
+    try:
+        texto = _optik_arquivo("GET", f"/scriptfiles/Contas/{nick}.ini")
+    except ErroRecrutamento:
+        raise
+    except Exception:
+        return [f"nao registrado na cidade: sem conta {nick} "
+                "(precisa logar na cidade com esse nome e completar "
+                "o cadastro antes da posse)"]
+    chaves = {linha.split("=", 1)[0].strip()
+              for linha in texto.splitlines() if "=" in linha}
+    pendencias = []
+    faltando = [c for c in ("Senha", "Level", "Dinheiro")
+                if c not in chaves]
+    if faltando:
+        pendencias.append("cadastro incompleto na cidade: falta "
+                          + ", ".join(faltando))
+    if "UltimoLogin" not in chaves and faltando:
+        pendencias.append("ainda nao logou na cidade com esse nome")
+    return pendencias
+
+
+def _conferir_trava_setagem(row):
+    pendencias = _trava_cidade(row["nick"])
+    if pendencias:
+        raise ErroRecrutamento(
+            "trava da setagem (nada setado): " + "; ".join(pendencias),
+            409)
+
+
+def _ordem_jogo_setagem(row, codigo):
+    """Escreve a ordem na fila da cidade; filterscript confere de novo."""
+    org_id = ORG_ID_CIDADE.get(row["organizacao"], 0)
+    if not org_id:
+        return "sem_org_cidade"
+    ini = ("[setagem]\n"
+           f"codigo={codigo}\n"
+           f"nick={row['nick']}\n"
+           f"organizacao={row['organizacao']}\n"
+           f"org_id={org_id}\n"
+           f"discord_user_id={row['discord_user_id']}\n"
+           "origem=painel\n"
+           "acao=setar_lider\n")
+    _optik_arquivo("POST", "/scriptfiles/SetagemLideranca/fila.ini", ini)
+    return "ordem_enviada"
+
+
 def preparar_setagem_cargo(codigo, solicitado_por_id, solicitado_por_nome,
                            cargo_nome="", cargo_role_id="",
                            avisar_paulo=True):
@@ -914,6 +999,7 @@ def preparar_setagem_cargo(codigo, solicitado_por_id, solicitado_por_nome,
         if not row["discord_user_id"]:
             raise ErroRecrutamento(
                 "candidato sem Discord vinculado para setar cargo", 409)
+        _conferir_trava_setagem(row)
         existente = _buscar_setagem(con, codigo)
         if existente and existente["status"] in (
                 "aguardando_aprovacao_paulo", "executado"):
@@ -985,8 +1071,11 @@ def aprovar_setagem_cargo(codigo, aprovado_por_id, aprovado_por_nome,
                 f"setagem ja esta {setagem['status']}", 409)
         fase2 = _buscar_fase2(con, codigo)
         setagem_dict = _fase2_publico(setagem)
+    _conferir_trava_setagem(row)
+    ordem_jogo = "nao_executado"
     if executar:
         _executar_setagem_discord(setagem_dict)
+        ordem_jogo = _ordem_jogo_setagem(row, codigo)
     with _trava, _con() as con:
         con.execute("BEGIN IMMEDIATE")
         con.execute(
@@ -1003,6 +1092,9 @@ def aprovar_setagem_cargo(codigo, aprovado_por_id, aprovado_por_nome,
             _historico(con, codigo, "setagem_executada",
                        aprovado_por_id, aprovado_por_nome,
                        f"cargo={setagem_dict['cargo_nome']}")
+            _historico(con, codigo, "setagem_jogo",
+                       aprovado_por_id, aprovado_por_nome,
+                       f"nick={row['nick']}; ordem={ordem_jogo}")
         setagem = _buscar_setagem(con, codigo)
         con.commit()
     return _publico(row, fase2=fase2, setagem=setagem)
