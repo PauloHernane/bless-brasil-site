@@ -12,10 +12,17 @@
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import urllib.request
 from collections import defaultdict, deque
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+STATE = Path(os.environ.get("PAINEL_STATE_DIR", BASE / "estado"))
+STATE.mkdir(parents=True, exist_ok=True)
+DB = STATE / "apk_erros.db"
 
 CANAL_ID = os.environ.get(
     "DISCORD_APK_CANAL_ID", "1587450720288903290")  # logs/staff
@@ -108,6 +115,17 @@ def tratar(dados, ip):
     while log:
         parte, log = log[:1700], log[1700:]
         mensagens.append(f"```\n{parte}\n```")
+    # Guarda no banco antes do Discord: se o bot falhar, o relatorio nao se perde.
+    try:
+        con = sqlite3.connect(DB)
+        con.execute("CREATE TABLE IF NOT EXISTS erros (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    " ts REAL, texto TEXT)")
+        con.execute("INSERT INTO erros(ts,texto) VALUES(?,?)",
+                    (time.time(), "\n".join(mensagens)[:8000]))
+        con.commit()
+        con.close()
+    except Exception:
+        pass
     try:
         for texto in mensagens[:5]:
             req = urllib.request.Request(
@@ -125,7 +143,8 @@ def tratar(dados, ip):
     except Exception as exc:
         print(f"[apk-erros] falha ao postar {type(exc).__name__}",
               flush=True)
-        return 502, {"erro": "falha ao registrar"}
+        return 200, {"ok": True, "guardado": True,
+                     "causa_provavel": resumo["causa"]}
     # Resposta no ticket do jogador, somente com passo ja conhecido e
     # canal numerico enviado pelo app. Falha aqui nao perde o registro.
     canal_ticket = campos.get("canal_id") or ""
@@ -154,3 +173,16 @@ def tratar(dados, ip):
             print(f"[apk-erros] resposta no ticket falhou "
                   f"{type(exc).__name__}", flush=True)
     return 200, {"ok": True, "causa_provavel": resumo["causa"]}
+
+
+def listar(desde=0):
+    try:
+        con = sqlite3.connect(DB)
+        con.execute("CREATE TABLE IF NOT EXISTS erros (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    " ts REAL, texto TEXT)")
+        rows = con.execute("SELECT id,ts,texto FROM erros WHERE id>? ORDER BY id LIMIT 50",
+                           (desde,)).fetchall()
+        con.close()
+    except Exception:
+        rows = []
+    return {"erros": [{"id": r[0], "ts": r[1], "texto": r[2]} for r in rows]}

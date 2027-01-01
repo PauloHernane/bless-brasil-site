@@ -1311,6 +1311,14 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(corpo)
             return
+        if rota == "/apk/erros/lista":
+            import apk_erros
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                desde = int((qs.get("desde") or ["0"])[0])
+            except Exception:
+                desde = 0
+            return self.responder(200, apk_erros.listar(desde))
         if rota in ("/apk/lojas", "/apk/postos", "/lojas", "/postos"):
             import lojas_postos
             tipo = "posto" if rota.endswith("postos") else "loja"
