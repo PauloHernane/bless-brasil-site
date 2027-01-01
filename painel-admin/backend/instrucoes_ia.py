@@ -510,6 +510,22 @@ def responder(area_id, pergunta, member=None, user=None):
     """Resposta da IA da area. (texto, resolvida)"""
     area = AREAS.get(area_id) or AREAS["cidade"]
     pergunta = _limpar(pergunta, 500)
+    # Regra permanente do Paulo: instalar/publicar/alterar so
+    # com relato, ideia de melhoria e botoes Aprovar/Nao aprovar.
+    if eh_paulo(user):
+        try:
+            import regra_paulo
+            if regra_paulo.exige_aprovacao(pergunta):
+                return (f"{area['ia']} responde:\nPaulo, pela sua "
+                        "regra eu não executo direto: monto o "
+                        "relato da situação e a ideia de melhoria "
+                        "em português, com impacto de aprovar e "
+                        "de não aprovar, e te marco com os botões "
+                        "**✅ Aprovar / ❌ Não aprovar**. Nada "
+                        "instala, publica ou altera sem o seu "
+                        "clique.", True)
+        except Exception:
+            pass
     texto_norm = _norm(pergunta)
     if _SENSIVEL.search(texto_norm) and not eh_paulo(user):
         return (f"{area['ia']} responde:\n🔒 Isso é ordem sensível e o "

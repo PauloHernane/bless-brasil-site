@@ -96,7 +96,8 @@ def _con():
         decidido_por_id TEXT NOT NULL DEFAULT '',
         decidido_por_nome TEXT NOT NULL DEFAULT '',
         decidido_em INTEGER,
-        motivo TEXT NOT NULL DEFAULT '');
+        motivo TEXT NOT NULL DEFAULT '',
+        ideia_melhoria TEXT NOT NULL DEFAULT '');
     CREATE INDEX IF NOT EXISTS idx_aprovacoes_status
         ON aprovacoes_assuntos(status, canal_id, criado_em DESC);
     CREATE TABLE IF NOT EXISTS aprovacoes_historico(
@@ -110,6 +111,12 @@ def _con():
     CREATE INDEX IF NOT EXISTS idx_aprovacoes_hist
         ON aprovacoes_historico(codigo, criado_em, id);
     """)
+    cols = {r[1] for r in con.execute(
+        "PRAGMA table_info(aprovacoes_assuntos)")}
+    if "ideia_melhoria" not in cols:
+        con.execute("ALTER TABLE aprovacoes_assuntos ADD COLUMN "
+                    "ideia_melhoria TEXT NOT NULL DEFAULT ''")
+        con.commit()
     return con
 
 
@@ -152,7 +159,8 @@ def criar_assunto(tipo, titulo, canal_id, descricao, contexto,
                   impacto_aprovar, impacto_reprovar,
                   solicitante_id="", solicitante_nome="", guild_id="",
                   cargos_decisores=None, cargos_nomes="",
-                  canal_historico_id="", prazo_horas=72, efeito_ref=""):
+                  canal_historico_id="", prazo_horas=72, efeito_ref="",
+                  ideia_melhoria=""):
     """Cria o assunto explicado. Sem explicacao completa, nao cria."""
     tipo = _texto(tipo, "tipo", 2, 60)
     titulo = _texto(titulo, "titulo", 5, 120)
@@ -161,6 +169,7 @@ def criar_assunto(tipo, titulo, canal_id, descricao, contexto,
     impacto_aprovar = _texto(impacto_aprovar, "impacto de aprovar", 15, 800)
     impacto_reprovar = _texto(
         impacto_reprovar, "impacto de reprovar", 15, 800)
+    ideia_melhoria = str(ideia_melhoria or "").strip()[:1000]
     canal_id = str(canal_id or "").strip()
     if not canal_id.isdigit():
         raise ErroAprovacao("canal_id invalido")
@@ -182,14 +191,15 @@ def criar_assunto(tipo, titulo, canal_id, descricao, contexto,
             "solicitante_id,solicitante_nome,guild_id,canal_id,"
             "canal_historico_id,cargos_decisores_json,cargos_nomes,"
             "descricao,contexto,impacto_aprovar,impacto_reprovar,"
-            "efeito_ref,criado_em,expira_em) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "efeito_ref,criado_em,expira_em,ideia_melhoria) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (codigo, tipo, titulo, str(solicitante_id or ""),
              str(solicitante_nome or "")[:80], str(guild_id or ""),
              canal_id, str(canal_historico_id or ""),
              json.dumps(cargos), str(cargos_nomes or "")[:200],
              descricao, contexto, impacto_aprovar, impacto_reprovar,
-             str(efeito_ref or "")[:200], agora, expira))
+             str(efeito_ref or "")[:200], agora, expira,
+             ideia_melhoria))
         _historico(con, codigo, "criado", solicitante_id,
                    solicitante_nome, titulo)
         con.commit()
@@ -259,7 +269,12 @@ def payload_mensagem(assunto):
         {"name": "👤 Quem pediu", "value": quem_pediu, "inline": True},
         {"name": "🏷️ Tipo / protocolo",
          "value": f"{assunto['tipo']} · `{codigo}`", "inline": True},
-        {"name": "🧭 Contexto", "value": assunto["contexto"][:1024]},
+        {"name": "📍 Relato da situação",
+         "value": assunto["contexto"][:1024]},
+        {"name": "💡 Ideia de melhoria",
+         "value": (assunto.get("ideia_melhoria")
+                   or "Melhorar o assunto acima do jeito "
+                      "explicado, sem mudar mais nada.")[:1024]},
         {"name": "✅ Se APROVAR, acontece isto",
          "value": assunto["impacto_aprovar"][:1024]},
         {"name": "❌ Se NÃO APROVAR, acontece isto",
@@ -300,11 +315,16 @@ def payload_mensagem(assunto):
     payload = {"embeds": [embed],
                "components": [{"type": 1, "components": botoes}],
                "allowed_mentions": {"parse": []}}
-    if assunto.get("tipo") == "manutencao_apk_teste" and not decidido:
-        # Marca o Paulo: e ele quem decide a manutencao dos APKs.
+    so_paulo = not (assunto.get("cargos_decisores") or [])
+    if not decidido and (so_paulo or assunto.get("tipo") in
+                         ("manutencao_apk_teste",
+                          "regra_permanente_teste")):
+        # Marca o Paulo: nos assuntos dele, nada executa sem o
+        # clique dele (regra permanente, 2027-01-01).
         payload["content"] = (
-            f"<@{OWNER_ID}> 📱 **Manutenção dos APKs** — assunto "
-            "explicado abaixo. É só tocar em **Aprovar** ou "
+            f"<@{OWNER_ID}> ⚖️ **Preciso da sua aprovação** — "
+            "relato da situação e ideia de melhoria abaixo, em "
+            "português. É só tocar em **Aprovar** ou "
             "**Não aprovar**, sem formulário.")
         payload["allowed_mentions"] = {"users": [str(OWNER_ID)]}
     return payload

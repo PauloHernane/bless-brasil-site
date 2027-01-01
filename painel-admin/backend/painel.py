@@ -3383,6 +3383,9 @@ if __name__ == "__main__":
             _piloto, _piloto_novo = aprovacoes.garantir_piloto()
             _teste, _teste_novo = \
                 aprovacoes.garantir_teste_manutencao_apk()
+            import regra_paulo
+            _regra, _regra_novo = \
+                regra_paulo.garantir_assunto_regra()
             aprovacoes._piloto_erro = ""
             if _piloto:
                 print(f"[aprovacoes] piloto {_piloto['codigo']} "
@@ -3392,7 +3395,11 @@ if __name__ == "__main__":
                 print(f"[aprovacoes] teste manutencao APK "
                       f"{_teste['codigo']} status={_teste['status']} "
                       f"novo={_teste_novo}", flush=True)
-            if _piloto_novo or _teste_novo:
+            if _regra:
+                print(f"[regra-paulo] assunto {_regra['codigo']} "
+                      f"status={_regra['status']} "
+                      f"novo={_regra_novo}", flush=True)
+            if _piloto_novo or _teste_novo or _regra_novo:
                 import persistencia
                 persistencia.backup_sincrono("aprovacoes-piloto")
         except Exception as exc:

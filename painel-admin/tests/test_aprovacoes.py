@@ -79,7 +79,7 @@ class TestAprovacoes(unittest.TestCase):
         payload = aprovacoes.payload_mensagem(assunto)
         embed = payload["embeds"][0]
         nomes = [f["name"] for f in embed["fields"]]
-        for esperado in ("📋 O que é o assunto", "🧭 Contexto",
+        for esperado in ("📋 O que é o assunto", "📍 Relato da situação",
                          "✅ Se APROVAR, acontece isto",
                          "❌ Se NÃO APROVAR, acontece isto",
                          "🎖️ Quem pode decidir", "⏰ Prazo"):

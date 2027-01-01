@@ -584,7 +584,16 @@ def _timeout(user_id, segundos, motivo, guild_id=None):
 
 
 def _responder_no_chat(msg, autor):
-    achado = responder_pergunta(msg.get("content") or "")
+    # Regra do Paulo: audio ou escrito, tanto faz. Audio do
+    # Discord e transcrito e a resposta vem curta e clara.
+    conteudo = msg.get("content") or ""
+    veio_audio = False
+    try:
+        import regra_paulo
+        conteudo, veio_audio = regra_paulo.texto_da_mensagem(msg)
+    except Exception:
+        pass
+    achado = responder_pergunta(conteudo)
     if not achado:
         return {"ok": True}
     topico, canal_id, resposta = achado
@@ -593,6 +602,12 @@ def _responder_no_chat(msg, autor):
     if agora - _ULTIMA_RESPOSTA.get(chave, 0) < 60:
         return {"ok": True, "resposta_segurada": topico}
     _ULTIMA_RESPOSTA[chave] = agora
+    if veio_audio:
+        try:
+            import regra_paulo
+            resposta = regra_paulo.resposta_curta(resposta)
+        except Exception:
+            pass
     texto = f"🤖 <@{autor.get('id')}> {resposta}"
     if str(msg.get("guild_id")) != str(GUILD_ID):
         texto += ("\n👉 ESTE DISCORD É INTERLIGADO AO GERAL BLESS BRASIL; "
