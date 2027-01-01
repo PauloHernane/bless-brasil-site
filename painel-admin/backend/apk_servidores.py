@@ -10,7 +10,7 @@ import os
 SERVIDORES = [
     {"nome": "Bless Brasil — Brasília", "ip": "144.217.64.5", "porta": 6797,
      "acesso": "todos"},
-    {"nome": "Bless Brasil — Rio de Janeiro", "ip": "", "porta": 0,
+    {"nome": "Bless Brasil — Rio de Janeiro", "ip": "51.38.205.167", "porta": 18121,
      "acesso": "administracao"},
     {"nome": "", "ip": "", "porta": 0, "acesso": "fechado"},
     {"nome": "", "ip": "", "porta": 0, "acesso": "fechado"},
