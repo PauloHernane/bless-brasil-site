@@ -2,7 +2,9 @@
 
 Comando Discord **`/tila`**, somente **administração alta (Paulo)** —
 conferido pelo ID imutável da conta dona; cargo de outra pessoa não
-autoriza. Registrado com permissão padrão Administrator e resposta
+autoriza. Sem trava de permissão padrão do Discord (bloqueava até o Paulo:
+"Faltam permissões", 2027-01-01); a autorização é só pelo ID
+dele no handler. Resposta
 efêmera pelo endpoint de interações existente.
 
 ## Comandos
@@ -66,3 +68,13 @@ Health: `tila_executor`, `tila_executor_texturas_dialogos`,
 `tila_log_escritorio`, `tila_publica_sozinha: false`.
 Instalar/publicar continua só com protocolo aprovado pelo Paulo,
 teste no POCO e rollback; cidade oficial e APK intactos.
+
+## Acesso de trabalho (2027-01-01)
+
+Ordem do Paulo: permissões para a Tila fazer o serviço dela no
+**servidor do jogo, site, Discord e APK**. Cargo
+**🧠 TILA — IA MAIOR** criado nos 3 servidores Discord e dado
+somente ao bot; escritório `tila-log` privado (só Paulo + bot,
+com uso de comandos liberado para os dois). Instalar/publicar
+continua só com aprovação do Paulo, item a item, e `/tila` só
+pelo ID dele.

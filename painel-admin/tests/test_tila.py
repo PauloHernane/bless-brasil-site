@@ -92,7 +92,7 @@ class TestTila(unittest.TestCase):
         self.assertIn("HISTÓRICO", self.cmd("historico"))
         d = tila.definicao_comando()
         self.assertEqual(d["name"], "tila")
-        self.assertEqual(d["default_member_permissions"], "8")
+        self.assertNotIn("default_member_permissions", d)  # trava so pelo ID do Paulo
 
 
 if __name__ == "__main__":

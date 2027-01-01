@@ -365,7 +365,11 @@ def texto_status():
     linhas = [f"{NOME} — ativa, só administração alta (Paulo). "
               "Executor ligado: constrói pacote aprovado (skins, mapas, "
               "veículos, correção de texturas e diálogos); nunca "
-              "publica sozinha."]
+              "publica sozinha.",
+              "Acesso de trabalho (ordem do Paulo 2027-01-01): "
+              "servidor do jogo, site/painel, Discord (cargo "
+              "TILA — IA MAIOR nos 3 servidores) e APK. Instalar/"
+              "publicar continua só com aprovação dele, item a item."]
     linhas.append("Protocolos: " + (", ".join(
         f"{r['status']}={r['c']}" for r in rows) or "nenhum"))
     for r in ultimos:
@@ -450,8 +454,12 @@ def definicao_comando():
     escolhas = [{"name": a, "value": a} for a in (
         "pesquisar", "direitos", "baixar", "montar", "construir",
         "aprovar", "recusar", "status", "historico", "ajuda")]
+    # Sem default_member_permissions: a trava Administrator do
+    # Discord bloqueava ate o Paulo ("Faltam permissoes", print
+    # 2027-01-01). Quem autoriza e o handler, somente pelo ID
+    # imutavel do Paulo (eh_admin_alto); outra pessoa que chamar
+    # recebe recusa e nada executa.
     return {"name": "tila", "type": 1, "dm_permission": False,
-            "default_member_permissions": "8",  # Administrator
             "description": "Tila: pesquisar, baixar, montar e construir "
                            "(admin alto, com protocolo)",
             "options": [

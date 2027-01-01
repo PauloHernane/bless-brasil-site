@@ -1067,6 +1067,8 @@ class Handler(BaseHTTPRequestHandler):
                 "tila_ia_construtora": True,
                 "tila_comando": "/tila",
                 "tila_so_admin_alto": True,
+                "tila_acesso_trabalho": ["servidor", "site",
+                                         "discord", "apk"],
                 "tila_executor": True,
                 "tila_executor_texturas_dialogos": True,
                 "tila_log_escritorio": "1588254380996427836",
