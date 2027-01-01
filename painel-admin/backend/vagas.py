@@ -96,6 +96,12 @@ def criar(dados, token):
 
 def listar():
     con = _db()
+    if not con.execute("SELECT COUNT(*) FROM vagas").fetchone()[0]:
+        m = MODELOS["streamer"]
+        con.execute("INSERT INTO vagas(ts,titulo,descricao,perguntas,aberta) VALUES(?,?,?,?,1)",
+                    (time.time(), m["titulo"], m["descricao"],
+                     json.dumps(m["perguntas"], ensure_ascii=False)))
+        con.commit()
     rows = con.execute("SELECT id,titulo,descricao,perguntas FROM vagas WHERE aberta=1 ORDER BY id").fetchall()
     con.close()
     return {"vagas": [{"id": r[0], "titulo": r[1], "descricao": r[2],
