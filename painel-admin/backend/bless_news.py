@@ -2,7 +2,8 @@
 """IA Bless News: publica acontecimentos relevantes da cidade e do Discord.
 
 Regras:
-- Todo boletim sai com @here, sem IP e sem dados pessoais.
+- Boletim em letras grandes nos jornais/midias/atualizacoes dos
+  tres Discord; IP oficial so em convite/novidade, sem dado pessoal.
 - Eventos entram numa fila deduplicada e sao agrupados num boletim,
   no maximo 1 a cada BLESS_NEWS_INTERVALO_MIN (padrao 30 min).
 - Evento urgente (prioridade >= 90) pode sair antes, respeitando
@@ -31,6 +32,21 @@ CHANNEL_ID = os.environ.get("DISCORD_BLESS_NEWS_CHANNEL_ID",
                             "1586956385822965791")  # BLESS-NEWS
 ATUALIZACOES_CHANNEL_ID = os.environ.get(
     "DISCORD_ATUALIZACOES_CHANNEL_ID", "1586021676632776865")
+IP_CIDADE = "144.217.64.5:6797"
+# Jornais/midias/atualizacoes dos tres Discord (Paulo 2027-01-01).
+CANAIS_NOTICIAS = [
+    ("1586956385822965791", "BLESS NEWS"),
+    ("1586960826227494942", "JORNAL BLESS BRASIL"),
+    ("1586965232595767357", "MATERIAS DA CIDADE"),
+    ("1588228273064644699", "MIDIA"),
+    ("1588238275049689312", "MATERIAS-DIVULGACAO"),
+    ("1587518778579755069", "NOVIDADES BLESS BRASIL"),
+    ("1586021676632776865", "ATUALIZACOES DA CIDADE"),
+    ("1586583002731782295", "ATUALIZACOES"),
+    ("1587472861117817027", "BLESS NEWS (Organizacoes)"),
+    ("1587472806541791242", "ANUNCIOS (Organizacoes)"),
+    ("1587618989348098100", "ANUNCIOS (Tickets)"),
+]
 SITE_URL = os.environ.get(
     "BLESS_SITE_URL", "https://paulohernane.github.io/bless-brasil-site/")
 _anunciador_cidade = None
@@ -63,7 +79,28 @@ TIPOS = {
     "moderacao_resumo": ("🛡️", "MODERAÇÃO", 35, True),
     "ponto_resumo": ("🕐", "SERVIÇO NA CIDADE", 35, True),
     "anuncio": ("📢", "COMUNICADO", 85, False),
+    "fundador": ("👑", "NOVIDADE DO FUNDADOR", 95, False),
+    "teste": ("🧪", "TESTE", 95, False),
+    "organizacao": ("🏢", "ORGANIZACAO", 75, False),
+    "patente": ("🎖️", "PATENTE", 70, False),
+    "lider": ("👑", "LIDERANCA", 80, False),
+    "lei": ("⚖️", "LEI APROVADA", 85, False),
+    "energia": ("⚡", "EQUATORIAL / ENERGIA", 75, False),
+    "internet": ("🌐", "INTERNET BLESS", 70, False),
+    "sus": ("🏥", "SUS BLESS", 75, False),
+    "beneficio": ("🤝", "BENEFICIOS / CRAS", 75, False),
+    "evento": ("🎉", "EVENTO", 90, False),
+    "correcao": ("🛠️", "CORRECAO / NOVIDADE", 65, False),
+    "novidade": ("✨", "NOVIDADE", 85, False),
 }
+TIPOS_COM_IP = {"fundador", "teste", "novidade", "recrutamento",
+                "evento", "cidade_evento"}
+PRIVADO_RE = re.compile(
+    r"denuncia|documento pessoal|senha|password|token|rcon|"
+    r"punicao individual|banido|kickado", re.I)
+# NOT-0001 foi o teste manual ja entregue nos 11 canais antes do
+# coletor automatico entrar; nunca republicar esse protocolo.
+PROTOCOLOS_CIDADE_JA_ENTREGUES = {"NOT-0001"}
 
 
 def _token():
@@ -98,6 +135,15 @@ def db():
         criado_em INTEGER NOT NULL, publicado_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS bless_news_estado(
         chave TEXT PRIMARY KEY, valor TEXT)""")
+    cols = {r[1] for r in con.execute(
+        "PRAGMA table_info(bless_news_fila)").fetchall()}
+    for col in ("local", "organizacao", "autor"):
+        if col not in cols:
+            con.execute(f"ALTER TABLE bless_news_fila ADD COLUMN {col} TEXT")
+    con.execute("""CREATE TABLE IF NOT EXISTS bless_news_entregas(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        publicacao_id INTEGER, canal_id TEXT, canal_nome TEXT,
+        mensagem_id TEXT, ok INTEGER, entregue_em INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS bless_news_publicacoes(
         id INTEGER PRIMARY KEY AUTOINCREMENT, publicado_em INTEGER NOT NULL,
         itens TEXT NOT NULL, resumo TEXT NOT NULL)""")
@@ -117,12 +163,13 @@ def _estado_set(con, chave, valor):
 
 
 def registrar_evento(tipo, titulo, descricao="", fonte="discord",
-                     prioridade=None, chave=None, agora=None):
+                     prioridade=None, chave=None, agora=None,
+                     local="", organizacao="", autor=""):
     """Enfileira evento relevante. Retorna True se entrou (sem duplicar)."""
     if tipo not in TIPOS:
         return False
     titulo, descricao = limpar(titulo, 140), limpar(descricao, 300)
-    if not titulo:
+    if not titulo or PRIVADO_RE.search(titulo + " " + descricao):
         return False
     agora = int(agora or time.time())
     prioridade = TIPOS[tipo][2] if prioridade is None else int(prioridade)
@@ -132,10 +179,11 @@ def registrar_evento(tipo, titulo, descricao="", fonte="discord",
     with db() as con:
         cur = con.execute(
             "INSERT OR IGNORE INTO bless_news_fila"
-            "(chave,tipo,titulo,descricao,fonte,prioridade,criado_em) "
-            "VALUES(?,?,?,?,?,?,?)",
+            "(chave,tipo,titulo,descricao,fonte,prioridade,criado_em,"
+            "local,organizacao,autor) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (str(chave)[:120], tipo, titulo, descricao, fonte,
-             prioridade, agora))
+             prioridade, agora, limpar(local, 80),
+             limpar(organizacao, 60), limpar(autor, 40)))
         return cur.rowcount > 0
 
 
@@ -148,17 +196,18 @@ def _agrupar(rows):
             grupos.setdefault(r["tipo"], []).append(r)
         else:
             itens.append((r["prioridade"], emoji, rotulo,
-                          r["titulo"], r["descricao"] or ""))
+                          r["titulo"], r["descricao"] or "", r))
     for tipo, lista in grupos.items():
         emoji, rotulo, _, _ = TIPOS[tipo]
         if len(lista) == 1:
             r = lista[0]
             itens.append((r["prioridade"], emoji, rotulo,
-                          r["titulo"], r["descricao"] or ""))
+                          r["titulo"], r["descricao"] or "", r))
         else:
             titulos = "; ".join(limpar(r["titulo"], 60) for r in lista[:5])
             itens.append((max(r["prioridade"] for r in lista), emoji, rotulo,
-                          f"{len(lista)} registros no período", titulos))
+                          f"{len(lista)} registros no período", titulos,
+                          lista[0]))
     itens.sort(key=lambda x: -x[0])
     return itens[:MAX_EVENTOS]
 
@@ -166,16 +215,39 @@ def _agrupar(rows):
 def montar_payload(rows):
     itens = _agrupar(rows)
     linhas = []
-    for _, emoji, rotulo, titulo, descricao in itens:
-        linha = f"{emoji} **{rotulo}:** {titulo}"
+    mostrar_ip = False
+    for _, emoji, rotulo, titulo, descricao, r in itens:
+        linha = f"## {emoji} {rotulo}: {titulo}"
         if descricao:
-            linha += f" — {descricao}"
+            linha += f"\n{descricao}"
+        meta = []
+        try:
+            if r["local"]:
+                meta.append(f"📍 {r['local']}")
+            if r["organizacao"]:
+                meta.append(f"🏢 {r['organizacao']}")
+            if r["autor"]:
+                meta.append(f"✍️ {r['autor']}")
+            if r["tipo"] in TIPOS_COM_IP:
+                mostrar_ip = True
+        except Exception:
+            pass
+        if meta:
+            linha += "\n" + " • ".join(meta)
         linhas.append(linha)
+    import datetime
+    agora_txt = datetime.datetime.now(
+        datetime.timezone(datetime.timedelta(hours=-3))
+    ).strftime("%d/%m/%Y %H:%M")
+    cabecalho = "# 📰 BLESS NEWS — ACONTECEU NA CIDADE"
+    rodape = f"🗓️ {agora_txt} (Brasilia)"
+    if mostrar_ip:
+        rodape += f"\n## 🏙️ Entre na cidade: {IP_CIDADE}"
     payload = {
-        "content": "@here\n📰 **BLESS NEWS — ACONTECEU NA CIDADE**",
+        "content": "@here\n" + cabecalho,
         "embeds": [{
             "title": "📰 BLESS NEWS",
-            "description": "\n".join(linhas)[:4000],
+            "description": ("\n\n".join(linhas) + "\n\n" + rodape)[:4000],
             "color": 0xFF8F00,
             "url": SITE_URL + "#novidades",
             "footer": {"text": "BLESS NEWS • BLESS BRASIL ROLEPLAY • "
@@ -183,16 +255,19 @@ def montar_payload(rows):
         }],
         "allowed_mentions": {"parse": ["everyone"]},
     }
-    # Trava final: nenhum IP/dado pessoal escapa, mesmo vindo da fila.
-    texto = json.dumps(payload, ensure_ascii=False)
-    assert not IP_RE.search(texto.replace("@here", "")), "IP no boletim"
+    texto = json.dumps(payload, ensure_ascii=False).replace(IP_CIDADE, "")
+    assert not IP_RE.search(texto.replace("@here", "")), "IP nao oficial"
     return payload
 
 
 def _postar(payload, channel_id=None):
+    return bool(_postar_detalhe(payload, channel_id))
+
+
+def _postar_detalhe(payload, channel_id=None):
     token = _token()
     if not token:
-        return False
+        return ""
     req = urllib.request.Request(
         f"https://discord.com/api/v10/channels/{channel_id or CHANNEL_ID}/messages",
         data=json.dumps(payload).encode(), method="POST")
@@ -205,15 +280,16 @@ def _postar(payload, channel_id=None):
             raise RuntimeError("redirect recusado")
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=20) as r:
-            return r.status in (200, 201)
-    except (urllib.error.URLError, RuntimeError, TimeoutError):
-        return False
+            corpo = json.loads(r.read() or b"{}")
+            return str(corpo.get("id") or "") if r.status in (200, 201) else ""
+    except (urllib.error.URLError, RuntimeError, TimeoutError, ValueError):
+        return ""
 
 
 def _itens_publicos(rows):
     return [{"emoji": emoji, "rotulo": rotulo, "titulo": titulo,
              "descricao": descricao}
-            for _, emoji, rotulo, titulo, descricao in _agrupar(rows)]
+            for _, emoji, rotulo, titulo, descricao, _r in _agrupar(rows)]
 
 
 def _resumo_cidade(itens):
@@ -240,7 +316,7 @@ def processar(agora=None, poster=None, forcar=False, anunciador_cidade=None):
     with db() as con:
         rows = con.execute(
             "SELECT * FROM bless_news_fila WHERE publicado_em IS NULL "
-            "ORDER BY prioridade DESC, criado_em ASC LIMIT 40").fetchall()
+            "ORDER BY prioridade DESC, criado_em ASC LIMIT 12").fetchall()
         if not rows:
             return {"publicado": False, "motivo": "fila vazia"}
         ultima = int(_estado_get(con, "ultima_publicacao", "0") or 0)
@@ -251,20 +327,35 @@ def processar(agora=None, poster=None, forcar=False, anunciador_cidade=None):
                     "pendentes": len(rows)}
         payload = montar_payload(rows)
         poster_real = poster is None
-        poster = poster or _postar
-        if not poster(payload):
+        mensagem_principal = ""
+        if poster_real:
+            mensagem_principal = _postar_detalhe(payload, CHANNEL_ID)
+            postou = bool(mensagem_principal)
+        else:
+            postou = bool(poster(payload))
+        if not postou:
             return {"publicado": False, "motivo": "sem token ou Discord recusou",
                     "pendentes": len(rows)}
-        # Simultaneo: canal de atualizacoes + feed do site + cidade.
         itens = _itens_publicos(rows)
         resumo = _resumo_cidade(itens)
-        atualizacoes_ok = False
-        if poster_real and ATUALIZACOES_CHANNEL_ID != CHANNEL_ID:
-            atualizacoes_ok = _postar(payload, ATUALIZACOES_CHANNEL_ID)
-        con.execute(
+        cur = con.execute(
             "INSERT INTO bless_news_publicacoes(publicado_em,itens,resumo) "
             "VALUES(?,?,?)",
             (agora, json.dumps(itens, ensure_ascii=False), resumo))
+        pub_id = cur.lastrowid
+        entregas = []
+        if poster_real:
+            for canal_id, canal_nome in CANAIS_NOTICIAS:
+                msg_id = (mensagem_principal if canal_id == CHANNEL_ID
+                          else _postar_detalhe(payload, canal_id))
+                entregas.append((canal_id, canal_nome, msg_id))
+                con.execute(
+                    "INSERT INTO bless_news_entregas(publicacao_id,"
+                    "canal_id,canal_nome,mensagem_id,ok,entregue_em) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (pub_id, canal_id, canal_nome, msg_id,
+                     1 if msg_id else 0, agora))
+        atualizacoes_ok = any(ok for _c, _n, ok in entregas)
         chaves = [r["chave"] for r in rows]
         con.executemany(
             "UPDATE bless_news_fila SET publicado_em=? WHERE chave=?",
@@ -278,7 +369,8 @@ def processar(agora=None, poster=None, forcar=False, anunciador_cidade=None):
         except Exception:
             cidade_ok = False
     return {"publicado": True, "eventos": len(rows), "site": True,
-            "atualizacoes_discord": atualizacoes_ok, "cidade": cidade_ok}
+            "atualizacoes_discord": atualizacoes_ok, "cidade": cidade_ok,
+            "canais": [n for _c, n in CANAIS_NOTICIAS]}
 
 
 # ---------------- Coletores ----------------
@@ -430,6 +522,35 @@ def coletar_cidade(eventos, online, agora=None):
     return novos
 
 
+def coletar_fila_cidade(texto, agora=None):
+    """Fila do jogo NoticiasCidade/fila.txt -> fila deduplicada.
+
+    Linha: protocolo|data|tipo|titulo|descricao|local|org|autor|prioridade
+    Privado nunca entra; protocolo e a chave de deduplicacao.
+    """
+    agora = int(agora or time.time())
+    novos = 0
+    for linha in str(texto or "").splitlines():
+        partes = linha.strip().split("|")
+        if len(partes) < 9:
+            continue
+        protocolo, _data, tipo, titulo, descricao, local, org, autor, prio = partes[:9]
+        if protocolo in PROTOCOLOS_CIDADE_JA_ENTREGUES:
+            continue
+        if tipo not in TIPOS or PRIVADO_RE.search(titulo + " " + descricao):
+            continue
+        try:
+            prioridade = int(prio)
+        except ValueError:
+            prioridade = None
+        if registrar_evento(tipo, titulo, descricao, fonte="cidade",
+                            prioridade=prioridade,
+                            chave=f"cidade-{protocolo}", agora=agora,
+                            local=local, organizacao=org, autor=autor):
+            novos += 1
+    return novos
+
+
 def status():
     with db() as con:
         pendentes = con.execute(
@@ -438,6 +559,7 @@ def status():
         ultima = int(_estado_get(con, "ultima_publicacao", "0") or 0)
     return {"ativa": ATIVA, "configurada": configurada(),
             "canal": CHANNEL_ID, "pendentes": pendentes,
+            "canais": [{"id": c, "nome": n} for c, n in CANAIS_NOTICIAS],
             "ultima_publicacao": ultima,
             "intervalo_min": INTERVALO_SEG // 60}
 
@@ -459,8 +581,11 @@ def iniciar(coletor_cidade=None, anunciador_cidade=None):
             try:
                 coletar_discord()
                 if coletor_cidade:
-                    eventos, online = coletor_cidade()
+                    resultado = coletor_cidade()
+                    eventos, online = resultado[0], resultado[1]
                     coletar_cidade(eventos, online)
+                    if len(resultado) > 2 and resultado[2]:
+                        coletar_fila_cidade(resultado[2])
                 processar()
             except Exception:
                 pass

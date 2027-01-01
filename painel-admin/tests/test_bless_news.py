@@ -17,6 +17,8 @@ class BlessNewsTest(unittest.TestCase):
         with bn.db() as con:
             con.execute("DELETE FROM bless_news_fila")
             con.execute("DELETE FROM bless_news_estado")
+            con.execute("DELETE FROM bless_news_entregas")
+            con.execute("DELETE FROM bless_news_publicacoes")
 
     def test_limpa_ip_e_dados(self):
         self.assertNotIn("144.217", bn.limpar("entra 144.217.64.5:6797 agora"))
@@ -70,6 +72,49 @@ class BlessNewsTest(unittest.TestCase):
             con.execute("INSERT INTO cadastros_players VALUES"
                         "('y','Novo_Cidadao','SMT','APROVADO',150)")
         self.assertEqual(bn.coletar_discord(agora=200), 1)
+
+    def test_fila_cidade_dedupe_privado_e_teste_manual(self):
+        fila = "\n".join([
+            "NOT-0001|01/01/2027 22:47|teste|Teste manual|Ja entregue|"
+            "Brasilia|Bless Brasil|Dg_Games|95",
+            "NOT-0002|01/01/2027 23:00|fundador|Cidade conectada|"
+            "Novidade publica|Brasilia|Prefeitura Bless|Dg_Games|95",
+            "NOT-0003|01/01/2027 23:01|novidade|Denuncia privada|"
+            "Nao publicar|Brasilia|Bless Brasil|Alguem|95",
+        ])
+        self.assertEqual(bn.coletar_fila_cidade(fila, agora=1000), 1)
+        self.assertEqual(bn.coletar_fila_cidade(fila, agora=1001), 0)
+        enviados = []
+        r = bn.processar(agora=2000,
+                         poster=lambda p: enviados.append(p) or True)
+        self.assertTrue(r["publicado"])
+        texto = str(enviados[0])
+        self.assertIn("# 📰 BLESS NEWS", texto)
+        self.assertIn("## 👑 NOVIDADE DO FUNDADOR", texto)
+        self.assertIn("144.217.64.5:6797", texto)
+        self.assertNotIn("Denuncia privada", texto)
+
+    def test_entrega_registrada_nos_11_canais(self):
+        bn.registrar_evento("fundador", "Prova do coletor",
+                            chave="cidade-NOT-TESTE", agora=1000)
+        original = bn._postar_detalhe
+        chamadas = []
+        bn._postar_detalhe = lambda payload, canal: (
+            chamadas.append(canal) or f"msg-{canal}")
+        try:
+            r = bn.processar(agora=2000)
+        finally:
+            bn._postar_detalhe = original
+        self.assertTrue(r["publicado"])
+        self.assertEqual(len(chamadas), 11)
+        self.assertEqual(set(chamadas),
+                         {c for c, _n in bn.CANAIS_NOTICIAS})
+        with bn.db() as con:
+            entregas = con.execute(
+                "SELECT COUNT(*) c, SUM(ok) ok FROM bless_news_entregas"
+            ).fetchone()
+        self.assertEqual(entregas["c"], 11)
+        self.assertEqual(entregas["ok"], 11)
 
 
 if __name__ == "__main__":

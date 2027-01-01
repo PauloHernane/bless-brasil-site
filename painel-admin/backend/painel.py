@@ -274,6 +274,18 @@ def eventos_ponte():
         return []
 
 
+def noticias_ponte():
+    """Fila de noticias publicas gravada pela cidade."""
+    if not OPT_KEY:
+        return ""
+    try:
+        return optik_download(
+            "/scriptfiles/NoticiasCidade/fila.txt").decode(
+                "utf-8", "replace")
+    except Exception:
+        return ""
+
+
 def log_servidor():
     if not OPT_KEY:
         return ""
@@ -3350,7 +3362,8 @@ if __name__ == "__main__":
             import bless_news
             bless_news.iniciar(
                 lambda: (eventos_ponte(),
-                         (status_ponte() or {}).get("online", 0)),
+                         (status_ponte() or {}).get("online", 0),
+                         noticias_ponte()),
                 anunciador_cidade=lambda texto: executar_acao(
                     "anuncio", "", texto, "Bless News",
                     "BlessNews").get("ok"))
