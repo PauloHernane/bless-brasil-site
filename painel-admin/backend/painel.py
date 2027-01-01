@@ -1263,6 +1263,20 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 desde = 0
             return self.responder(200, apk_chat.listar(desde))
+        if rota == "/apk/servidores/pagina":
+            import apk_servidores
+            corpo = apk_servidores.pagina().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+        if rota == "/apk/servidores/admin":
+            import apk_servidores
+            qs = parse_qs(urlparse(self.path).query)
+            nick = (qs.get("nick") or [""])[0]
+            return self.responder(200, {"admin": apk_servidores.eh_admin(nick)})
         if rota in ("/apk/lojas", "/apk/postos", "/lojas", "/postos"):
             import lojas_postos
             tipo = "posto" if rota.endswith("postos") else "loja"
