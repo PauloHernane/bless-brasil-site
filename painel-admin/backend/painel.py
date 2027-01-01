@@ -615,6 +615,8 @@ small{color:#cbb8ff}
 </style></head><body><h1>⚙️ Configurações Bless Brasil</h1>
 <a href="/apk/chat/pagina">💬 Falar com a Muse<br><small>Chat dentro do APK, sem sair do jogo</small></a>
 <a href="/apk/servidores/pagina">🏙️ Servidores<br><small>Brasília, Rio de Janeiro (administração) e espaços fechados</small></a>
+<a href="https://discord.gg/7mhhkv5XW">🎧 Discord oficial<br><small>Comunidade, avisos e suporte</small></a>
+<a href="https://paulohernane.github.io/bless-brasil-site/">🌐 Site oficial<br><small>Conta, jornal, forum e download</small></a>
 <a href="/vagas/pagina">📋 Vagas da equipe<br><small>Streamer oficial e outras vagas abertas</small></a>
 </body></html>"""
 
