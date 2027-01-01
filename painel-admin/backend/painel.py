@@ -604,6 +604,20 @@ def contexto_ia_hub():
             "executar_acao": executar_acao, "sistemas_extras": extras}
 
 
+MENU_PAGINA = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configuracoes Bless Brasil</title><style>
+body{margin:0;font-family:sans-serif;background:#150a2e;color:#fff;padding:16px}
+h1{color:#ffd23f;font-size:20px}
+a{display:block;margin:12px 0;padding:16px;border-radius:14px;background:#2a1650;
+color:#fff;text-decoration:none;font-size:17px}
+small{color:#cbb8ff}
+</style></head><body><h1>⚙️ Configurações Bless Brasil</h1>
+<a href="/apk/chat/pagina">💬 Falar com a Muse<br><small>Chat dentro do APK, sem sair do jogo</small></a>
+<a href="/apk/servidores/pagina">🏙️ Servidores<br><small>Brasília, Rio de Janeiro (administração) e espaços fechados</small></a>
+<a href="/vagas/pagina">📋 Vagas da equipe<br><small>Streamer oficial e outras vagas abertas</small></a>
+</body></html>"""
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -1289,6 +1303,14 @@ class Handler(BaseHTTPRequestHandler):
         if rota == "/vagas/lista":
             import vagas
             return self.responder(200, vagas.listar())
+        if rota == "/apk/menu/pagina":
+            corpo = MENU_PAGINA.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
         if rota in ("/apk/lojas", "/apk/postos", "/lojas", "/postos"):
             import lojas_postos
             tipo = "posto" if rota.endswith("postos") else "loja"
