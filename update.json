@@ -1,6 +1,6 @@
 {
-  "apkSha256": "9b9daf678f91cd260ab7be626823e867a39615e9877747c6c6961519ed102d6c",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1Jud07Pjx6_RgUIS0-IN-ZZ1HSIdkkahX&export=download&confirm=t",
+  "apkSha256": "01a9cf54c00ee8ccf980cd18199ce3799034cf1ee84e7a9833953fa9393cea7e",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1LvTpmW840BGEBM7LSfZW9tLNoa_rkTGu&export=download&confirm=t",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "6528c66a388ba406d043b4387377b0925650626e7c54de0e8b234811e5554c0b",
   "cacheFullSize": 929761368,
@@ -16,7 +16,7 @@
   "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
   "dataVersion": 4,
   "mandatory": false,
-  "notes": "Atualizacao Bless Brasil v215: correcao da cidade incompleta. O APK confere a cidade antes de jogar e baixa de novo se estiver cortada.",
-  "versionCode": 215,
-  "versionName": "sp-teste-15"
+  "notes": "Atualizacao Bless Brasil v216: tela de download da cidade corrigida e visivel, engrenagem MENU visivel. Deixe baixar a cidade completa sem fechar o APK.",
+  "versionCode": 216,
+  "versionName": "sp-teste-16"
 }
