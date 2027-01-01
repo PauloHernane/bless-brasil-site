@@ -286,6 +286,19 @@ def noticias_ponte():
         return ""
 
 
+def coletor_noticias_cidade():
+    """Coleta isolada: falha em eventos/status nao bloqueia a fila."""
+    try:
+        eventos = eventos_ponte()
+    except Exception:
+        eventos = []
+    try:
+        online = (status_ponte() or {}).get("online", 0)
+    except Exception:
+        online = 0
+    return eventos, online, noticias_ponte()
+
+
 def log_servidor():
     if not OPT_KEY:
         return ""
@@ -3361,9 +3374,7 @@ if __name__ == "__main__":
             musica_discord.iniciar_player()
             import bless_news
             bless_news.iniciar(
-                lambda: (eventos_ponte(),
-                         (status_ponte() or {}).get("online", 0),
-                         noticias_ponte()),
+                coletor_noticias_cidade,
                 anunciador_cidade=lambda texto: executar_acao(
                     "anuncio", "", texto, "Bless News",
                     "BlessNews").get("ok"))

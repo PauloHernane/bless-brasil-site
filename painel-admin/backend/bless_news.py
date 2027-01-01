@@ -322,6 +322,8 @@ def processar(agora=None, poster=None, forcar=False, anunciador_cidade=None):
         ultima = int(_estado_get(con, "ultima_publicacao", "0") or 0)
         urgente = any(r["prioridade"] >= 90 for r in rows)
         espera = URGENTE_SEG if urgente else INTERVALO_SEG
+        if ultima > agora + espera:  # estado restaurado do futuro
+            ultima = 0
         if not forcar and ultima and agora - ultima < espera:
             return {"publicado": False, "motivo": "anti-spam",
                     "pendentes": len(rows)}
@@ -580,15 +582,24 @@ def iniciar(coletor_cidade=None, anunciador_cidade=None):
         while True:
             try:
                 coletar_discord()
-                if coletor_cidade:
+            except Exception as exc:
+                print(f"[bless-news] coletor Discord: {type(exc).__name__}",
+                      flush=True)
+            if coletor_cidade:
+                try:
                     resultado = coletor_cidade()
                     eventos, online = resultado[0], resultado[1]
                     coletar_cidade(eventos, online)
                     if len(resultado) > 2 and resultado[2]:
                         coletar_fila_cidade(resultado[2])
+                except Exception as exc:
+                    print(f"[bless-news] coletor cidade: "
+                          f"{type(exc).__name__}", flush=True)
+            try:
                 processar()
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[bless-news] publicar: {type(exc).__name__}",
+                      flush=True)
             time.sleep(60)
 
     threading.Thread(target=loop, daemon=True, name="bless-news").start()
