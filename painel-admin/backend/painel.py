@@ -47,6 +47,13 @@ OPT_BASE = "https://control.optiklink.net"
 DB_LOCAL = os.environ.get("PAINEL_DB_PATH", "")
 IA_AUTO = os.environ.get("IA_AUTO_SEGURO", "") == "1"
 PORT = int(os.environ.get("PORT", "8765"))
+# No boot real (__main__) a porta abre antes da restauracao do backup:
+# restaurar pode paginar/baixar muitos backups no Discord e o Render
+# mata o deploy se nenhuma porta abrir a tempo. Ate a restauracao
+# terminar, so /health e downloads publicos respondem; o resto recebe
+# 503 para nao gravar por cima de um estado ainda nao restaurado.
+RESTAURACAO_PRONTA = threading.Event()
+RESTAURACAO_PRONTA.set()
 
 ACOES = {
     "anuncio", "mensagem", "kick", "ban", "desban", "congelar", "descongelar",
@@ -809,6 +816,15 @@ class Handler(BaseHTTPRequestHandler):
         _token, s = self.sessao()
         return not (s and s.get("papel") == "fundador")
 
+    def _restauracao_bloqueia(self, rota):
+        if RESTAURACAO_PRONTA.is_set():
+            return False
+        liberadas = ("/health", "/apk/update/latest.json",
+                     "/apk/gamedata/manifest.json",
+                     "/artwork/manifest.json")
+        return not (rota in liberadas
+                    or rota.startswith("/artwork/models/"))
+
     def _cookie_sessao(self, token, max_age=28800):
         seguro = "; Secure" if self.headers.get(
             "X-Forwarded-Proto") == "https" else ""
@@ -931,6 +947,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         rota = urlparse(self.path).path
+        if self._restauracao_bloqueia(rota):
+            return self.responder(503, {
+                "erro": "restaurando backup, tente em instantes",
+                "restaurando": True}, extras={"Retry-After": "5"})
         if self._manutencao_bloqueia(rota):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
@@ -1042,6 +1062,7 @@ class Handler(BaseHTTPRequestHandler):
                 "conta_backup_imediato": True,
                 "conta_restauracao_sem_vazio": True,
                 "ok": True, "servico": "bless-painel",
+                "restauracao_pronta": RESTAURACAO_PRONTA.is_set(),
                 "pix_direto_configurado": bool(os.environ.get("LOJA_PIX_CHAVE")),
                 "stone_pix_ativo": os.environ.get("STONE_PIX_ATIVO", "0") == "1",
                 "recrutamento_bot_token": bool(os.environ.get("DISCORD_BOT_TOKEN")),
@@ -1800,6 +1821,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = urlparse(self.path).path
+        if self._restauracao_bloqueia(rota):
+            return self.responder(503, {
+                "erro": "restaurando backup, tente em instantes",
+                "restaurando": True}, extras={"Retry-After": "5"})
         if self._manutencao_bloqueia(rota):
             return self.responder(503, {
                 "erro": "sistema em manutencao pelo fundador",
@@ -3381,23 +3406,35 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    try:
-        import persistencia
-        persistencia.restaurar_se_preciso()
-        persistencia.iniciar_agendador()
-    except Exception as exc:
-        print(f"AVISO persistencia nao iniciou: {type(exc).__name__}",
-              flush=True)
+    # Porta primeiro: a restauracao do backup (Discord) pode demorar
+    # minutos; se ela rodar antes do bind, o Render nao detecta porta
+    # aberta e mata o deploy (health timeout), mesmo com build OK.
+    RESTAURACAO_PRONTA.clear()
+    servidor = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    def restaurar_backup():
+        try:
+            import persistencia
+            persistencia.restaurar_se_preciso()
+            persistencia.iniciar_agendador()
+        except Exception as exc:
+            print(f"AVISO persistencia nao iniciou: {type(exc).__name__}",
+                  flush=True)
+        finally:
+            RESTAURACAO_PRONTA.set()
+            print("Restauracao de boot concluida; rotas liberadas.",
+                  flush=True)
     if not SENHA_HASH and not DEMO:
         print("AVISO: login legado desligado; primeiro acesso do "
               "fundador pela tela do painel com codigo no canal "
               "privado do Discord ou ADMIN_SETUP_CODIGO no Render")
     print(f"Painel Admin Bless Brasil em http://0.0.0.0:{PORT} "
-          f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})")
+          f"(ponte host: {'ligada' if OPT_KEY else 'desligada'}, demo: {DEMO})",
+          flush=True)
     def iniciar_background():
         # O HTTP sobe primeiro: numa partida fria do Render, a primeira
         # interacao do Discord nao pode competir com sincronizacoes que
         # chamam OptikLink/Discord logo na subida.
+        RESTAURACAO_PRONTA.wait()
         time.sleep(5)
         try:
             import bless_news
@@ -3470,6 +3507,7 @@ if __name__ == "__main__":
     # deploys). Backup sincrono logo apos publicar para o registro
     # sobreviver a um deploy.
     def _tentar_piloto(tentativa=1):
+        RESTAURACAO_PRONTA.wait()
         time.sleep(8 if tentativa == 1 else 60)
         try:
             import aprovacoes
@@ -3510,8 +3548,10 @@ if __name__ == "__main__":
             if tentativa < 5:
                 _tentar_piloto(tentativa + 1)
 
+    threading.Thread(target=restaurar_backup, daemon=True,
+                     name="restaurar-backup").start()
     threading.Thread(target=_tentar_piloto, daemon=True,
                      name="aprovacoes-piloto").start()
     threading.Thread(target=iniciar_background, daemon=True,
                      name="background").start()
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    servidor.serve_forever()
