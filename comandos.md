@@ -16,11 +16,11 @@ Total: 854 comandos únicos (gamemode NRP + módulos incluídos + 34 side_script
 
 ## Policia e Justica (54)
 
-/abordar, /aceitarguincho, /advogado, /algemar, /anularpunicao, /apreenderdesordem, /apreenderveiculo, /autossmt, /blitz, /blitzs, /cameras, /chamarguincho, /cone, /consultarcnh, /consultarplaca, /desalgemar, /desguinchar, /diploma, /documentosmt, /encerrarblitz, /exercito, /faxsmt, /ficha, /garagemsmt, /guinchar, /justica, /liberarabordagem, /liberarveiculo, /multar, /multarsmt, /nomearjustica, /patiosmt, /pms, /processo, /protocolo, /quartelpm, /radarmovel, /recorrer, /sedepm, /semaforo, /semaforosmt, /skinpf, /skinpflider, /smt, /smtajuda, /smtbarreira, /smtcone, /smttransito, /tirarcones, /tirarradarmovel, /tirarsemaforo, /tirarsmtbarreiras, /tirarsmtcones, /transitoinfo
+/abordar, /aceitarguincho, /advogado, /algemar, /anularpunicao, /apreenderdesordem, /apreenderveiculo, /autossmt, /blitz, /pmm, /basespolicias, /blitzs, /cameras, /chamarguincho, /cone, /consultarcnh, /consultarplaca, /desalgemar, /desguinchar, /diploma, /documentosmt, /encerrarblitz, /exercito, /faxsmt, /ficha, /garagemsmt, /guinchar, /justica, /liberarabordagem, /liberarveiculo, /multar, /multarsmt, /nomearjustica, /patiosmt, /pms, /processo, /protocolo, /quartelpm, /radarmovel, /recorrer, /sedepm, /semaforo, /semaforosmt, /skinpf, /skinpflider, /smt, /smtajuda, /smtbarreira, /smtcone, /smttransito, /tirarcones, /tirarradarmovel, /tirarsemaforo, /tirarsmtbarreiras, /tirarsmtcones, /transitoinfo
 
 ## Saude (17)
 
-/ambulancia, /cartaosus, /consulta, /emergencia, /exames, /farmaciasus, /internacao, /minhasaude, /remediosus, /reporverbasus, /samu, /saude, /skinhp, /skinhplider, /sus, /triagem, /verbassus
+/ambulancia, /cartaosus, /consulta, /emergencia, /190, /192, /193, /exames, /farmaciasus, /internacao, /minhasaude, /remediosus, /reporverbasus, /samu, /saude, /skinhp, /skinhplider, /sus, /triagem, /verbassus
 
 ## Economia e trabalhos (51)
 
