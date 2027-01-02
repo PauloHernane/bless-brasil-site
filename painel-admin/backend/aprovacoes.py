@@ -160,7 +160,7 @@ def criar_assunto(tipo, titulo, canal_id, descricao, contexto,
                   solicitante_id="", solicitante_nome="", guild_id="",
                   cargos_decisores=None, cargos_nomes="",
                   canal_historico_id="", prazo_horas=72, efeito_ref="",
-                  ideia_melhoria=""):
+                  ideia_melhoria="", codigo_forcado=""):
     """Cria o assunto explicado. Sem explicacao completa, nao cria."""
     tipo = _texto(tipo, "tipo", 2, 60)
     titulo = _texto(titulo, "titulo", 5, 120)
@@ -179,8 +179,9 @@ def criar_assunto(tipo, titulo, canal_id, descricao, contexto,
     expira = agora + int(prazo_horas) * 3600 if prazo_horas else None
     with _trava, _con() as con:
         for _ in range(20):
-            codigo = "APR-" + "".join(
-                secrets.choice(ALFABETO) for _ in range(6))
+            codigo = (str(codigo_forcado).strip().upper()
+                      or "APR-" + "".join(
+                          secrets.choice(ALFABETO) for _ in range(6)))
             existe = con.execute(
                 "SELECT 1 FROM aprovacoes_assuntos WHERE codigo=?",
                 (codigo,)).fetchone()
@@ -645,7 +646,7 @@ def _garantir_piloto(rest=None):
                 recentes = (rest or _rest_padrao)(
                     "GET",
                     f"/channels/{assunto['canal_id']}/messages?limit=20")
-                for msg in recentes or []:
+                for msg in (recentes if isinstance(recentes, list) else []):
                     botoes = [b for linha in msg.get("components", [])
                               for b in linha.get("components", [])]
                     if any(assunto["codigo"] in str(
@@ -822,6 +823,45 @@ def _efeito_correcao_cache_cidade(assunto):
 registrar_efeito("correcao_cache_cidade", _efeito_correcao_cache_cidade)
 
 
+def _criar_assunto_cache(cor, codigo_forcado=""):
+    return criar_assunto(
+        tipo="correcao_cache_cidade",
+        titulo="Correção real: erro ao baixar a cache da cidade",
+        canal_id=PILOTO_CANAL_ID,
+        descricao=(
+            "Situação: no aparelho do Paulo o APK parou em "
+            "'ERRO DE INSTALAÇÃO / Erro ao baixar: cache da "
+            "cidade'. A manutenção dos APKs dizia que nenhuma "
+            "correção esperava decisão porque o erro nunca "
+            "tinha sido registrado na fila. Agora ele está "
+            f"registrado como correção {cor['codigo']} "
+            "aguardando a sua decisão, sem duplicar."),
+        contexto=(
+            "Ideia de melhoria: conferir o link e o arquivo "
+            "da cache, tamanho e hash no update.json, "
+            "retomada do download, espaço e permissão no "
+            "aparelho e a extração dos arquivos da cidade, "
+            "provando o download de ponta a ponta antes de "
+            "entregar. Não desinstale nada por enquanto: "
+            "desinstalar pode apagar a cache já baixada."),
+        impacto_aprovar=(
+            "Libera a correção para gerar build de teste. "
+            "Nada é publicado para os jogadores: primeiro o "
+            "download é provado, depois o Paulo testa "
+            "entrando na cidade e só então decide publicar."),
+        impacto_reprovar=(
+            "Cancela esta correção: nada é gerado nem "
+            "publicado, e o erro de download da cache "
+            "continua sem correção na fila."),
+        solicitante_nome="Muse (erro relatado pelo Paulo)",
+        guild_id=PILOTO_GUILD_ID,
+        cargos_decisores=[],
+        cargos_nomes="Somente o Paulo (fundador)",
+        prazo_horas=168,
+        efeito_ref=cor["codigo"],
+        codigo_forcado=codigo_forcado)
+
+
 def garantir_correcao_cache_cidade(rest=None):
     """Correcao REAL do erro 'Erro ao baixar: cache da cidade'
     (print do Paulo, 2027-01-02), uma unica vez, explicada, com
@@ -851,41 +891,43 @@ def garantir_correcao_cache_cidade(rest=None):
                 except Exception:
                     pass
             return assunto, False
+        # Se o banco se perdeu num deploy mas a mensagem ja esta
+        # no canal, adota a existente (mesmos codigos) em vez de
+        # postar duplicado.
+        try:
+            recentes = (rest or _rest_padrao)(
+                "GET", f"/channels/{PILOTO_CANAL_ID}/messages?limit=50")
+        except Exception:
+            recentes = []
+        for msg in (recentes if isinstance(recentes, list) else []):
+            titulos = [str(e.get("title") or "")
+                       for e in msg.get("embeds", [])]
+            if not any("Correção real: erro ao baixar a cache"
+                       in t for t in titulos):
+                continue
+            botoes = [str(b.get("custom_id", ""))
+                      for linha in msg.get("components", [])
+                      for b in linha.get("components", [])]
+            apr = next((b.split(":", 1)[1] for b in botoes
+                        if b.startswith("bbr_aprovacao_aprovar:")),
+                       "")
+            texto = str(msg.get("embeds"))
+            import re as _re
+            m = _re.search(r"COR-[A-Z0-9]{6}", texto)
+            if not apr:
+                continue
+            import manutencao_ia
+            cor, _n = manutencao_ia.garantir_correcao_cache_cidade(
+                codigo_forcado=m.group(0) if m else "")
+            assunto = _criar_assunto_cache(cor, codigo_forcado=apr)
+            with _trava, _con() as con:
+                con.execute(
+                    "UPDATE aprovacoes_assuntos SET mensagem_id=? "
+                    "WHERE codigo=?",
+                    (str(msg.get("id", "")), assunto["codigo"]))
+                con.commit()
+            return buscar(assunto["codigo"]), False
         import manutencao_ia
         cor, _nova = manutencao_ia.garantir_correcao_cache_cidade()
-        assunto = criar_assunto(
-            tipo="correcao_cache_cidade",
-            titulo="Correção real: erro ao baixar a cache da cidade",
-            canal_id=PILOTO_CANAL_ID,
-            descricao=(
-                "Situação: no aparelho do Paulo o APK parou em "
-                "'ERRO DE INSTALAÇÃO / Erro ao baixar: cache da "
-                "cidade'. A manutenção dos APKs dizia que nenhuma "
-                "correção esperava decisão porque o erro nunca "
-                "tinha sido registrado na fila. Agora ele está "
-                f"registrado como correção {cor['codigo']} "
-                "aguardando a sua decisão, sem duplicar."),
-            contexto=(
-                "Ideia de melhoria: conferir o link e o arquivo "
-                "da cache, tamanho e hash no update.json, "
-                "retomada do download, espaço e permissão no "
-                "aparelho e a extração dos arquivos da cidade, "
-                "provando o download de ponta a ponta antes de "
-                "entregar. Não desinstale nada por enquanto: "
-                "desinstalar pode apagar a cache já baixada."),
-            impacto_aprovar=(
-                "Libera a correção para gerar build de teste. "
-                "Nada é publicado para os jogadores: primeiro o "
-                "download é provado, depois o Paulo testa "
-                "entrando na cidade e só então decide publicar."),
-            impacto_reprovar=(
-                "Cancela esta correção: nada é gerado nem "
-                "publicado, e o erro de download da cache "
-                "continua sem correção na fila."),
-            solicitante_nome="Muse (erro relatado pelo Paulo)",
-            guild_id=PILOTO_GUILD_ID,
-            cargos_decisores=[],
-            cargos_nomes="Somente o Paulo (fundador)",
-            prazo_horas=168,
-            efeito_ref=cor["codigo"])
+        assunto = _criar_assunto_cache(cor)
         return publicar(assunto["codigo"], rest=rest), True

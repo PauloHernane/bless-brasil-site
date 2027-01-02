@@ -80,14 +80,15 @@ class T(unittest.TestCase):
 
         def rest(metodo, caminho, corpo=None):
             chamadas.append((metodo, caminho, corpo))
-            return {"id": "999"}
+            return [] if metodo == "GET" else {"id": "999"}
 
         assunto, novo = aprovacoes.garantir_correcao_cache_cidade(
             rest=rest)
         self.assertTrue(novo)
         self.assertEqual(assunto["efeito_ref"], cor["codigo"])
+        post = next(c for c in chamadas if c[0] == "POST")
         botoes = [b["custom_id"]
-                  for linha in chamadas[0][2]["components"]
+                  for linha in post[2]["components"]
                   for b in linha["components"]]
         self.assertTrue(any(b.startswith("bbr_aprovacao_aprovar:")
                             for b in botoes))

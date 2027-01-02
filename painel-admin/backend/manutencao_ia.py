@@ -639,7 +639,7 @@ def recusar_correcao(codigo, ator=""):
 def registrar_correcao_pendente(chave, titulo_bug, descricao,
                                 tipo="codigo_apk", risco="medio",
                                 origem="apk", local="APK",
-                                severidade="alta"):
+                                severidade="alta", codigo_forcado=""):
     """Bug + correcao aguardando o Paulo, idempotente pela chave.
 
     A mesma chave nunca duplica: se ja existe correcao aberta para
@@ -655,7 +655,8 @@ def registrar_correcao_pendente(chave, titulo_bug, descricao,
             "ORDER BY criado_em LIMIT 1", (str(chave)[:80],)).fetchone()
         if row:
             return dict(row), False
-        codigo = "COR-" + secrets.token_hex(3).upper()
+        codigo = (str(codigo_forcado).strip().upper()
+                  or "COR-" + secrets.token_hex(3).upper())
         con.execute(
             "INSERT INTO correcoes_fila VALUES"
             " (?,?,?,?,?,?,'aguardando_aprovacao_fundador',?,?,'')",
@@ -666,7 +667,7 @@ def registrar_correcao_pendente(chave, titulo_bug, descricao,
             (codigo,)).fetchone()), True
 
 
-def garantir_correcao_cache_cidade():
+def garantir_correcao_cache_cidade(codigo_forcado=""):
     """Erro atual do Paulo (2027-01-02): APK para em 'Erro ao
     baixar: cache da cidade'. Registra uma unica vez na fila."""
     return registrar_correcao_pendente(
@@ -681,7 +682,8 @@ def garantir_correcao_cache_cidade():
             "ponta antes de entregar. Nao publicar para jogadores "
             "sem teste de entrada aprovado pelo Paulo."),
         tipo="codigo_apk", risco="medio", origem="apk",
-        local="cache da cidade", severidade="alta")
+        local="cache da cidade", severidade="alta",
+        codigo_forcado=codigo_forcado)
 
 
 def texto_relatorio_geral():
