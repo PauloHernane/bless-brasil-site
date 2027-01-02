@@ -23,6 +23,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -142,6 +143,18 @@ def resolver_bug(codigo, ator=""):
         return cur.rowcount > 0
 
 
+def resolver_bug_por_titulo(origem, titulo, local=""):
+    """Fecha bug aberto pelo titulo (varredura provou que sumiu)."""
+    chave = hashlib.sha256(
+        f"{origem}|{str(titulo).lower()}|{local}".encode()).hexdigest()
+    with _lock, db() as con:
+        cur = con.execute(
+            "UPDATE bugs_cidade SET status='resolvido', atualizado_em=?"
+            " WHERE chave=? AND status='aberto'",
+            (int(time.time()), chave))
+        return cur.rowcount > 0
+
+
 def texto_bugs():
     bugs = bugs_abertos()
     if not bugs:
@@ -217,6 +230,11 @@ def _http_ok(url, timeout=8):
             "User-Agent": "BlessGuardia/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.headers.get_content_type(), r.read(65536)
+    except urllib.error.HTTPError as exc:
+        # HTTPError prova que o servico RESPONDEU (ex.: AudioCast
+        # devolve 404 na raiz sem faixa tocando). Tratar como
+        # "nao responde" gerava bug falso (BUG-45FD27).
+        return exc.code, "", str(exc).encode()
     except Exception as exc:
         return None, "", str(exc).encode()
 
@@ -272,9 +290,16 @@ def varredura(buscar_http=True):
             achados.append(("imagens", "Site sem a marca Bless Brasil",
                             "", "media", "Site"))
         status, _tipo, _c = _http_ok(STREAM_URL, timeout=5)
-        if status is None:
-            achados.append(("sons", "Stream de musica nao responde", "",
+        if status is None or status >= 500:
+            achados.append(("sons", "Stream de musica nao responde",
+                            f"HTTP {status}" if status else "",
                             "media", "AudioCast"))
+        else:
+            # Porta respondeu (200 ou 404 na raiz): fecha o bug
+            # antigo de falso positivo sem duplicar.
+            resolver_bug_por_titulo("sons",
+                                    "Stream de musica nao responde",
+                                    "AudioCast")
     novos = 0
     for origem, titulo, detalhe, sev, local in achados:
         _bug, novo = registrar_bug(origem, titulo, detalhe, sev, local)
@@ -609,6 +634,54 @@ def recusar_correcao(codigo, ator=""):
         return dict(con.execute(
             "SELECT * FROM correcoes_fila WHERE codigo=?",
             (row["codigo"],)).fetchone())
+
+
+def registrar_correcao_pendente(chave, titulo_bug, descricao,
+                                tipo="codigo_apk", risco="medio",
+                                origem="apk", local="APK",
+                                severidade="alta"):
+    """Bug + correcao aguardando o Paulo, idempotente pela chave.
+
+    A mesma chave nunca duplica: se ja existe correcao aberta para
+    ela, devolve a existente; se o Paulo ja decidiu (aprovada ou
+    cancelada), nao recria. Correcao nunca sobe sozinha.
+    """
+    bug, _novo = registrar_bug(origem, titulo_bug, descricao,
+                               severidade, local)
+    agora = int(time.time())
+    with _lock, db() as con:
+        row = con.execute(
+            "SELECT * FROM correcoes_fila WHERE relatorio=? "
+            "ORDER BY criado_em LIMIT 1", (str(chave)[:80],)).fetchone()
+        if row:
+            return dict(row), False
+        codigo = "COR-" + secrets.token_hex(3).upper()
+        con.execute(
+            "INSERT INTO correcoes_fila VALUES"
+            " (?,?,?,?,?,?,'aguardando_aprovacao_fundador',?,?,'')",
+            (codigo, str(chave)[:80], bug["codigo"], tipo,
+             limpar(descricao), risco, agora, agora))
+        return dict(con.execute(
+            "SELECT * FROM correcoes_fila WHERE codigo=?",
+            (codigo,)).fetchone()), True
+
+
+def garantir_correcao_cache_cidade():
+    """Erro atual do Paulo (2027-01-02): APK para em 'Erro ao
+    baixar: cache da cidade'. Registra uma unica vez na fila."""
+    return registrar_correcao_pendente(
+        chave="cache-cidade-2027-01-02",
+        titulo_bug="Erro ao baixar cache da cidade no APK",
+        descricao=(
+            "Corrigir o download da cache da cidade no APK "
+            "(com.bless.cidade): conferir link/arquivo da cache, "
+            "tamanho e hash no update.json, retomada do download, "
+            "espaco e permissao no aparelho e extracao dos "
+            "arquivos da cidade, provando o download ponta a "
+            "ponta antes de entregar. Nao publicar para jogadores "
+            "sem teste de entrada aprovado pelo Paulo."),
+        tipo="codigo_apk", risco="medio", origem="apk",
+        local="cache da cidade", severidade="alta")
 
 
 def texto_relatorio_geral():

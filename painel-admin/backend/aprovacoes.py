@@ -797,3 +797,95 @@ def garantir_teste_manutencao_apk(rest=None):
             cargos_nomes="Somente o Paulo (fundador)",
             prazo_horas=168)
         return publicar(assunto["codigo"], rest=rest), True
+
+
+def _efeito_correcao_cache_cidade(assunto):
+    """Aprovar libera a COR-... para build de teste; nao aprovar
+    cancela. Publicar para jogadores continua decisao do Paulo
+    depois do teste de entrada."""
+    import manutencao_ia
+    codigo = str(assunto.get("efeito_ref") or "").strip().upper()
+    if assunto.get("status") == "aprovado":
+        cor = manutencao_ia.aprovar_correcao(codigo, "fundador")
+        if not cor:
+            return "correção não encontrada na fila da Guardiã"
+        return (f"correção {cor['codigo']} aprovada e liberada "
+                "para gerar build de teste (sem publicar para "
+                "jogadores)")
+    cor = manutencao_ia.recusar_correcao(codigo, "fundador")
+    if not cor:
+        return "correção não encontrada na fila da Guardiã"
+    return (f"correção {cor['codigo']} cancelada; nada foi gerado "
+            "nem publicado")
+
+
+registrar_efeito("correcao_cache_cidade", _efeito_correcao_cache_cidade)
+
+
+def garantir_correcao_cache_cidade(rest=None):
+    """Correcao REAL do erro 'Erro ao baixar: cache da cidade'
+    (print do Paulo, 2027-01-02), uma unica vez, explicada, com
+    botoes Aprovar/Nao aprovar so para o Paulo. Idempotente pelo
+    tipo entre deploys; nao duplica nem recria apos a decisao."""
+    if os.environ.get("APROVACOES_PILOTO", "1") == "0":
+        return None, False
+    with _trava_piloto:
+        with _con() as con:
+            row = con.execute(
+                "SELECT * FROM aprovacoes_assuntos WHERE "
+                "tipo='correcao_cache_cidade' ORDER BY criado_em "
+                "LIMIT 1").fetchone()
+        if row:
+            assunto = _publico(row)
+            if assunto["status"] == "pendente" \
+                    and not assunto["mensagem_id"]:
+                return publicar(assunto["codigo"], rest=rest), False
+            if assunto["status"] == "pendente" \
+                    and assunto["mensagem_id"]:
+                try:
+                    (rest or _rest_padrao)(
+                        "PATCH",
+                        f"/channels/{assunto['canal_id']}/messages/"
+                        f"{assunto['mensagem_id']}",
+                        payload_mensagem(assunto))
+                except Exception:
+                    pass
+            return assunto, False
+        import manutencao_ia
+        cor, _nova = manutencao_ia.garantir_correcao_cache_cidade()
+        assunto = criar_assunto(
+            tipo="correcao_cache_cidade",
+            titulo="Correção real: erro ao baixar a cache da cidade",
+            canal_id=PILOTO_CANAL_ID,
+            descricao=(
+                "Situação: no aparelho do Paulo o APK parou em "
+                "'ERRO DE INSTALAÇÃO / Erro ao baixar: cache da "
+                "cidade'. A manutenção dos APKs dizia que nenhuma "
+                "correção esperava decisão porque o erro nunca "
+                "tinha sido registrado na fila. Agora ele está "
+                f"registrado como correção {cor['codigo']} "
+                "aguardando a sua decisão, sem duplicar."),
+            contexto=(
+                "Ideia de melhoria: conferir o link e o arquivo "
+                "da cache, tamanho e hash no update.json, "
+                "retomada do download, espaço e permissão no "
+                "aparelho e a extração dos arquivos da cidade, "
+                "provando o download de ponta a ponta antes de "
+                "entregar. Não desinstale nada por enquanto: "
+                "desinstalar pode apagar a cache já baixada."),
+            impacto_aprovar=(
+                "Libera a correção para gerar build de teste. "
+                "Nada é publicado para os jogadores: primeiro o "
+                "download é provado, depois o Paulo testa "
+                "entrando na cidade e só então decide publicar."),
+            impacto_reprovar=(
+                "Cancela esta correção: nada é gerado nem "
+                "publicado, e o erro de download da cache "
+                "continua sem correção na fila."),
+            solicitante_nome="Muse (erro relatado pelo Paulo)",
+            guild_id=PILOTO_GUILD_ID,
+            cargos_decisores=[],
+            cargos_nomes="Somente o Paulo (fundador)",
+            prazo_horas=168,
+            efeito_ref=cor["codigo"])
+        return publicar(assunto["codigo"], rest=rest), True

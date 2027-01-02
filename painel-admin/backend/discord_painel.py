@@ -4524,11 +4524,11 @@ def _executar_admin(acao, campos, interacao):
                     campos.get("codigo", "")):
                 return resposta("Atualização não encontrada na fila.")
             resultado = "Atualização cancelada."
-        if acao == "guardia-relatorio":
+        elif acao == "guardia-relatorio":
             r = manutencao_ia.gerar_relatorio_entrada(
                 campos.get("log", ""))
             return resposta(manutencao_ia.texto_relatorio_entrada(r))
-        if acao == "guardia-correcoes":
+        elif acao == "guardia-correcoes":
             return resposta(manutencao_ia.texto_relatorio_geral())
         elif acao == "guardia-aprovar-correcao":
             cor = manutencao_ia.aprovar_correcao(
@@ -4544,17 +4544,17 @@ def _executar_admin(acao, campos, interacao):
             resultado = "Bug marcado como resolvido."
         elif acao == "tickets":
             return resposta(texto_tickets_abertos())
-        if acao == "ia-status":
+        elif acao == "ia-status":
             return resposta(ia_discord.texto_status())
-        if acao == "ia-punicoes":
+        elif acao == "ia-punicoes":
             return resposta(ia_discord.texto_punicoes())
-        if acao == "ponto-relatorio":
+        elif acao == "ponto-relatorio":
             return resposta(bate_ponto.texto_relatorio("semana", None))
-        if acao == "recrutamento":
+        elif acao == "recrutamento":
             return resposta(texto_recrutamento_status())
-        if acao == "candidaturas":
+        elif acao == "candidaturas":
             return resposta(texto_candidaturas_lider())
-        if acao == "pedidos":
+        elif acao == "pedidos":
             with db() as con:
                 rows = con.execute(
                     "SELECT * FROM pedidos_manuais "
@@ -4565,7 +4565,7 @@ def _executar_admin(acao, campos, interacao):
             return resposta("**Pedidos aguardando confirmacao**\n" + "\n".join(
                 f"• `{r['id']}` {r['produto_nome']} — {r['nick']} — "
                 f"{dinheiro(r['valor_centavos'])}" for r in rows))
-        if acao == "jogador":
+        elif acao == "jogador":
             nick = str(campos.get("nick", ""))
             dados = painel.resumo()
             contas = (dados.get("sqlite") or {}).get("contas") or []
@@ -4577,7 +4577,7 @@ def _executar_admin(acao, campos, interacao):
                       if not painel.SENSIVEL.search(k)}
             return resposta("**Jogador**\n" + "\n".join(
                 f"• {k}: {v}" for k, v in seguro.items()))
-        if acao == "confirmar-pagamento":
+        elif acao == "confirmar-pagamento":
             if str(campos.get("conferi", "")).strip().upper() != "SIM":
                 return resposta("So confirme depois de conferir o Pix no "
                                 "banco: digite SIM. Comprovante nao libera.")

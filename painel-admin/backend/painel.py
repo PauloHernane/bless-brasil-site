@@ -3533,6 +3533,8 @@ if __name__ == "__main__":
             import regra_paulo
             _regra, _regra_novo = \
                 regra_paulo.garantir_assunto_regra()
+            _cache, _cache_novo = \
+                aprovacoes.garantir_correcao_cache_cidade()
             aprovacoes._piloto_erro = ""
             if _piloto:
                 print(f"[aprovacoes] piloto {_piloto['codigo']} "
@@ -3546,7 +3548,11 @@ if __name__ == "__main__":
                 print(f"[regra-paulo] assunto {_regra['codigo']} "
                       f"status={_regra['status']} "
                       f"novo={_regra_novo}", flush=True)
-            if _piloto_novo or _teste_novo or _regra_novo:
+            if _cache:
+                print(f"[aprovacoes] correcao cache {_cache['codigo']} "
+                      f"status={_cache['status']} "
+                      f"novo={_cache_novo}", flush=True)
+            if _piloto_novo or _teste_novo or _regra_novo or _cache_novo:
                 import persistencia
                 persistencia.backup_sincrono("aprovacoes-piloto")
         except Exception as exc:
