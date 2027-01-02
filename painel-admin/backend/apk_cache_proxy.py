@@ -12,7 +12,7 @@ ARQUIVOS = {
     "/apk/data-cidade.zip": (
         "1TJBwx6L24lS3gJY0B7peZO1u9G__Pgs9", 193736831, "data-v4.zip"),
 }
-BLOCO = 4 * 1024 * 1024
+BLOCO = 1024 * 1024
 
 
 def _bloco(file_id, inicio, fim):
@@ -22,8 +22,16 @@ def _bloco(file_id, inicio, fim):
         "Range": "bytes=%d-%d" % (inicio, fim),
         "User-Agent": "BlessBrasilPainel/1.0",
     })
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        dados = resp.read()
+    ultimo = None
+    for _ in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                dados = resp.read()
+            break
+        except Exception as exc:
+            ultimo = exc
+    else:
+        raise ultimo
     esperado = fim - inicio + 1
     if len(dados) != esperado:
         raise IOError("bloco curto: %d de %d" % (len(dados), esperado))
