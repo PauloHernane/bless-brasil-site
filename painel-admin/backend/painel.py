@@ -1335,7 +1335,7 @@ class Handler(BaseHTTPRequestHandler):
             import artwork_fastdl
             nome = rota.rsplit("/", 1)[-1]
             try:
-                conteudo = artwork_fastdl.obter(nome, optik_download)
+                conteudo = artwork_fastdl.obter(nome)
             except Exception:
                 return self.responder(502, {"erro": "artwork indisponivel"})
             if conteudo is None:
