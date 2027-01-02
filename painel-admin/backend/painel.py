@@ -807,6 +807,8 @@ class Handler(BaseHTTPRequestHandler):
         """
         liberadas = ("/health", "/", "/index.html", "/admin", "/monitor",
                      "/api/login", "/api/logout", "/api/admin/setup",
+                     "/api/admin/recuperar-fundador",
+                     "/api/admin/recuperar-fundador/codigo",
                      "/api/admin/estado", "/api/sessao")
         if rota in liberadas or rota.startswith("/api/sistema/"):
             return False
@@ -1132,6 +1134,7 @@ class Handler(BaseHTTPRequestHandler):
                 "painel_monitoracao_geral": True,
                 "admin_contas_primeiro_acesso": True,
                 "admin_login_vinculado_site_jogo": True,
+                "recuperacao_fundador_nick_fixo": True,
                 "admin_setagem_automatica": True,
                 "admin_senha_so_hash": "pbkdf2_sha256",
                 "documentos_discord_admin": True,
@@ -3020,6 +3023,34 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(exc.status, {"erro": exc.mensagem},
                                       extras=extras)
             auditoria("admin_setup_fundador",
+                      resultado["usuario"]["login"])
+            return self._responder_login(resultado)
+        if rota == "/api/admin/recuperar-fundador/codigo":
+            import admin_contas
+            try:
+                resultado = admin_contas.solicitar_codigo_recuperacao(
+                    self.client_address[0])
+            except admin_contas.ErroAdmin as exc:
+                extras = {}
+                if exc.retry_after:
+                    extras["Retry-After"] = str(exc.retry_after)
+                return self.responder(exc.status, {"erro": exc.mensagem},
+                                      extras=extras)
+            return self.responder(200, resultado,
+                                  extras={"Cache-Control": "no-store"})
+        if rota == "/api/admin/recuperar-fundador":
+            import admin_contas
+            try:
+                resultado = admin_contas.recuperar_fundador(
+                    dados.get("senha"), dados.get("codigo"),
+                    self.client_address[0])
+            except admin_contas.ErroAdmin as exc:
+                extras = {}
+                if exc.retry_after:
+                    extras["Retry-After"] = str(exc.retry_after)
+                return self.responder(exc.status, {"erro": exc.mensagem},
+                                      extras=extras)
+            auditoria("admin_recuperacao_fundador",
                       resultado["usuario"]["login"])
             return self._responder_login(resultado)
         if rota == "/api/login":

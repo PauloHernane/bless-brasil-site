@@ -74,6 +74,7 @@ _ultimo_backup_em = 0
 _ultimo_erro = ""
 _restaurado_em = 0
 _backup_agendado = False
+_busca_admins_ativa = False
 
 
 # ---------------- criptografia (stdlib, encrypt-then-MAC) ----------------
@@ -525,7 +526,31 @@ def _baixar_backup_mais_recente():
     return None
 
 
-def restaurar_se_preciso():
+def _continuar_busca_admins():
+    """Thread: segue procurando o backup com admins sem travar boot.
+
+    Se Paulo recuperar a senha antes, a busca ve o admin local e
+    nao sobrescreve nada.
+    """
+    global _busca_admins_ativa
+    if _busca_admins_ativa:
+        return
+    _busca_admins_ativa = True
+
+    def _rodar():
+        global _busca_admins_ativa
+        try:
+            restaurar_se_preciso(_continuacao=True)
+        except Exception:
+            pass
+        finally:
+            _busca_admins_ativa = False
+
+    threading.Thread(target=_rodar, daemon=True,
+                     name="restaurar-admins").start()
+
+
+def restaurar_se_preciso(_continuacao=False):
     """Boot: restaura contas que faltam a partir do backup privado.
 
     Nunca sobrescreve banco de contas que ja existe localmente. Se so
@@ -566,10 +591,18 @@ def restaurar_se_preciso():
         # iteracoes; varrer centenas no plano free passava de 15 min e
         # derrubava o deploy. Os backups saem a cada poucos minutos,
         # entao os mais novos bastam; o resto nao bloqueia o painel.
-        limite = 100 if faltando == {"recrutamento"} else 200
-        max_backups = 20 if faltando == {"recrutamento"} else 60
-        prazo = time.time() + max(30, int(os.environ.get(
-            "BLESS_RESTORE_MAX_SEG", "180")))
+        if _continuacao:
+            # Busca longa em segundo plano (porta ja aberta): o
+            # backup com o admin pode estar centenas de mensagens
+            # atras; parar no teto de boot apagava o login do
+            # fundador a cada deploy.
+            limite, max_backups = 2000, 500
+            prazo = time.time() + 3600
+        else:
+            limite = 100 if faltando == {"recrutamento"} else 200
+            max_backups = 20 if faltando == {"recrutamento"} else 60
+            prazo = time.time() + max(30, int(os.environ.get(
+                "BLESS_RESTORE_MAX_SEG", "180")))
         testados = 0
         for pacote in _baixar_backups(limite_mensagens=limite):
             if not faltando or testados >= max_backups \
@@ -607,6 +640,8 @@ def restaurar_se_preciso():
                     json.dumps({"em": int(time.time())}), encoding="utf-8")
             except Exception:
                 pass
+        if "admins" in faltando and not _continuacao:
+            _continuar_busca_admins()
         if restaurados:
             _restaurado_em = int(time.time())
             _ultimo_erro = ""

@@ -110,10 +110,15 @@ class PersistenciaTest(unittest.TestCase):
     def test_sem_backup_primeira_vez_nao_quebra(self):
         with mock.patch.object(persistencia,
                                "_baixar_backups",
-                               return_value=iter([])):
+                               return_value=iter([])), \
+                mock.patch.object(persistencia,
+                                  "_continuar_busca_admins") as busca:
             resultado = persistencia.restaurar_se_preciso()
         self.assertTrue(resultado["ok"])
         self.assertFalse(resultado["restaurado"])
+        # Admin faltando apos o teto de boot: busca longa em segundo
+        # plano, sem travar a porta nem apagar o login do fundador.
+        busca.assert_called_once_with()
 
 
 

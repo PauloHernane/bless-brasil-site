@@ -46,6 +46,48 @@ class AdminContasTest(unittest.TestCase):
                 "outro", "Outro", "senha6", "BBR-ADMIN-TESTE-1234",
                 "1.2.3.5")
 
+    def test_recuperacao_fundador_nick_fixo_sem_outro_perfil(self):
+        estado = self.admin.estado_setup()
+        self.assertEqual(estado["fundador_login"], "Dg_Games")
+        self.assertTrue(estado["recuperacao_disponivel"])
+        pedido = self.admin.solicitar_codigo_recuperacao("1.2.3.4")
+        self.assertEqual(pedido["fundador_login"], "Dg_Games")
+        with self.assertRaises(self.admin.ErroAdmin):
+            self.admin.recuperar_fundador(
+                "nova-senha", "CODIGO-ERRADO", "1.2.3.4")
+        sessao = self.admin.recuperar_fundador(
+            "nova-senha", "BBR-ADMIN-TESTE-1234", "1.2.3.4")
+        self.assertEqual(sessao["usuario"]["login"], "Dg_Games")
+        self.assertEqual(sessao["usuario"]["papel"], "fundador")
+        self.assertIsNotNone(
+            self.admin.autenticar(sessao["_sessao_token"]))
+        # Codigo de uso unico: nao vale de novo.
+        with self.assertRaises(self.admin.ErroAdmin):
+            self.admin.recuperar_fundador(
+                "outra-senha", "BBR-ADMIN-TESTE-1234", "1.2.3.4")
+        # Entra direto com a nova senha; continua uma conta so.
+        entrada = self.admin.login("Dg_Games", "nova-senha", "1.2.3.4")
+        self.assertEqual(entrada["usuario"]["login"], "Dg_Games")
+        self.assertEqual(len(self.admin.listar_usuarios()), 1)
+
+    def test_recuperacao_troca_senha_e_revoga_sessoes(self):
+        self.admin.criar_fundador(
+            "Dg_Games", "Paulo", "senha6", "BBR-ADMIN-TESTE-1234",
+            "1.2.3.4")
+        antiga = self.admin.login("Dg_Games", "senha6", "1.2.3.4")
+        # Codigo novo (o do setup ja foi usado na criacao nao bloqueia
+        # a recuperacao com codigo do canal privado).
+        os.environ["ADMIN_SETUP_CODIGO"] = "BBR-ADMIN-NOVO-5678"
+        sessao = self.admin.recuperar_fundador(
+            "senha-nova", "BBR-ADMIN-NOVO-5678", "1.2.3.4")
+        self.assertEqual(sessao["usuario"]["login"], "Dg_Games")
+        self.assertIsNone(
+            self.admin.autenticar(antiga["_sessao_token"]))
+        with self.assertRaises(self.admin.ErroAdmin):
+            self.admin.login("Dg_Games", "senha6", "1.2.3.4")
+        self.admin.login("Dg_Games", "senha-nova", "1.2.3.4")
+        self.assertEqual(len(self.admin.listar_usuarios()), 1)
+
     def test_senha_minima_seis(self):
         with self.assertRaises(self.admin.ErroAdmin):
             self.admin.criar_fundador(

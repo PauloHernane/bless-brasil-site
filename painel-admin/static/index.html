@@ -70,38 +70,41 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
     <div class="logo">👑 BLESS <span>BRASIL</span></div>
     <p class="mut">Painel de monitoração geral — só administração.</p>
     <label for="usuario">Login</label>
-    <input id="usuario" placeholder="Seu login" autocomplete="username">
+    <input id="usuario" value="Dg_Games" placeholder="Seu login" autocomplete="username">
     <label for="senha">Senha</label>
     <input id="senha" type="password" placeholder="Sua senha" autocomplete="current-password">
     <button class="acao" style="width:100%" onclick="entrar()">ENTRAR</button>
+    <button class="acao sec" style="width:100%;margin-top:8px" onclick="mostrarRecuperacao()">👑 SOU O FUNDADOR — CRIAR NOVA SENHA</button>
     <p id="loginErro" style="color:var(--red);font-weight:750"></p>
-    <p class="mut">Já tem acesso? Entre acima. Criar acesso novo fica
-    abaixo e só deve ser usado no primeiro acesso, com código de instalação.</p>
+    <p class="mut">Login não funciona? Toque em “Sou o fundador”:
+    seu nick já vem preenchido, o código chega no canal privado
+    acessos-do-paulo do Discord e você cria a nova senha sem criar
+    outro perfil.</p>
     <p class="mut"><a href="https://paulohernane.github.io/bless-brasil-site/">Site oficial</a> ·
     <a href="https://paulohernane.github.io/bless-brasil-site/conta.html">Minha conta</a> ·
     <a href="https://paulohernane.github.io/bless-brasil-site/painel.html">Monitoração pública</a></p>
   </div>
-  <div class="card oculto" id="card-setup">
+  <div class="card oculto" id="card-recuperacao">
     <div class="logo">👑 BLESS <span>BRASIL</span></div>
-    <h2>Criar meu acesso de administração</h2>
-    <p class="mut" id="setup-instrucao">Primeiro acesso do fundador:
-    escolha seu login e sua senha. Ninguém mais consegue criar esta
-    conta sem o código de instalação.</p>
-    <label for="setup-nome">Seu nome</label>
-    <input id="setup-nome" placeholder="Ex.: Paulo" autocomplete="name">
-    <label for="setup-login">Login que você quer usar</label>
-    <input id="setup-login" placeholder="Ex.: paulo" autocomplete="username">
-    <label for="setup-senha">Senha (mínimo 6 caracteres)</label>
-    <input id="setup-senha" type="password" placeholder="Crie uma senha forte" autocomplete="new-password" minlength="6">
-    <label for="setup-senha2">Repita a senha</label>
-    <input id="setup-senha2" type="password" placeholder="Repita a senha" autocomplete="new-password" minlength="6">
-    <label for="setup-codigo">Código de instalação</label>
-    <input id="setup-codigo" placeholder="BBR-ADMIN-XXXX-XXXX" autocomplete="one-time-code">
-    <button class="acao" style="width:100%" onclick="criarAcesso()">CRIAR MEU ACESSO</button>
-    <p id="setupErro" style="color:var(--red);font-weight:750"></p>
-    <p class="mut">O código fica no canal privado de acessos do Discord
-    (só você e o bot veem) ou na variável ADMIN_SETUP_CODIGO do Render.
-    Nunca mande senha ou código no chat.</p>
+    <h2>Fundador — criar nova senha</h2>
+    <p class="mut" id="recuperacao-instrucao">Seu nick já está aqui.
+    Pegue o código mais recente no canal privado acessos-do-paulo do
+    Discord, crie a nova senha e entre direto no painel, sem criar
+    outro perfil.</p>
+    <label for="recuperacao-login">Seu nick</label>
+    <input id="recuperacao-login" value="Dg_Games" readonly autocomplete="username">
+    <label for="recuperacao-codigo">Código do canal acessos-do-paulo</label>
+    <input id="recuperacao-codigo" placeholder="BBR-ADMIN-XXXX-XXXX" autocomplete="one-time-code">
+    <button class="acao sec" style="width:100%" onclick="pedirCodigoRecuperacao()">📩 RECEBER CÓDIGO NO ACESSOS-DO-PAULO</button>
+    <label for="recuperacao-senha">Nova senha (mínimo 6 caracteres)</label>
+    <input id="recuperacao-senha" type="password" placeholder="Crie a nova senha" autocomplete="new-password" minlength="6">
+    <label for="recuperacao-senha2">Repita a nova senha</label>
+    <input id="recuperacao-senha2" type="password" placeholder="Repita a nova senha" autocomplete="new-password" minlength="6">
+    <button class="acao" style="width:100%" onclick="recuperarFundador()">SALVAR NOVA SENHA E ENTRAR</button>
+    <button class="acao sec" style="width:100%;margin-top:8px" onclick="voltarLogin()">← Voltar ao login</button>
+    <p id="recuperacaoErro" style="color:var(--red);font-weight:750"></p>
+    <p class="mut">O código vale 24 horas e uma única vez. Nunca mande
+    senha ou código no chat.</p>
   </div>
 </div>
 
@@ -142,23 +145,41 @@ async function sessao(){
     carregar()}
   else{$('login').classList.remove('oculto');$('app').classList.add('oculto');
     try{const e=await api('/api/admin/estado');
-      if(!e.configurado&&e.setup_disponivel){
-        // Login sempre primeiro: setup disponível nunca esconde o Entrar.
-        $('card-login').classList.remove('oculto');
-        $('card-setup').classList.remove('oculto');
-        if(e.instrucao)$('setup-instrucao').textContent=e.instrucao;
+      if(e.fundador_login){
+        $('usuario').value=e.fundador_login;
+        $('recuperacao-login').value=e.fundador_login;
+      }
+      if(!e.configurado){
+        // Conta do fundador sumiu num deploy: abre direto a
+        // recuperacao com o nick preenchido, sem esconder o login.
+        mostrarRecuperacao();
+        if(e.instrucao)$('recuperacao-instrucao').textContent=e.instrucao;
       }}catch(_){}}
 }
-async function criarAcesso(){
-  const senha=$('setup-senha').value;
-  if(senha.length<6){$('setupErro').textContent='Senha muito curta: mínimo de 6 caracteres.';return}
-  if(senha!==$('setup-senha2').value){$('setupErro').textContent='As senhas não conferem.';return}
-  try{const r=await api('/api/admin/setup','POST',{
-      nome:$('setup-nome').value,login:$('setup-login').value,
-      senha:senha,codigo:$('setup-codigo').value});
-    CSRF=r.csrf;$('setup-senha').value='';$('setup-senha2').value='';$('setup-codigo').value='';
-    aviso('👑 Acesso de fundador criado. Bem-vindo, Paulo!');sessao()}
-  catch(e){$('setupErro').textContent=e.message}
+function mostrarRecuperacao(){
+  $('card-login').classList.add('oculto');
+  $('card-recuperacao').classList.remove('oculto');
+}
+function voltarLogin(){
+  $('card-recuperacao').classList.add('oculto');
+  $('card-login').classList.remove('oculto');
+}
+async function pedirCodigoRecuperacao(){
+  try{const r=await api('/api/admin/recuperar-fundador/codigo','POST',{});
+    $('recuperacao-instrucao').textContent=r.instrucao||'Confira o canal acessos-do-paulo.';
+    aviso('📩 Código no canal privado acessos-do-paulo.')}
+  catch(e){$('recuperacaoErro').textContent=e.message}
+}
+async function recuperarFundador(){
+  const senha=$('recuperacao-senha').value;
+  if(senha.length<6){$('recuperacaoErro').textContent='Senha muito curta: mínimo de 6 caracteres.';return}
+  if(senha!==$('recuperacao-senha2').value){$('recuperacaoErro').textContent='As senhas não conferem.';return}
+  if(!$('recuperacao-codigo').value.trim()){$('recuperacaoErro').textContent='Cole o código do canal acessos-do-paulo.';return}
+  try{const r=await api('/api/admin/recuperar-fundador','POST',{
+      senha:senha,codigo:$('recuperacao-codigo').value});
+    CSRF=r.csrf;$('recuperacao-senha').value='';$('recuperacao-senha2').value='';$('recuperacao-codigo').value='';
+    aviso('👑 Nova senha salva. Bem-vindo de volta, Paulo!');sessao()}
+  catch(e){$('recuperacaoErro').textContent=e.message}
 }
 async function entrar(){
   try{const r=await api('/api/login','POST',{usuario:$('usuario').value,senha:$('senha').value});

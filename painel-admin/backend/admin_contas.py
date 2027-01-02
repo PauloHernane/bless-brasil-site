@@ -51,6 +51,12 @@ SETUP_VALIDADE_SEG = 24 * 3600
 SENHA_MINIMA = 6
 CANAL_SETUP_PADRAO = "1587782029536264313"  # 🔐 acessos-do-paulo (privado)
 
+
+def login_fundador():
+    """Nick fixo do fundador (Paulo); recuperacao nao cria outro perfil."""
+    return (os.environ.get("CONTA_FUNDADOR_NICK", "").strip()
+            or "Dg_Games")
+
 PAPEIS = ("fundador", "administrador", "moderador", "observador")
 PERMISSOES = {
     "fundador": ["*"],
@@ -267,15 +273,16 @@ def _postar_codigo_discord(codigo):
         return False
     dono = os.environ.get("DISCORD_OWNER_ID", "").strip()
     texto = ((f"<@{dono}> " if dono else "") +
-        "🔐 **Código de ativação novo do Painel Bless Brasil**\n"
+        "🔐 **Código de recuperação do Painel Bless Brasil**\n"
         "Paulo, este é o código **mais recente** (os anteriores não "
-        "valem). Use **uma única vez** na tela “Criar meu acesso de "
-        "administração” do painel para criar seu login e sua senha:\n"
+        "valem). No painel, toque em “Sou o fundador — criar nova "
+        f"senha”: seu nick **{login_fundador()}** já vem preenchido. "
+        "Cole o código, crie a nova senha e você entra direto, sem "
+        "criar outro perfil:\n"
         f"**`{codigo}`**\n"
-        "Vale por 24 horas. Não compartilhe: quem tiver o código pode "
-        "criar a conta de fundador. Depois de criar, seu login e sua "
-        "senha ficam salvos no backup criptografado e não somem em "
-        "restart/deploy.")
+        "Vale por 24 horas e uma única vez. Não compartilhe. Depois "
+        "de salvar, a nova senha fica no backup criptografado e não "
+        "some em restart/deploy.")
     req = urllib.request.Request(
         f"https://discord.com/api/v10/channels/{canal}/messages",
         data=json.dumps({"content": texto,
@@ -322,25 +329,30 @@ def estado_setup():
     with _trava, _con() as con:
         total = con.execute(
             "SELECT COUNT(*) c FROM admin_usuarios").fetchone()["c"]
+        base = {"fundador_login": login_fundador(),
+                "recuperacao_disponivel": True,
+                "senha_minima": SENHA_MINIMA}
         if total:
-            return {"configurado": True, "setup_disponivel": False,
-                    "senha_minima": SENHA_MINIMA}
+            return {**base, "configurado": True,
+                    "setup_disponivel": False}
         if _codigo_env():
-            return {"configurado": False, "setup_disponivel": True,
-                    "metodo": "render", "senha_minima": SENHA_MINIMA,
+            return {**base, "configurado": False,
+                    "setup_disponivel": True, "metodo": "render",
                     "instrucao": "Use o codigo de instalacao definido "
                                  "no Render (ADMIN_SETUP_CODIGO)."}
         enviado = _garantir_codigo_setup(con)
-        return {"configurado": False, "setup_disponivel": True,
+        return {**base, "configurado": False, "setup_disponivel": True,
                 "metodo": "discord_privado" if enviado else "aguardando",
-                "senha_minima": SENHA_MINIMA,
                 "instrucao": (
-                    "O codigo de instalacao foi postado no canal privado "
-                    "de acessos do Discord (so voce e o bot veem)."
+                    "O codigo foi postado no canal privado "
+                    "acessos-do-paulo do Discord (so voce e o bot veem). "
+                    "Seu nick ja vem preenchido: crie a nova senha e "
+                    "entre direto, sem criar outro perfil."
                     if enviado else
                     "Ainda nao consegui postar o codigo no canal privado "
-                    "do Discord. Confira o bot no Render ou defina "
-                    "ADMIN_SETUP_CODIGO nas variaveis do Render.")}
+                    "acessos-do-paulo do Discord. Confira o bot no "
+                    "Render ou defina ADMIN_SETUP_CODIGO nas variaveis "
+                    "do Render.")}
 
 
 def _conferir_codigo_setup(con, codigo):
@@ -388,6 +400,102 @@ def criar_fundador(login, nome, senha, codigo, ip=""):
         row = con.execute("SELECT * FROM admin_usuarios WHERE id=?",
                           (cur.lastrowid,)).fetchone()
         sessao = _nova_sessao(con, row["id"])
+        con.commit()
+    return {**sessao, "usuario": _publico(row)}
+
+
+def solicitar_codigo_recuperacao(ip=""):
+    """Posta (ou reaproveita) o codigo no acessos-do-paulo.
+
+    Codigo ativo nao e repostado: o mais recente do canal e o valido.
+    """
+    with _trava, _con() as con:
+        _limitar(con, "admin_recuperacao_codigo", ip,
+                 login_fundador(), 5, 900)
+        if _codigo_env():
+            con.commit()
+            return {"ok": True, "fundador_login": login_fundador(),
+                    "metodo": "render",
+                    "instrucao": "Use o codigo definido no Render "
+                                 "(ADMIN_SETUP_CODIGO)."}
+        enviado = _garantir_codigo_setup(con)
+        row = con.execute(
+            "SELECT expira_em FROM admin_setup WHERE id=1").fetchone()
+        con.commit()
+    return {"ok": bool(enviado), "fundador_login": login_fundador(),
+            "metodo": "discord_privado" if enviado else "aguardando",
+            "expira_em": row["expira_em"] if row else None,
+            "instrucao": (
+                "Codigo mais recente no canal privado acessos-do-paulo "
+                "do Discord. Vale 24 horas, uma unica vez."
+                if enviado else
+                "Nao consegui postar no acessos-do-paulo agora; "
+                "tente de novo em alguns minutos.")}
+
+
+def _conferir_codigo_recuperacao(con, codigo):
+    """Codigo de uso unico: vale tambem para o codigo do Render."""
+    codigo_norm = _normalizar_codigo(codigo)
+    if not codigo_norm:
+        return False
+    row = con.execute("SELECT * FROM admin_setup WHERE id=1").fetchone()
+    if row and row["usado_em"] and hmac.compare_digest(
+            _hash_valor(codigo_norm), row["codigo_hash"]):
+        return False  # ja usado, nao vale de novo
+    return _conferir_codigo_setup(con, codigo)
+
+
+def recuperar_fundador(senha, codigo, ip=""):
+    """Nova senha do fundador no nick fixo, sem criar outro perfil.
+
+    Se a conta ja existe, so troca a senha (papel fundador, ativa) e
+    revoga as sessoes antigas. Se o banco voltou vazio de um deploy,
+    recria a MESMA conta Dg_Games. Retorna sessao: entra direto.
+    """
+    senha = _validar_senha(senha)
+    login = login_fundador()
+    with _trava, _con() as con:
+        _limitar(con, "admin_recuperacao", ip, login, 5, 900)
+        if not _conferir_codigo_recuperacao(con, codigo):
+            con.commit()
+            raise ErroAdmin(
+                "codigo incorreto, vencido ou ja usado. Confira o "
+                "codigo mais recente no canal privado acessos-do-paulo "
+                "do Discord.", 403)
+        agora = _agora()
+        row = con.execute(
+            "SELECT * FROM admin_usuarios WHERE login_norm=?",
+            (login.lower(),)).fetchone()
+        if row:
+            con.execute(
+                "UPDATE admin_usuarios SET senha_hash=?, "
+                "papel='fundador', ativo=1, senha_temporaria=0, "
+                "ultimo_login_em=? WHERE id=?",
+                (_hash_senha(senha), agora, row["id"]))
+            usuario_id = row["id"]
+        else:
+            cur = con.execute(
+                "INSERT INTO admin_usuarios(login,login_norm,nome,"
+                "senha_hash,papel,ativo,senha_temporaria,criado_em,"
+                "ultimo_login_em) VALUES(?,?,?,?,'fundador',1,0,?,?)",
+                (login, login.lower(), "Paulo", _hash_senha(senha),
+                 agora, agora))
+            usuario_id = cur.lastrowid
+        con.execute("DELETE FROM admin_sessoes WHERE usuario_id=?",
+                    (usuario_id,))
+        con.execute(
+            "INSERT INTO admin_setup(id,codigo_hash,criado_em,"
+            "expira_em,usado_em,enviado_em) VALUES(1,?,?,?, ?,NULL) "
+            "ON CONFLICT(id) DO UPDATE SET "
+            "codigo_hash=excluded.codigo_hash, "
+            "usado_em=excluded.usado_em",
+            (_hash_valor(_normalizar_codigo(codigo)), agora,
+             agora + SETUP_VALIDADE_SEG, agora))
+        _auditar(con, login, "admin_recuperacao_fundador",
+                 "nova senha criada com codigo do canal privado")
+        row = con.execute("SELECT * FROM admin_usuarios WHERE id=?",
+                          (usuario_id,)).fetchone()
+        sessao = _nova_sessao(con, usuario_id)
         con.commit()
     return {**sessao, "usuario": _publico(row)}
 
