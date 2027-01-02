@@ -1,6 +1,6 @@
 {
-  "apkSha256": "01a9cf54c00ee8ccf980cd18199ce3799034cf1ee84e7a9833953fa9393cea7e",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1LvTpmW840BGEBM7LSfZW9tLNoa_rkTGu&export=download&confirm=t",
+  "apkSha256": "b9de788c8dee75185ebae8717f162e299f68f9221af7a53d76a6f510fb398f6e",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1VOYie-t04WRxfh6xNhSsRDRxl9xi5smz&export=download&confirm=t",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "6528c66a388ba406d043b4387377b0925650626e7c54de0e8b234811e5554c0b",
   "cacheFullSize": 929761368,
@@ -15,8 +15,10 @@
   "dataSha256": "bf6dd3da5ae3ddeb391fa82543b6fbd0ece27bd96df104a2953eea1658792684",
   "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
   "dataVersion": 4,
-  "mandatory": false,
-  "notes": "Atualizacao Bless Brasil v216: tela de download da cidade corrigida e visivel, engrenagem MENU visivel. Deixe baixar a cidade completa sem fechar o APK.",
-  "versionCode": 216,
-  "versionName": "sp-teste-16"
+  "fileName": "Bless-Brasil-v217-atualizacao-interna.apk",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1VOYie-t04WRxfh6xNhSsRDRxl9xi5smz&export=download&confirm=t",
+  "mandatory": true,
+  "notes": "Atualizacao Bless Brasil v217: Brasilia 144.217.64.5:6797, aviso e instalacao da atualizacao dentro do APK corrigidos, engrenagem MENU e identificador de bugs por etapa. Nao desinstale; deixe baixar a cidade completa sem fechar o APK.",
+  "versionCode": 217,
+  "versionName": "sp-teste-17"
 }
