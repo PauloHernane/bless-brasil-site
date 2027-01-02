@@ -178,19 +178,23 @@ def gerar_edicao(agora=None, forcar=False):
                  json.dumps(edicao["secoes"], ensure_ascii=False),
                  agora, edicao["data"]))
             numero = row["numero"]
-        elif edicao["data"] == "2026-12-31":
-            # Edicao diaria ja publicada e registrada como Nº 2.
-            # Recriar o banco nao pode fazer a sequencia voltar ao Nº 1
-            # nem republicar a mesma edicao no Discord.
-            edicao["manchete"] = (
-                "Cidade tranquila: edição de serviços e agenda do dia")
+        elif any(e["tipo"] == "jornal-diario"
+                 and e["data"] == edicao["data"]
+                 for e in jornal_registro.listar()):
+            # Edicao diaria ja publicada (semeada no registro):
+            # recriar o banco nao pode renumerar nem republicar.
+            registro = [e for e in jornal_registro.listar()
+                        if e["tipo"] == "jornal-diario"
+                        and e["data"] == edicao["data"]][0]
+            edicao["manchete"] = registro["titulo"]
             con.execute(
                 "INSERT INTO jornal_edicoes"
                 "(numero,data,manchete,secoes,criado_em,discord_em) "
-                "VALUES(2,?,?,?,?,1798714880)",
-                (edicao["data"], edicao["manchete"],
-                 json.dumps(edicao["secoes"], ensure_ascii=False), agora))
-            numero = 2
+                "VALUES(?,?,?,?,?,?)",
+                (registro["numero"], edicao["data"], edicao["manchete"],
+                 json.dumps(edicao["secoes"], ensure_ascii=False), agora,
+                 agora if registro.get("discord_mensagem") else None))
+            numero = registro["numero"]
         else:
             registro = jornal_registro.registrar(
                 edicao["manchete"], "jornal-diario", edicao["data"],
@@ -308,6 +312,7 @@ def publicar(agora=None, poster=None, escritor_jogo=None, forcar=False,
     with db() as con:
         row = con.execute("SELECT discord_em, jogo_em FROM jornal_edicoes "
                           "WHERE numero=?", (edicao["numero"],)).fetchone()
+    novo = False
     if not row["discord_em"] or forcar:
         poster_real = poster is None
         poster = poster or (lambda p: bless_news._postar(p, CHANNEL_ID))
@@ -316,6 +321,7 @@ def publicar(agora=None, poster=None, escritor_jogo=None, forcar=False,
         except Exception:
             resultado["discord"] = False
         if resultado["discord"]:
+            novo = True
             with db() as con:
                 con.execute("UPDATE jornal_edicoes SET discord_em=? "
                             "WHERE numero=?", (agora, edicao["numero"]))
@@ -326,6 +332,7 @@ def publicar(agora=None, poster=None, escritor_jogo=None, forcar=False,
             escritor_jogo("/scriptfiles/JornalBless/edicao.ini",
                           ini_jogo(edicao).encode())
             resultado["jogo"] = True
+            novo = True
             with db() as con:
                 con.execute("UPDATE jornal_edicoes SET jogo_em=? "
                             "WHERE numero=?", (agora, edicao["numero"]))
@@ -333,7 +340,7 @@ def publicar(agora=None, poster=None, escritor_jogo=None, forcar=False,
             resultado["jogo"] = False
     elif row["jogo_em"]:
         resultado["jogo"] = True
-    if anunciador_cidade and (resultado["discord"] or resultado["jogo"]):
+    if anunciador_cidade and novo:
         try:
             anunciador_cidade(
                 f"JORNAL BLESS BRASIL Nº {edicao['numero']}: "

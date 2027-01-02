@@ -3,8 +3,7 @@
 
 Cada informacao/atualizacao publicada recebe o proximo numero de
 edicao (1, 2, 3...), compartilhado entre a Bless News (materias
-BBR-NEWS) e o Jornal Bless Brasil (edicao diaria). As tres primeiras
-edicoes ja publicadas ficam semeadas aqui para a sequencia nunca
+BBR-NEWS) e o Jornal Bless Brasil (edicao diaria). As edicoes ja publicadas ficam semeadas aqui para a sequencia nunca
 voltar ao numero 1 quando o banco do Render e recriado.
 """
 import os
@@ -54,6 +53,17 @@ EDICOES_SEMEADAS = [
                "jornal/bbr-news-0002.html",
         "discord_canal": "1587654161531539588",
         "discord_mensagem": "1588195195009106043",
+    },
+    {
+        "numero": 4,
+        "protocolo": None,
+        "data": "2027-01-01",
+        "titulo": "Cidade tranquila: edição de serviços e agenda do dia",
+        "tipo": "jornal-diario",
+        "url": "https://discord.com/channels/1585410202503741553/"
+               "1586960826227494942/1588710733510742038",
+        "discord_canal": "1586960826227494942",
+        "discord_mensagem": "1588710733510742038",
     },
 ]
 ULTIMA_EDICAO_SEMEADA = EDICOES_SEMEADAS[-1]["numero"]
@@ -114,6 +124,12 @@ def registrar(titulo, tipo, data, protocolo=None, url=None, agora=None):
             existente = con.execute(
                 "SELECT * FROM jornal_registro_edicoes WHERE protocolo=?",
                 (protocolo,)).fetchone()
+            if existente:
+                return dict(existente)
+        if tipo == "jornal-diario":
+            existente = con.execute(
+                "SELECT * FROM jornal_registro_edicoes "
+                "WHERE tipo=? AND data=?", (tipo, data)).fetchone()
             if existente:
                 return dict(existente)
         numero = con.execute(

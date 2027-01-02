@@ -29,11 +29,11 @@ bless_news.registrar_evento(
     agora=agora - 900)
 
 edicao = jornal_bless.gerar_edicao(agora)
-assert edicao["numero"] == 4, edicao  # edicoes 1-3 ja registradas
+assert edicao["numero"] == 5, edicao  # edicoes 1-4 ja registradas
 assert "Réveillon" in edicao["manchete"], edicao["manchete"]
 assert "governo" in edicao["secoes"] and "cidadaos" in edicao["secoes"]
 # Idempotente no mesmo dia.
-assert jornal_bless.gerar_edicao(agora)["numero"] == 4
+assert jornal_bless.gerar_edicao(agora)["numero"] == 5
 
 payload = jornal_bless.payload_discord(edicao)
 texto = json.dumps(payload, ensure_ascii=False)
@@ -60,14 +60,20 @@ jornal_bless.publicar(agora, poster=lambda p: posts.append(p) or True)
 assert len(posts) == 1
 
 feed = jornal_bless.feed_publico(agora)
-assert feed["numero"] == 4 and feed["secoes"]
-assert [e["numero"] for e in feed["registro_edicoes"]][:3] == [1, 2, 3]
+assert feed["numero"] == 5 and feed["secoes"]
+assert [e["numero"] for e in feed["registro_edicoes"]][:4] == [1, 2, 3, 4]
 
 # Dia sem noticia: edicao de servicos, sem inventar fato.
 amanha = agora + 2 * 86400
 edicao2 = jornal_bless.gerar_edicao(amanha)
-assert edicao2["numero"] == 5
+assert edicao2["numero"] == 6
 assert "tranquila" in edicao2["manchete"]
 assert "agenda" in edicao2["secoes"]
+
+# Edicao 4 (01/01) ja publicada: banco recriado nao republica.
+posts4 = []
+jan1 = int(datetime(2027, 1, 1, 12, tzinfo=ZoneInfo("America/Sao_Paulo")).timestamp())
+r4 = jornal_bless.publicar(jan1, poster=lambda p: posts4.append(p) or True)
+assert r4["numero"] == 4 and posts4 == [], (r4, posts4)
 
 print("test_jornal_bless: OK")
