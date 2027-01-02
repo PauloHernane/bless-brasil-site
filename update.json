@@ -1,6 +1,6 @@
 {
-  "apkSha256": "6cee31be0079433c065caaa8cbe149e7da1a8219ed43400dec6f3f3aa7a26741",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1nJC_0NsKF0Zag9RpKg8oTcQanNYAqPel&export=download&confirm=t",
+  "apkSha256": "4bb9ea331a06947d52c28a7b65daf47e6db0605ada5133b72b12d9aa71b99b32",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1GamOaYPjGP2GlAbs3pL6zcdbAyAZfKSv&export=download&confirm=t",
   "app": "Bless Brasil Roleplay",
   "cacheFullSha256": "6528c66a388ba406d043b4387377b0925650626e7c54de0e8b234811e5554c0b",
   "cacheFullSize": 929761368,
@@ -15,10 +15,10 @@
   "dataSha256": "bf6dd3da5ae3ddeb391fa82543b6fbd0ece27bd96df104a2953eea1658792684",
   "dataUrl": "https://drive.usercontent.google.com/download?id=1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p&export=download&confirm=t",
   "dataVersion": 4,
-  "fileName": "Bless-Brasil-v218-artwork.apk",
-  "fileUrl": "https://drive.usercontent.google.com/download?id=1nJC_0NsKF0Zag9RpKg8oTcQanNYAqPel&export=download&confirm=t",
+  "fileName": "Bless-Brasil-v219-cidade-completa.apk",
+  "fileUrl": "https://drive.usercontent.google.com/download?id=1GamOaYPjGP2GlAbs3pL6zcdbAyAZfKSv&export=download&confirm=t",
   "mandatory": true,
-  "notes": "Atualizacao Bless Brasil v218: Brasilia 144.217.64.5:6797, atualizacao dentro do APK, engrenagem MENU, identificador de bugs por etapa e validacao de artwork .dff/.txd de skins/carros. Nao desinstale; deixe baixar a cidade completa sem fechar o APK.",
-  "versionCode": 218,
-  "versionName": "sp-teste-18"
+  "notes": "Atualizacao Bless Brasil v219: Brasilia 144.217.64.5:6797, atualizacao dentro do APK. Ela confere a cidade inteira (302 arquivos) antes de abrir o jogo e baixa de novo o que faltar. Nao desinstale; deixe baixar a cidade completa sem fechar o APK.",
+  "versionCode": 219,
+  "versionName": "sp-teste-19"
 }
