@@ -3394,7 +3394,16 @@ class Handler(BaseHTTPRequestHandler):
             ator_id = str(s.get("usuario_id") or s["usuario"])
             ator_nome = s.get("nome") or s["usuario"]
             try:
-                if rota == "/api/recrutamento/candidaturas/decidir":
+                if rota == "/api/recrutamento/candidaturas/avaliar":
+                    resultado = recrutamento.avaliar_prova(
+                        dados.get("codigo"), dados.get("nota_rp"),
+                        dados.get("nota_servidor"),
+                        dados.get("nota_organizacao"),
+                        critica_ok=bool(dados.get("critica_ok", True)),
+                        fraude=bool(dados.get("fraude", False)),
+                        ator_id=ator_id, ator_nome=ator_nome,
+                        observacao=dados.get("observacao", ""))
+                elif rota == "/api/recrutamento/candidaturas/decidir":
                     resultado = recrutamento.decidir_candidatura(
                         dados.get("codigo"), bool(dados.get("aprovar")),
                         ator_id, ator_nome, dados.get("motivo", ""))

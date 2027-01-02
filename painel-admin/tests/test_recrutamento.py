@@ -68,7 +68,7 @@ class RecrutamentoTest(unittest.TestCase):
                 {"senha": "123456"}):
             with self.assertRaises(rec.ErroRecrutamento):
                 rec.criar_candidatura(
-                    "PF", "Nick", respostas, avisar_staff=False)
+                    "HOSP", "Nick", respostas, avisar_staff=False)
 
     def test_botoes_discord_e_permissao_staff(self):
         c = self.criar()
@@ -125,9 +125,15 @@ class Fase2SetagemTest(unittest.TestCase):
             return {}
 
         rec._rest = fake_rest
+        self._trava_original = rec._trava_cidade
+        rec._trava_cidade = lambda nick: []
+        self._ordem_original = rec._ordem_jogo_setagem
+        rec._ordem_jogo_setagem = lambda row, codigo: "ok"
 
     def tearDown(self):
         rec._rest = self._rest_original
+        rec._trava_cidade = self._trava_original
+        rec._ordem_jogo_setagem = self._ordem_original
         self.tmp.cleanup()
 
     def criar(self):
@@ -215,12 +221,12 @@ class Fase2SetagemTest(unittest.TestCase):
             rec.preparar_setagem_cargo(
                 c["codigo"], "222", "Staff", cargo_role_id="4242")
         c2 = rec.criar_candidatura(
-            "PF", "Outro", {"p1": "ok"}, discord_user_id="987",
+            "PCDF", "Outro", {"p1": "ok"}, discord_user_id="987",
             avisar_staff=False)
         rec.decidir_candidatura(c2["codigo"], True, "222", "Staff",
                                 avisar_candidato=False)
         rec.preparar_setagem_cargo(c2["codigo"], "222", "Staff",
-                                   cargo_nome="Agente PF",
+                                   cargo_nome="Agente PCDF",
                                    cargo_role_id="5151")
         r = rec.recusar_setagem_cargo(c2["codigo"], "999", "Paulo", "conferir")
         self.assertEqual(r["setagem_cargo"]["status"], "recusado")
@@ -263,5 +269,62 @@ class BotaoCodigoSumidoTest(unittest.TestCase):
                          ["recuperada_botao", "aprovado"])
         # Contador nao repete o codigo recuperado.
         nova = rec.criar_candidatura(
-            "PF", "Outro", {"p1": "Quero servir."}, avisar_staff=False)
+            "PCDF", "Outro", {"p1": "Quero servir."}, avisar_staff=False)
         self.assertEqual(nova["codigo"], "BBR-REC-000008")
+
+
+class ProvaExigenteTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        rec.DB_PATH = Path(self.tmp.name) / "recrutamento.db"
+        rec.BOT_TOKEN = ""
+        rec.CANAL_STAFF = ""
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def criar30(self, nick="Candidato_Teste", org="BOPE"):
+        respostas = {f"p{i} lider-exigente-30 pergunta {i}":
+                     "Resposta completa com minhas palavras e exemplo."
+                     for i in range(1, 31)}
+        return rec.criar_candidatura(
+            org, nick, respostas, discord_user_id="123456789",
+            discord_nick="candidato", avisar_staff=False)
+
+    def test_exige_30_e_bloqueia_aprovacao_sem_correcao(self):
+        with self.assertRaises(rec.ErroRecrutamento):
+            rec.criar_candidatura(
+                "BOPE", "Curto", {"p1 lider-exigente-30": "oi"},
+                avisar_staff=False)
+        c = self.criar30()
+        with self.assertRaises(rec.ErroRecrutamento):
+            rec.decidir_candidatura(c["codigo"], True, "222", "Staff",
+                                    avisar_candidato=False)
+        with self.assertRaises(rec.ErroRecrutamento):
+            rec.convocar_fase2(c["codigo"], "222", "Staff",
+                               criar_canais=False, avisar=False)
+
+    def test_nota_bloco_critica_e_fase2(self):
+        c = self.criar30()
+        r = rec.avaliar_prova(c["codigo"], 90, 88, 92, critica_ok=True,
+                              ator_id="222", ator_nome="Staff")
+        self.assertTrue(r["avaliacao_prova"]["aprovado"])
+        self.assertGreaterEqual(r["avaliacao_prova"]["nota_total"], 85)
+        f = rec.convocar_fase2(c["codigo"], "222", "Staff",
+                               criar_canais=False, avisar=False)
+        self.assertEqual(f["fase2"]["status"], "aguardando_call")
+
+    def test_reprovacao_cooldown_mesmo_trocando_org(self):
+        c = self.criar30()
+        r = rec.avaliar_prova(c["codigo"], 100, 100, 79, critica_ok=True,
+                              ator_id="222", ator_nome="Staff")
+        self.assertFalse(r["avaliacao_prova"]["aprovado"])
+        self.assertIsNotNone(r["avaliacao_prova"]["cooldown_ate"])
+        with self.assertRaises(rec.ErroRecrutamento):
+            self.criar30(org="HOSP")
+
+    def test_critica_e_fraude_reprovam(self):
+        c = self.criar30(nick="Critica_Teste")
+        r = rec.avaliar_prova(c["codigo"], 100, 100, 100,
+                              critica_ok=False, ator_nome="Staff")
+        self.assertFalse(r["avaliacao_prova"]["aprovado"])

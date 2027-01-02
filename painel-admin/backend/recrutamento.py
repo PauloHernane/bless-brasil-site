@@ -62,6 +62,10 @@ STAFF_ROLE_IDS = {
     "1586021561431892039",  # STAFF
 }
 OWNER_ID = os.environ.get("DISCORD_OWNER_ID", "1571870753819730053")
+PROVA_VERSAO = "lider-exigente-30"
+PROVA_NOTA_MINIMA = 85.0
+PROVA_BLOCO_MINIMO = 80.0
+PROVA_COOLDOWN_DIAS = (7, 14, 30)
 _trava = threading.Lock()
 
 _EMAIL = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b")
@@ -139,6 +143,20 @@ def _con():
         decidido_por_nome TEXT NOT NULL DEFAULT '',
         decidido_em INTEGER,
         motivo TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS recrutamento_avaliacoes(
+        codigo TEXT PRIMARY KEY,
+        nota_rp REAL NOT NULL,
+        nota_servidor REAL NOT NULL,
+        nota_organizacao REAL NOT NULL,
+        nota_total REAL NOT NULL,
+        critica_ok INTEGER NOT NULL DEFAULT 1,
+        fraude INTEGER NOT NULL DEFAULT 0,
+        aprovado INTEGER NOT NULL DEFAULT 0,
+        cooldown_ate INTEGER,
+        avaliado_por_id TEXT NOT NULL DEFAULT '',
+        avaliado_por_nome TEXT NOT NULL DEFAULT '',
+        avaliado_em INTEGER NOT NULL,
+        observacao TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS recrutamento_setagem_cargo(
         codigo TEXT PRIMARY KEY,
         organizacao TEXT NOT NULL,
@@ -206,7 +224,7 @@ def _buscar_setagem(con, codigo):
         (codigo,)).fetchone()
 
 
-def _publico(row, incluir_respostas=True, fase2=None, setagem=None):
+def _publico(row, incluir_respostas=True, fase2=None, setagem=None, avaliacao=None):
     item = {
         "codigo": row["codigo"],
         "numero": row["numero"],
@@ -226,6 +244,7 @@ def _publico(row, incluir_respostas=True, fase2=None, setagem=None):
         item["respostas"] = json.loads(row["respostas_json"] or "{}")
     item["fase2"] = _fase2_publico(fase2)
     item["setagem_cargo"] = _fase2_publico(setagem)
+    item["avaliacao_prova"] = _fase2_publico(avaliacao)
     return item
 
 
@@ -236,6 +255,123 @@ def _historico(con, codigo, evento, ator_id="", ator_nome="", detalhe=""):
         "VALUES(?,?,?,?,?,?)",
         (codigo, evento, str(ator_id or "")[:32],
          str(ator_nome or "")[:80], str(detalhe or "")[:300], _agora()))
+
+
+
+def _buscar_avaliacao(con, codigo):
+    return con.execute(
+        "SELECT * FROM recrutamento_avaliacoes WHERE codigo=?",
+        (codigo,)).fetchone()
+
+
+def _prova_exigente(respostas):
+    if len(respostas or {}) >= 30:
+        return True
+    return any(PROVA_VERSAO in str(k) or PROVA_VERSAO in str(v)
+               for k, v in (respostas or {}).items())
+
+
+def _cooldown_ativo(con, nick, discord_user_id="", discord_nick=""):
+    agora = _agora()
+    rows = con.execute(
+        "SELECT c.nick,c.discord_user_id,c.discord_nick,a.cooldown_ate "
+        "FROM recrutamento_avaliacoes a JOIN recrutamento_candidaturas c "
+        "ON c.codigo=a.codigo WHERE a.cooldown_ate>? "
+        "ORDER BY a.cooldown_ate DESC", (agora,)).fetchall()
+    nick_l = str(nick or "").strip().lower()
+    dn_l = str(discord_nick or "").strip().lower()
+    for r in rows:
+        if (nick_l and r["nick"].lower() == nick_l or
+                discord_user_id and r["discord_user_id"] == discord_user_id or
+                dn_l and r["discord_nick"].lower() == dn_l):
+            return int(r["cooldown_ate"])
+    return None
+
+
+def _registrar_reprovacao(con, row, ator_id, ator_nome, fraude=False,
+                          observacao=""):
+    anteriores = con.execute(
+        "SELECT COUNT(*) c FROM recrutamento_avaliacoes a "
+        "JOIN recrutamento_candidaturas c ON c.codigo=a.codigo "
+        "WHERE a.aprovado=0 AND a.codigo<>? AND (lower(c.nick)=lower(?) OR "
+        "(?<>'' AND c.discord_user_id=?) OR "
+        "(?<>'' AND lower(c.discord_nick)=lower(?)))",
+        (row["codigo"], row["nick"], row["discord_user_id"],
+         row["discord_user_id"], row["discord_nick"],
+         row["discord_nick"])).fetchone()["c"]
+    dias = 30 if fraude else PROVA_COOLDOWN_DIAS[min(anteriores, 2)]
+    ate = _agora() + dias * 86400
+    existente = _buscar_avaliacao(con, row["codigo"])
+    if existente:
+        con.execute(
+            "UPDATE recrutamento_avaliacoes SET aprovado=0,fraude=?,"
+            "cooldown_ate=?,avaliado_por_id=?,avaliado_por_nome=?,"
+            "avaliado_em=?,observacao=? WHERE codigo=?",
+            (1 if fraude else existente["fraude"], ate, str(ator_id or ""),
+             ator_nome, _agora(), str(observacao or "")[:300], row["codigo"]))
+    else:
+        con.execute(
+            "INSERT INTO recrutamento_avaliacoes(codigo,nota_rp,nota_servidor,"
+            "nota_organizacao,nota_total,critica_ok,fraude,aprovado,"
+            "cooldown_ate,avaliado_por_id,avaliado_por_nome,avaliado_em,"
+            "observacao) VALUES(?,0,0,0,0,0,?,0,?,?,?,?,?)",
+            (row["codigo"], 1 if fraude else 0, ate, str(ator_id or ""),
+             ator_nome, _agora(), str(observacao or "")[:300]))
+    _historico(con, row["codigo"], "cooldown_reprovacao", ator_id, ator_nome,
+               f"{dias} dias; ate={ate}")
+    return ate
+
+
+def avaliar_prova(codigo, nota_rp, nota_servidor, nota_organizacao,
+                  critica_ok=True, fraude=False, ator_id="",
+                  ator_nome="", observacao=""):
+    """85% total, 80% por bloco, critica eliminatoria; libera fase 2."""
+    codigo = str(codigo or "").strip().upper()
+    ator_nome = _validar_texto(ator_nome, "avaliador", 1, 80)
+    notas = []
+    for nome, valor in (("nota_rp", nota_rp),
+                        ("nota_servidor", nota_servidor),
+                        ("nota_organizacao", nota_organizacao)):
+        try:
+            valor = float(valor)
+        except (TypeError, ValueError):
+            raise ErroRecrutamento(f"{nome} invalida")
+        if not 0 <= valor <= 100:
+            raise ErroRecrutamento(f"{nome} deve ficar entre 0 e 100")
+        notas.append(valor)
+    total = round((notas[0] * 10 + notas[1] * 8 + notas[2] * 12) / 30, 2)
+    aprovado = bool(not fraude and critica_ok and total >= PROVA_NOTA_MINIMA
+                    and min(notas) >= PROVA_BLOCO_MINIMO)
+    with _trava, _con() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute(
+            "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
+            (codigo,)).fetchone()
+        if not row:
+            raise ErroRecrutamento("codigo nao encontrado", 404)
+        if row["status"] != "pendente":
+            raise ErroRecrutamento(f"candidatura ja esta {row['status']}", 409)
+        con.execute(
+            "INSERT OR REPLACE INTO recrutamento_avaliacoes(codigo,nota_rp,"
+            "nota_servidor,nota_organizacao,nota_total,critica_ok,fraude,"
+            "aprovado,cooldown_ate,avaliado_por_id,avaliado_por_nome,"
+            "avaliado_em,observacao) VALUES(?,?,?,?,?,?,?,?,NULL,?,?,?,?)",
+            (codigo, notas[0], notas[1], notas[2], total,
+             1 if critica_ok else 0, 1 if fraude else 0,
+             1 if aprovado else 0, str(ator_id or ""), ator_nome, _agora(),
+             str(observacao or "")[:300]))
+        if not aprovado:
+            _registrar_reprovacao(con, row, ator_id, ator_nome,
+                                  fraude=bool(fraude), observacao=observacao)
+        _historico(con, codigo,
+                   "prova_aprovada" if aprovado else "prova_reprovada",
+                   ator_id, ator_nome,
+                   f"total={total}; rp={notas[0]}; servidor={notas[1]}; "
+                   f"org={notas[2]}; critica_ok={bool(critica_ok)}")
+        avaliacao = _buscar_avaliacao(con, codigo)
+        fase2 = _buscar_fase2(con, codigo)
+        con.commit()
+    return _publico(row, fase2=fase2, avaliacao=avaliacao)
 
 
 def criar_candidatura(organizacao, nick, respostas, discord_user_id="",
@@ -253,8 +389,16 @@ def criar_candidatura(organizacao, nick, respostas, discord_user_id="",
         raise ErroRecrutamento("discord_user_id invalido")
     discord_nick = _validar_texto(discord_nick, "discord_nick", 0, 60) \
         if str(discord_nick or "").strip() else ""
+    if _prova_exigente(respostas) and len(respostas) != 30:
+        raise ErroRecrutamento(
+            "prova exigente de lider precisa das 30 respostas")
     agora = _agora()
     with _trava, _con() as con:
+        ate = _cooldown_ativo(con, nick, discord_user_id, discord_nick)
+        if ate:
+            raise ErroRecrutamento(
+                "reprovado na prova exigente: nova candidatura liberada em "
+                + time.strftime("%d/%m/%Y", time.gmtime(ate)), 403)
         con.execute("BEGIN IMMEDIATE")
         con.execute(
             "UPDATE recrutamento_contador SET ultimo=ultimo+1 WHERE id=1")
@@ -309,12 +453,16 @@ def listar_candidaturas(status="", organizacao="", limite=100):
         fase2_por_codigo = {
             r["codigo"]: r for r in con.execute(
                 "SELECT * FROM recrutamento_fase2").fetchall()}
+        avaliacoes = {
+            r["codigo"]: r for r in con.execute(
+                "SELECT * FROM recrutamento_avaliacoes").fetchall()}
         fase2_aguardando = sum(
             1 for r in fase2_por_codigo.values()
             if r["status"] == "aguardando_call")
     return {
         "candidaturas": [
-            _publico(r, fase2=fase2_por_codigo.get(r["codigo"]))
+            _publico(r, fase2=fase2_por_codigo.get(r["codigo"]),
+                     avaliacao=avaliacoes.get(r["codigo"]))
             for r in rows],
         "contagens": {
             "pendentes": contagens.get("pendente", 0),
@@ -339,7 +487,9 @@ def historico_codigo(codigo):
             "ORDER BY criado_em,id", (codigo,)).fetchall()
         fase2 = _buscar_fase2(con, codigo)
         setagem = _buscar_setagem(con, codigo)
-    return {"candidatura": _publico(row, fase2=fase2, setagem=setagem),
+        avaliacao = _buscar_avaliacao(con, codigo)
+    return {"candidatura": _publico(row, fase2=fase2, setagem=setagem,
+                                     avaliacao=avaliacao),
             "historico": [dict(e) for e in eventos]}
 
 
@@ -367,6 +517,16 @@ def decidir_candidatura(codigo, aprovar, ator_id, ator_nome, motivo="",
             raise ErroRecrutamento(
                 "candidatura esta na fase 2; decida pelo resultado da call",
                 409)
+        respostas = json.loads(row["respostas_json"] or "{}")
+        avaliacao = _buscar_avaliacao(con, codigo)
+        if aprovar and _prova_exigente(respostas) and not (
+                avaliacao and avaliacao["aprovado"]):
+            raise ErroRecrutamento(
+                "prova exigente nao aprovada: corrija 85% total, 80% por "
+                "bloco e questao critica antes de aprovar", 409)
+        if not aprovar and _prova_exigente(respostas):
+            _registrar_reprovacao(con, row, ator_id, ator_nome,
+                                  observacao=motivo)
         con.execute(
             "UPDATE recrutamento_candidaturas SET status=?,"
             "atualizado_em=?,decidido_por_id=?,decidido_por_nome=?,"
@@ -503,6 +663,13 @@ def convocar_fase2(codigo, ator_id, ator_nome, cargo_nome="",
         if row["status"] != "pendente":
             raise ErroRecrutamento(
                 f"candidatura ja esta {row['status']}", 409)
+        respostas = json.loads(row["respostas_json"] or "{}")
+        avaliacao = _buscar_avaliacao(con, codigo)
+        if _prova_exigente(respostas) and not (
+                avaliacao and avaliacao["aprovado"]):
+            raise ErroRecrutamento(
+                "fase 2 em call so depois da prova exigente aprovada "
+                "(85% total, 80% por bloco, critica ok)", 409)
         existente = _buscar_fase2(con, codigo)
         if existente and existente["status"] == "aguardando_call":
             raise ErroRecrutamento("fase 2 ja convocada para este codigo", 409)
@@ -578,6 +745,9 @@ def decidir_fase2(codigo, aprovar, ator_id, ator_nome, motivo="",
             "decidido_em=?,motivo=? WHERE codigo=?",
             (status, agora, str(ator_id or ""), ator_nome, agora,
              motivo, codigo))
+        if not aprovar:
+            _registrar_reprovacao(con, row, ator_id, ator_nome,
+                                  observacao=motivo)
         _historico(con, codigo, f"fase2_{status}", ator_id, ator_nome, motivo)
         row = con.execute(
             "SELECT * FROM recrutamento_candidaturas WHERE codigo=?",
@@ -622,8 +792,9 @@ def payload_staff(candidatura):
                  "inline": True},
                 {"name": "Documentação",
                  "value": (f"{len(candidatura.get('respostas') or {})} "
-                           "respostas recebidas — ler completa no painel "
-                           "de recrutamento pelo código."),
+                           "respostas recebidas — prova exigente: corrigir "
+                           "no painel (85% total, 80% por bloco, critica "
+                           "eliminatoria) antes da fase 2 em call."),
                  "inline": False},
             ])],
         "components": [{"type": 1, "components": [
@@ -705,8 +876,11 @@ def payload_candidato_recebido(candidatura):
         "Condições: candidatar não garante cargo; a decisão final é do "
         "fundador Paulo. Líder novo só é setado com 10 pessoas entrando "
         "com ele (líder + 10 = 11), na ordem Discord → site → jogo. "
-        "Organização/empresa paga vale 30 dias (renovar até o dia 29). "
-        "Aprovado na fase 1, você é chamado para a fase 2 em call.\n\n"
+        "Organização/empresa paga vale R$ 30 por 30 dias (renovar até "
+        "o dia 29). Prova exigente de 30 questões: mínimo 85% no total, "
+        "80% em cada bloco e questão crítica eliminatória. Aprovado na "
+        "prova, você é chamado para a fase 2 em call. Reprovação gera "
+        "espera de 7, 14 ou 30 dias.\n\n"
         "Guarde seu código. A equipe nunca pede senha nem dados pessoais.")
     return {"embeds": [_embed("📝 Cadastro recebido — Bless Brasil", texto)],
             "allowed_mentions": {"parse": []}}

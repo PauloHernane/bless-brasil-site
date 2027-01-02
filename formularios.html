@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recrutamento por Organização | Bless Brasil</title>
-<meta name="description" content="Recrutamento grátis somente para organizações e empresas sem líder do Bless Brasil (servidor Brasília). Organização com líder não abre formulário. Nunca informe senha ou dados pessoais.">
+<meta name="description" content="Prova exigente de líder com 30 questões para organizações e empresas sem líder do Bless Brasil (servidor Brasília). Organização com líder não abre formulário. Nunca informe senha ou dados pessoais.">
 <style>
 :root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}
@@ -27,9 +27,9 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 <div class="hero">
 <h1>📝 Recrutamento Bless Brasil</h1>
 <p>Servidor <b>Brasília</b> · Recrutamento <b>GRÁTIS</b> · vagas <b>sem líder</b>: 15 organizações e 5 empresas + interesse de <b>membro</b> da Polícia ROTA Bless</p>
-<p class="mut"><b>Organização/empresa com líder não abre formulário.</b> Escolha somente uma vaga sem líder e responda o formulário grátis: ele vai direto para a equipe com <b>código BBR-REC</b> e botões de aprovar/recusar. Aprovado na fase 1, você é chamado para a <b>fase 2 em call de áudio</b> do cargo. Guarde seu código.</p>
-<p class="mut">👑 <b>Quer ser líder?</b> Liderança comum R$ 0: Hospital Bless, News Bless, SMT Bless e Polícia Militar Municipal Bless. Nas demais, o formulário/recrutamento é grátis e sem pagamento nesta etapa, mas a liderança das organizações pagas custa <b>R$ 30,00 por 30 dias</b> (preço único, só com o fundador).  Novo líder — principalmente de organização ou empresa comprada — só é setado com <b>mínimo de 10 pessoas entrando com ele</b> na organização/empresa. A ordem é <b>Discord → site → jogo</b>: primeiro o cargo e a equipe no Discord, depois o nome publicado no site e só então a setagem no jogo.</p>
-<p class="mut">👑 <b>Organização paga:</b> líder + 10 pessoas = <b>11 no total</b>, validade de <b>30 dias</b>. Sem renovação no dia 29, todos são retirados no dia 30 nas primeiras horas; quem não renova não volta para a mesma organização nem pega outra por 7 dias, salvo a administração colocar no cargo. Preço único de <b>R$ 30,00/30 dias</b> em toda organização paga; plano completo em <a style="color:#f5c542" href="organizacoes.html#organizacoes-pagas">Organizações pagas</a>; compra e renovação só com a administração/fundador.</p>
+<p class="mut"><b>Organização/empresa com líder não abre formulário.</b> A prova de líder é <b>exigente</b>: <b>30 questões</b> — 10 de leis RP, 8 de leis do servidor/Discord e 12 da organização escolhida, com situações práticas. Nota mínima <b>85% no total</b>, <b>80% em cada bloco</b> e <b>questão crítica eliminatória</b>. Quem passar vai para a <b>fase 2 em call</b>, com novas situações orais. Reprovação: espera de <b>7 dias</b> na primeira, <b>14</b> na segunda e <b>30</b> na terceira ou em fraude/cópia, mesmo trocando de organização.</p>
+<p class="mut">👑 <b>Quer ser líder?</b> Organização/empresa gratuita segue R$ 0; organização/empresa paga custa <b>R$ 30 por 30 dias</b> para todas. Passar na prova não garante liderança nem dispensa pagamento quando aplicável.  Novo líder — principalmente de organização ou empresa comprada — só é setado com <b>mínimo de 10 pessoas entrando com ele</b> na organização/empresa. A ordem é <b>Discord → site → jogo</b>: primeiro o cargo e a equipe no Discord, depois o nome publicado no site e só então a setagem no jogo.</p>
+<p class="mut">👑 <b>Organização paga:</b> líder + 10 pessoas = <b>11 no total</b>, validade de <b>30 dias</b>. Sem renovação no dia 29, todos são retirados no dia 30 nas primeiras horas; quem não renova não volta para a mesma organização nem pega outra por 7 dias, salvo a administração colocar no cargo. Preços oficiais e plano completo em <a style="color:#f5c542" href="organizacoes.html#organizacoes-pagas">Organizações pagas</a>; compra e renovação só com a administração/fundador.</p>
 <p><a class="btn" href="https://discord.gg/rpzwZPaWtH" target="_blank" rel="noopener">Discord Organizações</a>
 <a class="btn alt" href="https://discord.gg/ZZUC75bn5V" target="_blank" rel="noopener">Discord Tickets</a>
 <a class="btn alt" href="organizacoes.html">🏛️ Organizações e líderes</a>
@@ -43,7 +43,7 @@ input,select,textarea{width:100%;padding:13px;border-radius:14px;border:1px soli
 </section>
 
 <form class="card" id="form">
-<h2>Formulário de recrutamento</h2>
+<h2>Prova exigente de líder — 30 questões</h2><p class="mut">Responda com suas palavras. Copiar texto pronto, responder fora do tema ou não explicar zera a questão. O gabarito não é público.</p>
 <p class="aviso">🔐 <b>Nunca informe senha, CPF, endereço, telefone ou qualquer dado pessoal.</b> Só nick do jogo/Discord e respostas de roleplay. A equipe nunca pede senha.</p>
 <label>Organização, empresa ou facção</label><select id="org" required></select>
 <label>Seu nick no jogo</label><input id="nick" required maxlength="32" placeholder="Ex.: Dg_Games">
@@ -103,39 +103,79 @@ document.getElementById("lista-orgs").innerHTML=ORGS.map(o=>
 `<div class="org"><h3>${o[1]}</h3><p>${o[2]}</p><a class="btn" href="formularios.html?org=${o[0]}#form">Quero entrar</a></div>`).join("");
 const pedida=new URLSearchParams(location.search).get("org");
 if(pedida&&ORGS.some(o=>o[0]===pedida.toUpperCase()))sel.value=pedida.toUpperCase();
-const perguntas=[
-"Qual seu nick no jogo e no Discord? (só nick, sem dados pessoais)",
-"Qual nome e sobrenome do seu personagem?",
-"Qual a idade do personagem? (idade do personagem, não a sua)",
-"Qual seu nível na cidade e há quanto tempo joga RP?",
-"Quais horários você joga e quantas horas por dia?",
-"O que é Roleplay para você?",
-"Explique Amor à Vida com suas palavras.",
-"O que é RDM e VDM? Dê um exemplo de cada.",
-"O que é Meta Gaming e Power Gaming?",
-"Cite 5 códigos Q e o significado de cada um.",
-"Cite 5 leis RP da cidade e a consequência de quebrar cada uma.",
-"Por que você quer entrar nesta organização, empresa ou facção?",
-"Cite 3 leis internas desta organização, empresa ou facção.",
-"O que você faz se um líder mandar quebrar uma lei RP?",
-"Como você age em uma abordagem ou ação da organização/empresa?",
-"Você sabe usar rádio, bate-ponto e tablet da organização/empresa? Explique.",
-"Você já foi punido ou expulso de alguma organização no jogo? Conte a verdade.",
-"Como você trata um player novo que errou sem querer?",
-"Qual sua meta dentro da organização/empresa em 21 dias de gestão?",
-"Você aceita seguir hierarquia, leis RP, código Q e avaliação da equipe?"];
+const PERFIS={
+HOSP:["atendimento, resgate, prioridade clínica RP, sigilo, não abandonar ocorrência e uniforme/itens de saúde","vários feridos ao mesmo tempo e um armado tentando entrar na sede"],
+NEWS:["apuração, não inventar notícia, separar fato/opinião, não expor dado pessoal e cobertura sem atrapalhar ação","denúncia grave sem prova e pressão para publicar rápido"],
+PP:["custódia, escolta, revista RP, hierarquia, armamento só conforme cargo e área safe","tentativa de fuga e membro querendo punir sem registro"],
+SMT:["trânsito, abordagem segura, sinalização, multa/registro conforme sistema e não usar viatura como arma","acidente com fuga e trânsito travado perto de Safe Zone"],
+PMM:["patrulha municipal, abordagem, hierarquia, rádio, bate-ponto e armamento por cargo","desordem na Prefeitura e cidadão filmando/provocando"],
+PM:["patrulha, abordagem, equipes operacionais, hierarquia completa e uso proporcional da força RP","ocorrência com refém e membro querendo agir sozinho"],
+BLA:["segurança de voo RP, passageiros, escala, comunicação e não usar aeronave como arma","passageiro desordeiro e emergência antes da decolagem"],
+MEC:["orçamento, serviço registrado, não reter veículo sem regra, peças/itens e atendimento","cliente acusa sumiço de peça e oferece Pix fora do sistema"],
+ROXOS:["território, hierarquia, Safe Zone, anti-desordem e não RDM/VDM/meta/power","rival provoca na sede e membro quer atirar dentro da área safe"],
+COLINA:["território/comunidade, hierarquia, sigilo interno, Safe Zone e punição gradual","membro vaza informação interna e tenta culpar novato"],
+LITORAL:["território/comércio, hierarquia, sigilo interno, Safe Zone e não abusar de novato","disputa comercial vira ameaça e membro quer resolver sem RP"],
+PCDF:["investigação, prova, registro, abordagem, sigilo, hierarquia e armamento por cargo","suspeito conhecido da equipe e prova insuficiente"],
+PRF:["rodovia, abordagem segura, perseguição RP, rádio, registro e hierarquia","fuga em rodovia com civis e membro querendo VDM para parar"],
+BOPE:["operação especial, comando, equipe tática, civis, relatório e disciplina","operação em área ocupada e ordem para entrar sem plano"],
+ROTA:["serviço tático, equipe operacional, disciplina, abordagem de risco, comando e relatório; liderança paga R$ 30/30 dias","operação tática com risco a civis e ordem conflitante no rádio"],
+CBMDF:["incêndio/resgate, prioridade à vida, perímetro, escala, equipamentos e relatório","incêndio com vítimas e curioso atrapalhando o resgate"],
+UBER:["corrida pelo sistema, preço/tabela, qualificação, pagamento, banimento de app conforme regra e atendimento","passageiro não paga pela segunda vez e motorista quer perseguir"],
+"99":["corrida pelo sistema, tabela própria, qualificação, pagamento e atendimento","motorista cancela repetido e passageiro ameaça no chat"],
+INDRIVER:["corrida negociada dentro do sistema, preço combinado, pagamento e registro","cliente tenta fechar por fora para fugir da regra da empresa"],
+TAXI:["táxi oficial, carro de 4 portas documentado/emplacado, cor/modelo conforme regra, tabela e atendimento","passageiro pede corrida ilegal e motorista quer cobrar fora da tabela"],
+"99FOOD":["entrega pelo sistema, prazo, endereço RP, pagamento, qualificação e registro","pedido some, cliente xinga e entregador quer abandonar a rota"]};
+function perguntasDaOrg(codigo){
+const org=ORGS.find(o=>o[0]===codigo)||ORGS[0];
+const perfil=PERFIS[codigo]||["função, hierarquia, regras internas e atendimento da organização","situação prática principal da organização"];
+return [
+["BLOCO 1 — LEIS RP","Explique Amor à Vida e dê um exemplo de conduta correta sob ameaça."],
+["BLOCO 1 — LEIS RP","Diferencie RDM de uma ação RP válida."],
+["BLOCO 1 — LEIS RP","Diferencie VDM de acidente RP e diga como o líder deve agir se um membro repetir."],
+["BLOCO 1 — LEIS RP","Explique Meta Gaming com um exemplo dentro de uma ação da sua organização."],
+["BLOCO 1 — LEIS RP","Explique Power Gaming e como dar chance de reação ao outro jogador."],
+["BLOCO 1 — LEIS RP","O que é Fail RP? Cite duas condutas que você proibirá na sua equipe."],
+["BLOCO 1 — LEIS RP","O que pode e o que não pode acontecer em Safe Zone?"],
+["BLOCO 1 — LEIS RP","Por que nome comum/real do personagem e RG/CPF no jogo importam para assumir liderança?"],
+["BLOCO 1 — LEIS RP","Um membro quebra uma lei RP pela primeira vez. Como aplicar punição gradual, registro e direito a recurso?"],
+["BLOCO 1 — LEIS RP","CRÍTICA: sua equipe está perdendo uma ação e um membro quer matar sem motivo, usar carro como arma ou usar informação de fora do RP. O que você ordena e o que faz depois?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Cite cinco códigos Q e explique quando usar cada um no rádio."],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Como funcionam hierarquia, rádio fechado, bate-ponto e informação interna só para membro setado?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Quem pode falar em nome da organização e em quais espaços?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Quais são as regras de respeito, spam, links, canal certo e pedido de cargo/Pix/senha?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","CRÍTICA: por que nunca compartilhar senha ou token, nem com staff, líder ou suposto fundador?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Como abrir denúncia, conta, pagamento ou punição: qual caminho e o que nunca expor em canal público?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Como registrar bug com local, horário e quem encontrou, sem tentar consertar por conta própria?"],
+["BLOCO 2 — LEIS DO SERVIDOR/DISCORD","Explique a Lei Anti-Desordem e a Área Safe das organizações, incluindo armamento dentro da sede."],
+["BLOCO 3 — "+org[1],`Qual é a função principal da ${org[1]} e o que ela NÃO deve fazer? Considere: ${perfil[0]}.`],
+["BLOCO 3 — "+org[1],`Cite quatro regras internas obrigatórias da ${org[1]}.`],
+["BLOCO 3 — "+org[1],"Explique a hierarquia e o que cada nível pode ou não pode fazer."],
+["BLOCO 3 — "+org[1],"O que o vice-líder pode fazer e quais limites ele nunca pode ultrapassar?"],
+["BLOCO 3 — "+org[1],"Como você configurará quais cargos podem recrutar, promover, rebaixar e banir?"],
+["BLOCO 3 — "+org[1],"Como será o recrutamento de membros, sem prometer cargo e sem cobrar fora das regras?"],
+["BLOCO 3 — "+org[1],"Como você montará escala, bate-ponto, rádio e equipes operacionais, quando aplicável?"],
+["BLOCO 3 — "+org[1],"Quais veículos, farda/uniforme, itens e armamentos são permitidos por cargo? O que fica proibido?"],
+["BLOCO 3 — "+org[1],`Situação prática: ${perfil[1]}. Descreva a ação completa, do chamado ao relatório.`],
+["BLOCO 3 — "+org[1],"Situação de conflito: membro antigo desobedece, xinga na sede ou quebra lei RP. Qual é sua decisão?"],
+["BLOCO 3 — "+org[1],"Situação de abuso: membro usa cargo, veículo, item ou informação interna para benefício próprio. Como apurar e punir?"],
+["BLOCO 3 — "+org[1],"CRÍTICA: um superior, amigo ou pagante pede para você quebrar lei RP, liberar cargo sem processo ou esconder punição. O que você responde e registra?"]];}
+let perguntas=perguntasDaOrg(sel.value);
+function renderPerguntas(){
+perguntas=perguntasDaOrg(sel.value);
 document.getElementById("perguntas").innerHTML=perguntas.map((p,i)=>
-`<label>${i+1}. ${p}</label><textarea required rows="3" name="p${i+1}" maxlength="1500"></textarea>`).join("");
+`<label>${i+1}. [${p[0]}] ${p[1]}</label><textarea required rows="3" name="p${i+1}" maxlength="1500"></textarea>`).join("");}
+sel.onchange=renderPerguntas;
+renderPerguntas();
 document.getElementById("form").onsubmit=async e=>{e.preventDefault();
 const org=ORGS.find(o=>o[0]===sel.value);
-const respostas={};perguntas.forEach((p,i)=>{respostas["p"+(i+1)+" "+p]=e.target.elements["p"+(i+1)].value.trim()});
+const respostas={};perguntas.forEach((p,i)=>{respostas["p"+(i+1)+" lider-exigente-30 "+p[0]+" — "+p[1]]=e.target.elements["p"+(i+1)].value.trim()});
 const btn=document.getElementById("enviar");btn.disabled=true;btn.textContent="⏳ Enviando… (servidor pode acordar)";
 const res=document.getElementById("resultado");
 try{
 const r=await fetch("https://bless-brasil-painel-admin.onrender.com/conta/recrutamento/candidaturas",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({organizacao:org[0],nick:document.getElementById("nick").value.trim(),discord_nick:document.getElementById("discord-nick").value.trim(),respostas})});
 const j=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(j.erro||("erro "+r.status));
-res.innerHTML=`✅ <b>Candidatura enviada!</b> Seu código é <button type="button" id="copiar-codigo" style="padding:8px 14px">${j.codigo}</button> (toque para copiar).<br>Organização: <b>${org[1]}</b> · Status: <b>pendente</b>.<br>${j.discord_vinculado?"Resultado e fase 2 (call) chegam no seu Discord privado.":"Guarde o código e acompanhe no Discord da organização; vincule seu Discord em Minha conta para receber no privado."}`;
+res.innerHTML=`✅ <b>Candidatura enviada!</b> Seu código é <button type="button" id="copiar-codigo" style="padding:8px 14px">${j.codigo}</button> (toque para copiar).<br>Organização: <b>${org[1]}</b> · Status: <b>pendente de correção</b> — mínimo 85% total, 80% por bloco e crítica eliminatória.<br>${j.discord_vinculado?"Resultado e fase 2 (call) chegam no seu Discord privado.":"Guarde o código e acompanhe no Discord da organização; vincule seu Discord em Minha conta para receber no privado."}`;
 document.getElementById("copiar-codigo").onclick=async ev=>{try{await navigator.clipboard.writeText(j.codigo);ev.target.textContent=j.codigo+" ✅ copiado"}catch(_){}};
 }catch(err){
 const texto=`📝 RECRUTAMENTO ${org[1]} [${org[0]}]\nNick: ${document.getElementById("nick").value.trim()}\nServidor: Brasília\n\n`+Object.entries(respostas).map(([k,v])=>k+"\n"+v).join("\n\n")+"\n\n— Site oficial (envio direto falhou: "+err.message+"). Sem senha/dados pessoais.";

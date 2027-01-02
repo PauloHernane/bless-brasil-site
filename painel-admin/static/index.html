@@ -476,6 +476,8 @@ function renderCandidaturas(){
     if(cand.status==='pendente'&&!(cand.fase2&&cand.fase2.status==='aguardando_call'))
       b+=`<button class="acao" onclick="candDecidir('${cand.codigo}',true)">✅ Aprovar</button>
           <button class="acao perigo" onclick="candDecidir('${cand.codigo}',false)">❌ Recusar</button>`;
+    if(cand.status==='pendente')
+      b+=`<button class="acao sec" onclick="candAvaliar('${cand.codigo}')">🧪 Corrigir prova 30</button>`;
     if(cand.status==='pendente'&&!cand.fase2)
       b+=`<button class="acao sec" onclick="candFase2('${cand.codigo}')">🎙️ Fase 2 / Call</button>`;
     if(cand.fase2&&cand.fase2.status==='aguardando_call')
@@ -495,6 +497,7 @@ function renderCandidaturas(){
     <span class="tag ${cand.status==='pendente'?'media':cand.status==='aprovado'?'baixa':'alta'}">${esc(cand.status.toUpperCase())}</span></h3>
     <p class="mut">Discord: ${cand.discord_user_id?esc(cand.discord_nick||cand.discord_user_id):'não vinculado'} · ${new Date(cand.criado_em*1000).toLocaleString('pt-BR')}
     ${cand.decidido_por_nome?'· decidido por '+esc(cand.decidido_por_nome):''}${cand.motivo?' · '+esc(cand.motivo):''}</p>
+    ${cand.avaliacao_prova?`<p>🧪 Prova: <b>${cand.avaliacao_prova.aprovado?'APROVADA':'REPROVADA'}</b> · total ${cand.avaliacao_prova.nota_total}% · RP ${cand.avaliacao_prova.nota_rp}% · servidor ${cand.avaliacao_prova.nota_servidor}% · organização ${cand.avaliacao_prova.nota_organizacao}% · crítica ${cand.avaliacao_prova.critica_ok?'ok':'ERROU'}${cand.avaliacao_prova.cooldown_ate?' · cooldown até '+new Date(cand.avaliacao_prova.cooldown_ate*1000).toLocaleDateString('pt-BR'):''}</p>`:'<p>🧪 Prova exigente: aguardando correção (85% total, 80% por bloco, crítica eliminatória).</p>'}
     ${cand.fase2?`<p>🎙️ Fase 2: <b>${esc(cand.fase2.status)}</b> · cargo ${esc(cand.fase2.cargo_nome||'')} ${cand.fase2.link_voz?'· <a href="'+esc(cand.fase2.link_voz)+'" target="_blank" rel="noopener">call</a>':''} ${cand.fase2.link_texto?'· <a href="'+esc(cand.fase2.link_texto)+'" target="_blank" rel="noopener">canal fechado</a>':''}</p>`:''}
     ${cand.setagem_cargo?`<p>🏷️ Setagem: <b>${esc(cand.setagem_cargo.status)}</b> · ${esc(cand.setagem_cargo.cargo_nome||'')}<br><code>${esc(cand.setagem_cargo.comando||'')}</code></p>`:''}
     <details><summary>Respostas</summary>${Object.entries(cand.respostas||{}).map(([k,v])=>`<p><b>${esc(k)}</b><br>${esc(v)}</p>`).join('')}</details>
@@ -509,6 +512,14 @@ async function candDecidir(codigo,aprovar){
   if(motivo===null)return;
   candPost('/api/recrutamento/candidaturas/decidir',{codigo,aprovar,motivo},
     ()=>aprovar?'✅ Aprovada '+codigo+' (cargo não setado automaticamente)':'❌ Recusada '+codigo)}
+async function candAvaliar(codigo){
+  const nota_rp=prompt('Nota Bloco 1 — Leis RP (0 a 100):','');if(nota_rp===null)return;
+  const nota_servidor=prompt('Nota Bloco 2 — Leis do servidor/Discord (0 a 100):','');if(nota_servidor===null)return;
+  const nota_organizacao=prompt('Nota Bloco 3 — Organização escolhida (0 a 100):','');if(nota_organizacao===null)return;
+  const critica_ok=confirm('Questões críticas estavam corretas? OK = sim · Cancelar = errou (reprova)');
+  const fraude=confirm('Houve fraude/cópia? OK = sim (cooldown 30 dias) · Cancelar = não');
+  candPost('/api/recrutamento/candidaturas/avaliar',{codigo,nota_rp,nota_servidor,nota_organizacao,critica_ok,fraude},
+    r=>'🧪 Prova '+(r.candidatura.avaliacao_prova.aprovado?'APROVADA — liberar fase 2 em call':'REPROVADA — cooldown aplicado')+' · total '+r.candidatura.avaliacao_prova.nota_total+'%')}
 async function candFase2(codigo){
   const cargo_nome=prompt('Cargo específico da call (ex.: Comandante BOPE):','');if(cargo_nome===null)return;
   const cargo_role_id=prompt('ID do cargo no Discord (só números; vazio usa o configurado):','');if(cargo_role_id===null)return;
