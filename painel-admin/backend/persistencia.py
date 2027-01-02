@@ -562,10 +562,20 @@ def restaurar_se_preciso():
     restaurados = []
     ignorados = 0
     try:
-        limite = 300 if faltando == {"recrutamento"} else 1000
+        # Teto de boot: cada backup testado custa um PBKDF2 de 310 mil
+        # iteracoes; varrer centenas no plano free passava de 15 min e
+        # derrubava o deploy. Os backups saem a cada poucos minutos,
+        # entao os mais novos bastam; o resto nao bloqueia o painel.
+        limite = 100 if faltando == {"recrutamento"} else 200
+        max_backups = 20 if faltando == {"recrutamento"} else 60
+        prazo = time.time() + max(30, int(os.environ.get(
+            "BLESS_RESTORE_MAX_SEG", "180")))
+        testados = 0
         for pacote in _baixar_backups(limite_mensagens=limite):
-            if not faltando:
+            if not faltando or testados >= max_backups \
+                    or time.time() > prazo:
                 break
+            testados += 1
             try:
                 dados_zip = descriptografar(pacote)
             except Exception:
