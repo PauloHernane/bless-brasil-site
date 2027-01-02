@@ -951,8 +951,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import apk_cache_proxy
                 return apk_cache_proxy.servir(self, rota, True)
-            except Exception:
-                return self.responder(502, {"erro": "cache indisponivel"})
+            except Exception as exc:
+                return self.responder(502, {"erro": "cache indisponivel", "detalhe": type(exc).__name__ + ": " + str(exc)[:160]})
         return self.responder(404, {"erro": "nao encontrado"})
 
     def do_GET(self):
@@ -961,8 +961,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import apk_cache_proxy
                 return apk_cache_proxy.servir(self, rota)
-            except Exception:
-                return self.responder(502, {"erro": "cache indisponivel"})
+            except Exception as exc:
+                return self.responder(502, {"erro": "cache indisponivel", "detalhe": type(exc).__name__ + ": " + str(exc)[:160]})
         if self._restauracao_bloqueia(rota):
             return self.responder(503, {
                 "erro": "restaurando backup, tente em instantes",
