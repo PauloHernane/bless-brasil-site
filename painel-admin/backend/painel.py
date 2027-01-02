@@ -945,8 +945,24 @@ class Handler(BaseHTTPRequestHandler):
         return cadastro_rg.iniciar_cadastro(
             nick, discord_user_id=discord_id, conta_site=True)
 
+    def do_HEAD(self):
+        rota = urlparse(self.path).path
+        if rota in ("/apk/cache-cidade.zip", "/apk/data-cidade.zip"):
+            try:
+                import apk_cache_proxy
+                return apk_cache_proxy.servir(self, rota, True)
+            except Exception:
+                return self.responder(502, {"erro": "cache indisponivel"})
+        return self.responder(404, {"erro": "nao encontrado"})
+
     def do_GET(self):
         rota = urlparse(self.path).path
+        if rota in ("/apk/cache-cidade.zip", "/apk/data-cidade.zip"):
+            try:
+                import apk_cache_proxy
+                return apk_cache_proxy.servir(self, rota)
+            except Exception:
+                return self.responder(502, {"erro": "cache indisponivel"})
         if self._restauracao_bloqueia(rota):
             return self.responder(503, {
                 "erro": "restaurando backup, tente em instantes",
