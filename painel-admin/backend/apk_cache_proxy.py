@@ -8,14 +8,22 @@ import urllib.request
 
 ARQUIVOS = {
     "/apk/cache-cidade.zip": (
-        "1258-1omqY6toBH3WNAxE5b2NGHpmP6dy", 929761368, "cache.zip"),
+        ["1258-1omqY6toBH3WNAxE5b2NGHpmP6dy", "1MLVHH4RM8Fx45TG89ccc8KVsDX2JI8dY"], 929761368, "cache.zip"),
     "/apk/data-cidade.zip": (
-        "1TJBwx6L24lS3gJY0B7peZO1u9G__Pgs9", 193736831, "data-v4.zip"),
+        ["1TJBwx6L24lS3gJY0B7peZO1u9G__Pgs9", "1N532eLxzkC2HKVCJt5QWgX_xsFnMNg2p"], 193736831, "data-v4.zip"),
 }
 BLOCO = 1024 * 1024
 
 
-def _bloco(file_id, inicio, fim):
+def _bloco(file_ids, inicio, fim):
+    if isinstance(file_ids, (list, tuple)):
+        ultimo = None
+        for fid in file_ids:
+            try:
+                return _bloco(fid, inicio, fim)
+            except Exception as exc:
+                ultimo = exc
+        raise ultimo
     url = ("https://drive.usercontent.google.com/download?id=%s"
            "&export=download&confirm=t" % file_id)
     req = urllib.request.Request(url, headers={
