@@ -1,0 +1,864 @@
+{
+  "versao": 1,
+  "servidor": "Bless Brasil Roleplay — Brasília",
+  "gerado_em": "2027-01-01",
+  "base_url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/",
+  "manifest_url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/manifest.json",
+  "publicado": true,
+  "modelos": [
+    {
+      "id": 20001,
+      "tipo": "skin",
+      "dff": "pf_masc.dff",
+      "txd": "pf_masc.txd"
+    },
+    {
+      "id": 20002,
+      "tipo": "skin",
+      "dff": "eb_masc.dff",
+      "txd": "eb_masc.txd"
+    },
+    {
+      "id": 20003,
+      "tipo": "skin",
+      "dff": "hospital_masc.dff",
+      "txd": "hospital_masc.txd"
+    },
+    {
+      "id": 20004,
+      "tipo": "skin",
+      "dff": "hospital_fem.dff",
+      "txd": "hospital_fem.txd"
+    },
+    {
+      "id": 20005,
+      "tipo": "skin",
+      "dff": "roxos_masc.dff",
+      "txd": "roxos_masc.txd"
+    },
+    {
+      "id": 20006,
+      "tipo": "skin",
+      "dff": "roxos_fem.dff",
+      "txd": "roxos_fem.txd"
+    },
+    {
+      "id": 20007,
+      "tipo": "skin",
+      "dff": "verdes_masc.dff",
+      "txd": "verdes_masc.txd"
+    },
+    {
+      "id": 20008,
+      "tipo": "skin",
+      "dff": "verdes_fem.dff",
+      "txd": "verdes_fem.txd"
+    },
+    {
+      "id": 20009,
+      "tipo": "skin",
+      "dff": "mafia_masc.dff",
+      "txd": "mafia_masc.txd"
+    },
+    {
+      "id": 20010,
+      "tipo": "skin",
+      "dff": "mafia2_masc.dff",
+      "txd": "mafia2_masc.txd"
+    },
+    {
+      "id": 20011,
+      "tipo": "skin",
+      "dff": "penal_masc.dff",
+      "txd": "penal_masc.txd"
+    },
+    {
+      "id": 20012,
+      "tipo": "skin",
+      "dff": "smt_masc.dff",
+      "txd": "smt_masc.txd"
+    },
+    {
+      "id": 20013,
+      "tipo": "skin",
+      "dff": "piloto_masc.dff",
+      "txd": "piloto_masc.txd"
+    },
+    {
+      "id": 20014,
+      "tipo": "skin",
+      "dff": "aeromoca_fem.dff",
+      "txd": "aeromoca_fem.txd"
+    },
+    {
+      "id": 20015,
+      "tipo": "skin",
+      "dff": "admin_masc.dff",
+      "txd": "admin_masc.txd"
+    },
+    {
+      "id": 20016,
+      "tipo": "skin",
+      "dff": "admin_fem.dff",
+      "txd": "admin_fem.txd"
+    },
+    {
+      "id": 20017,
+      "tipo": "skin",
+      "dff": "civil_masc_azul.dff",
+      "txd": "civil_masc_azul.txd"
+    },
+    {
+      "id": 20018,
+      "tipo": "skin",
+      "dff": "civil_fem_rosa.dff",
+      "txd": "civil_fem_rosa.txd"
+    },
+    {
+      "id": 20019,
+      "tipo": "skin",
+      "dff": "staff_masc.dff",
+      "txd": "staff_masc.txd"
+    },
+    {
+      "id": 20020,
+      "tipo": "skin",
+      "dff": "staff_fem.dff",
+      "txd": "staff_fem.txd"
+    },
+    {
+      "id": 20021,
+      "tipo": "skin",
+      "dff": "pf_fem.dff",
+      "txd": "pf_fem.txd"
+    },
+    {
+      "id": 20022,
+      "tipo": "skin",
+      "dff": "pf_lider_masc.dff",
+      "txd": "pf_lider_masc.txd"
+    },
+    {
+      "id": 20023,
+      "tipo": "skin",
+      "dff": "hospital_fem_jaleco.dff",
+      "txd": "hospital_fem_jaleco.txd"
+    },
+    {
+      "id": 20024,
+      "tipo": "skin",
+      "dff": "hospital_lider_masc.dff",
+      "txd": "hospital_lider_masc.txd"
+    },
+    {
+      "id": 20050,
+      "tipo": "objeto_proposto_nao_registrado",
+      "dff": "placa_bless.dff",
+      "txd": "placa_bless.txd"
+    }
+  ],
+  "arquivos": [
+    {
+      "nome": "admin_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/admin_fem.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/admin_fem.dff"
+    },
+    {
+      "nome": "admin_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/admin_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "1c09d57d4ca2acf68fbca143670b0946990b0089564e252713de800056ea664f",
+      "crc32": "ac3abb20",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/admin_fem.txd"
+    },
+    {
+      "nome": "admin_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/admin_masc.dff",
+      "bytes": 88064,
+      "bytes_raiz_renderware": 86549,
+      "padding_zero": 1515,
+      "sha256": "46b2f21f0f2cdefee2d41ea74012d8f21e78da04d554a50bfa8c7009b43637c6",
+      "crc32": "a532e47b",
+      "erros": [],
+      "avisos": [
+        "1515 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/admin_masc.dff"
+    },
+    {
+      "nome": "admin_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/admin_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "96cc2a0b1c006a4a4ed545348731a35bc0cbe756b864fdf1ce2def0980a76088",
+      "crc32": "5c68e89e",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/admin_masc.txd"
+    },
+    {
+      "nome": "aeromoca_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/aeromoca_fem.dff",
+      "bytes": 100352,
+      "bytes_raiz_renderware": 98956,
+      "padding_zero": 1396,
+      "sha256": "c986c7ae51432f97363a3381a3722c28141e689e6311534bcf87f0f6e7cf5151",
+      "crc32": "4b983a68",
+      "erros": [],
+      "avisos": [
+        "1396 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/aeromoca_fem.dff"
+    },
+    {
+      "nome": "aeromoca_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/aeromoca_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "b9d48cbb9ef8e29b3f5160f8aad70658af15f710a7e459f5abd226cb07e6d435",
+      "crc32": "d71b72c0",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/aeromoca_fem.txd"
+    },
+    {
+      "nome": "civil_fem_rosa.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/civil_fem_rosa.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/civil_fem_rosa.dff"
+    },
+    {
+      "nome": "civil_fem_rosa.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/civil_fem_rosa.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "5b66ba8e6263fc7eb6fd5cf178b71b672e93b0afad7d2a72a0d8b2507816ac7b",
+      "crc32": "270815c4",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/civil_fem_rosa.txd"
+    },
+    {
+      "nome": "civil_masc_azul.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/civil_masc_azul.dff",
+      "bytes": 88064,
+      "bytes_raiz_renderware": 86549,
+      "padding_zero": 1515,
+      "sha256": "46b2f21f0f2cdefee2d41ea74012d8f21e78da04d554a50bfa8c7009b43637c6",
+      "crc32": "a532e47b",
+      "erros": [],
+      "avisos": [
+        "1515 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/civil_masc_azul.dff"
+    },
+    {
+      "nome": "civil_masc_azul.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/civil_masc_azul.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "a5af3cf6d5ced978d44c2aefa45f6adfa29bbca9e01d8ad0cc9f9856b4b0b677",
+      "crc32": "e42feebd",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/civil_masc_azul.txd"
+    },
+    {
+      "nome": "eb_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/eb_masc.dff",
+      "bytes": 75776,
+      "bytes_raiz_renderware": 73925,
+      "padding_zero": 1851,
+      "sha256": "64bcb7a831f247b7612f6b59af4486409341ce75ea35f66e662c2097100beffe",
+      "crc32": "34e24d35",
+      "erros": [],
+      "avisos": [
+        "1851 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/eb_masc.dff"
+    },
+    {
+      "nome": "eb_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/eb_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "4606e7adb57f27dd5ea6f39286f4b9ab58af856cf07b5aa3f82da55dc3a24279",
+      "crc32": "66764a18",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/eb_masc.txd"
+    },
+    {
+      "nome": "hospital_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_fem.dff",
+      "bytes": 100352,
+      "bytes_raiz_renderware": 98956,
+      "padding_zero": 1396,
+      "sha256": "c986c7ae51432f97363a3381a3722c28141e689e6311534bcf87f0f6e7cf5151",
+      "crc32": "4b983a68",
+      "erros": [],
+      "avisos": [
+        "1396 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_fem.dff"
+    },
+    {
+      "nome": "hospital_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "e43685e2275450741fc253aeb7f26a93328d1eb51dc834b6a3b13114693dc5b7",
+      "crc32": "840dba06",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_fem.txd"
+    },
+    {
+      "nome": "hospital_fem_jaleco.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_fem_jaleco.dff",
+      "bytes": 100352,
+      "bytes_raiz_renderware": 98956,
+      "padding_zero": 1396,
+      "sha256": "c986c7ae51432f97363a3381a3722c28141e689e6311534bcf87f0f6e7cf5151",
+      "crc32": "4b983a68",
+      "erros": [],
+      "avisos": [
+        "1396 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_fem_jaleco.dff"
+    },
+    {
+      "nome": "hospital_fem_jaleco.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_fem_jaleco.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "5e353720880d2bb6c9ce22e48334b6a2780f223d5e9588c9e837d8502108326d",
+      "crc32": "efa31787",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_fem_jaleco.txd"
+    },
+    {
+      "nome": "hospital_lider_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_lider_masc.dff",
+      "bytes": 73728,
+      "bytes_raiz_renderware": 72185,
+      "padding_zero": 1543,
+      "sha256": "b89e912e18fc821ef9d7c1ea38a76c542efee89ce2cdad8ce8cf6d42d42ba0e1",
+      "crc32": "9486e925",
+      "erros": [],
+      "avisos": [
+        "1543 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_lider_masc.dff"
+    },
+    {
+      "nome": "hospital_lider_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_lider_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "d4b03e83b8f3458ba71e2b0da4ee629d7c8a96a3b3cc8acce5a70f2dab83586b",
+      "crc32": "ae49fba1",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_lider_masc.txd"
+    },
+    {
+      "nome": "hospital_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_masc.dff",
+      "bytes": 73728,
+      "bytes_raiz_renderware": 72185,
+      "padding_zero": 1543,
+      "sha256": "b89e912e18fc821ef9d7c1ea38a76c542efee89ce2cdad8ce8cf6d42d42ba0e1",
+      "crc32": "9486e925",
+      "erros": [],
+      "avisos": [
+        "1543 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_masc.dff"
+    },
+    {
+      "nome": "hospital_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/hospital_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "528c9ee57459fe0167571260798180b089d8d106dd5f92c25d9cee01c0adb96c",
+      "crc32": "1359f448",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/hospital_masc.txd"
+    },
+    {
+      "nome": "mafia2_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/mafia2_masc.dff",
+      "bytes": 75776,
+      "bytes_raiz_renderware": 75048,
+      "padding_zero": 728,
+      "sha256": "52eba16a54c9841bc3dea6749126556f79a36ed7eacd2450ee96805319f3ba90",
+      "crc32": "facd8243",
+      "erros": [],
+      "avisos": [
+        "728 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/mafia2_masc.dff"
+    },
+    {
+      "nome": "mafia2_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/mafia2_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "834521b98442849802a29e7aa8d2ed50220f3fe4ca06cbda52e49c354eb15430",
+      "crc32": "86833b9b",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/mafia2_masc.txd"
+    },
+    {
+      "nome": "mafia_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/mafia_masc.dff",
+      "bytes": 77824,
+      "bytes_raiz_renderware": 77218,
+      "padding_zero": 606,
+      "sha256": "fb2ce62ab07c4a132b1bd2de0bf322ed0d239912982cbbfe5b75030960c1273c",
+      "crc32": "bcdfaa68",
+      "erros": [],
+      "avisos": [
+        "606 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/mafia_masc.dff"
+    },
+    {
+      "nome": "mafia_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/mafia_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "5acad46536717cbad616313e26f1483a928bc383a020d4e64ca6df081d907132",
+      "crc32": "6ca0abd7",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/mafia_masc.txd"
+    },
+    {
+      "nome": "penal_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/penal_masc.dff",
+      "bytes": 131072,
+      "bytes_raiz_renderware": 130473,
+      "padding_zero": 599,
+      "sha256": "780a3f7ae5d044d7a488b164b7df62c9aa9db23022a1a81703d1086dc3969083",
+      "crc32": "5407edc6",
+      "erros": [],
+      "avisos": [
+        "599 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/penal_masc.dff"
+    },
+    {
+      "nome": "penal_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/penal_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "173f236f9039494f341b9b884866aaefd1ef788aba1517c4cc29ab7398d16a6f",
+      "crc32": "db3abbe4",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/penal_masc.txd"
+    },
+    {
+      "nome": "pf_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_fem.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_fem.dff"
+    },
+    {
+      "nome": "pf_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "820512313f0cc04509ccf542fdd9a8fd30ded93fa9ad2d43393765d80a774c29",
+      "crc32": "385e31b5",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_fem.txd"
+    },
+    {
+      "nome": "pf_lider_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_lider_masc.dff",
+      "bytes": 77824,
+      "bytes_raiz_renderware": 77218,
+      "padding_zero": 606,
+      "sha256": "fb2ce62ab07c4a132b1bd2de0bf322ed0d239912982cbbfe5b75030960c1273c",
+      "crc32": "bcdfaa68",
+      "erros": [],
+      "avisos": [
+        "606 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_lider_masc.dff"
+    },
+    {
+      "nome": "pf_lider_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_lider_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "9df2ccfb646f59fbcd2748c7e38c07608243636f9882c40c2bb83304d5281db3",
+      "crc32": "31a57d40",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_lider_masc.txd"
+    },
+    {
+      "nome": "pf_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_masc.dff",
+      "bytes": 69632,
+      "bytes_raiz_renderware": 67722,
+      "padding_zero": 1910,
+      "sha256": "809c30f9341b5fdb2c2a610d25aee1248a300d01c8cd147100e7ec5c9bce6865",
+      "crc32": "a7c8cf95",
+      "erros": [],
+      "avisos": [
+        "1910 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_masc.dff"
+    },
+    {
+      "nome": "pf_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/pf_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "a1f49f1bb904b15812ab0f88b4dda986cde639f1c19823f95e003348fe95742a",
+      "crc32": "0aada659",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/pf_masc.txd"
+    },
+    {
+      "nome": "piloto_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/piloto_masc.dff",
+      "bytes": 69632,
+      "bytes_raiz_renderware": 67722,
+      "padding_zero": 1910,
+      "sha256": "809c30f9341b5fdb2c2a610d25aee1248a300d01c8cd147100e7ec5c9bce6865",
+      "crc32": "a7c8cf95",
+      "erros": [],
+      "avisos": [
+        "1910 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/piloto_masc.dff"
+    },
+    {
+      "nome": "piloto_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/piloto_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "de52731cfc7b8e804ce5b37eba9f28bcc6ff55b95c777c26f179006d12a51738",
+      "crc32": "b4d75b35",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/piloto_masc.txd"
+    },
+    {
+      "nome": "placa_bless.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/placa_bless.dff",
+      "bytes": 1164,
+      "bytes_raiz_renderware": 1164,
+      "padding_zero": 0,
+      "sha256": "d61934f41f688d3d6fcf50c2b961fe307d55d471200a33cf6d331aacca5fd7c7",
+      "crc32": "fe21e74c",
+      "erros": [],
+      "avisos": [],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/placa_bless.dff"
+    },
+    {
+      "nome": "placa_bless.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/placa_bless.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "7d1aed7413be8a0b80e7fd756abc18004342bf27284c024588276d9265e7d0d5",
+      "crc32": "8ec060d6",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/placa_bless.txd"
+    },
+    {
+      "nome": "roxos_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/roxos_fem.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/roxos_fem.dff"
+    },
+    {
+      "nome": "roxos_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/roxos_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "3caae8fd1bfa939340dece61372fe527bd6c9c081a6ffddb265df889ac0548a6",
+      "crc32": "8297ef9b",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/roxos_fem.txd"
+    },
+    {
+      "nome": "roxos_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/roxos_masc.dff",
+      "bytes": 88064,
+      "bytes_raiz_renderware": 86549,
+      "padding_zero": 1515,
+      "sha256": "46b2f21f0f2cdefee2d41ea74012d8f21e78da04d554a50bfa8c7009b43637c6",
+      "crc32": "a532e47b",
+      "erros": [],
+      "avisos": [
+        "1515 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/roxos_masc.dff"
+    },
+    {
+      "nome": "roxos_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/roxos_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "c8fe444040b8b364308397ce023e9fe4f3e5addf395b67e5f269cf058901c220",
+      "crc32": "358989f8",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/roxos_masc.txd"
+    },
+    {
+      "nome": "smt_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/smt_masc.dff",
+      "bytes": 131072,
+      "bytes_raiz_renderware": 130473,
+      "padding_zero": 599,
+      "sha256": "780a3f7ae5d044d7a488b164b7df62c9aa9db23022a1a81703d1086dc3969083",
+      "crc32": "5407edc6",
+      "erros": [],
+      "avisos": [
+        "599 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/smt_masc.dff"
+    },
+    {
+      "nome": "smt_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/smt_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "9819b95d0bbf2c421747042e147db1eb326def3d589a91ffc3a5bac05edc94ed",
+      "crc32": "a55dd26b",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/smt_masc.txd"
+    },
+    {
+      "nome": "staff_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/staff_fem.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/staff_fem.dff"
+    },
+    {
+      "nome": "staff_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/staff_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "f574d88d898c935052c22bf6fa8df8775c4f5fcc635105e0601b68dc32a92e3f",
+      "crc32": "cc22d7c3",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/staff_fem.txd"
+    },
+    {
+      "nome": "staff_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/staff_masc.dff",
+      "bytes": 88064,
+      "bytes_raiz_renderware": 86549,
+      "padding_zero": 1515,
+      "sha256": "46b2f21f0f2cdefee2d41ea74012d8f21e78da04d554a50bfa8c7009b43637c6",
+      "crc32": "a532e47b",
+      "erros": [],
+      "avisos": [
+        "1515 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/staff_masc.dff"
+    },
+    {
+      "nome": "staff_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/staff_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "5791069d9538202e8d8c922026478011a1284875e6ce9e9a095e89d6cce0e951",
+      "crc32": "79ba08fb",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/staff_masc.txd"
+    },
+    {
+      "nome": "verdes_fem.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/verdes_fem.dff",
+      "bytes": 90112,
+      "bytes_raiz_renderware": 89704,
+      "padding_zero": 408,
+      "sha256": "fedeb3e9eb3b9f69905aca41c81157993261a561d49f1cbd62f4b63628a80cc7",
+      "crc32": "800bafa6",
+      "erros": [],
+      "avisos": [
+        "408 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/verdes_fem.dff"
+    },
+    {
+      "nome": "verdes_fem.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/verdes_fem.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "adfa318f0926c4a03ae2d66617385d94e0c9f7546e483111f9d852e490d6297f",
+      "crc32": "89b04366",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/verdes_fem.txd"
+    },
+    {
+      "nome": "verdes_masc.dff",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/verdes_masc.dff",
+      "bytes": 88064,
+      "bytes_raiz_renderware": 86549,
+      "padding_zero": 1515,
+      "sha256": "46b2f21f0f2cdefee2d41ea74012d8f21e78da04d554a50bfa8c7009b43637c6",
+      "crc32": "a532e47b",
+      "erros": [],
+      "avisos": [
+        "1515 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/verdes_masc.dff"
+    },
+    {
+      "nome": "verdes_masc.txd",
+      "url_proposta": "https://paulohernane.github.io/bless-brasil-site/artwork/models/verdes_masc.txd",
+      "bytes": 133120,
+      "bytes_raiz_renderware": 131240,
+      "padding_zero": 1880,
+      "sha256": "e2c0425ee1727ff3d853dfd98587acb0acb4a46f9d6cba63b910df125e2493e1",
+      "crc32": "16cde8bd",
+      "erros": [],
+      "avisos": [
+        "1880 bytes de padding zerado apos raiz (setor IMG)"
+      ],
+      "url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/verdes_masc.txd"
+    }
+  ],
+  "total_bytes": 5467276,
+  "base_url": "https://bless-brasil-painel-admin.onrender.com/artwork/models/",
+  "manifest_url": "https://paulohernane.github.io/bless-brasil-site/artwork/manifest.json",
+  "manifest_painel_url": "https://bless-brasil-painel-admin.onrender.com/artwork/manifest.json"
+}

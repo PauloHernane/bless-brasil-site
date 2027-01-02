@@ -1293,6 +1293,21 @@ class Handler(BaseHTTPRequestHandler):
             import apk_gamedata
             return self.responder(200, apk_gamedata.MANIFEST,
                                   extras={"Cache-Control": "public, max-age=300"})
+        if rota == "/artwork/manifest.json":
+            import artwork_fastdl
+            return self.responder(200, artwork_fastdl.manifest(),
+                                  extras={"Cache-Control": "public, max-age=300"})
+        if rota.startswith("/artwork/models/"):
+            import artwork_fastdl
+            nome = rota.rsplit("/", 1)[-1]
+            try:
+                conteudo = artwork_fastdl.obter(nome, optik_download)
+            except Exception:
+                return self.responder(502, {"erro": "artwork indisponivel"})
+            if conteudo is None:
+                return self.responder(404, {"erro": "modelo nao encontrado"})
+            return self.responder(200, conteudo, "application/octet-stream",
+                                  extras={"Cache-Control": "public, max-age=86400"})
         if rota == "/apk/update/latest.json":
             import apk_update
             return self.responder(200, apk_update.MANIFEST,
