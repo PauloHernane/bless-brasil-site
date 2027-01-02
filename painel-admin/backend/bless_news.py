@@ -563,10 +563,16 @@ def status():
             "canal": CHANNEL_ID, "pendentes": pendentes,
             "canais": [{"id": c, "nome": n} for c, n in CANAIS_NOTICIAS],
             "ultima_publicacao": ultima,
+            "ultima_coleta_cidade": _ultima_coleta_cidade,
+            "ultima_fila_linhas": _ultima_fila_linhas,
+            "ultimo_erro": _ultimo_erro,
             "intervalo_min": INTERVALO_SEG // 60}
 
 
 _iniciada = False
+_ultima_coleta_cidade = 0
+_ultima_fila_linhas = -1
+_ultimo_erro = ""
 
 
 def iniciar(coletor_cidade=None, anunciador_cidade=None):
@@ -579,25 +585,34 @@ def iniciar(coletor_cidade=None, anunciador_cidade=None):
     _iniciada = True
 
     def loop():
+        global _ultima_coleta_cidade, _ultima_fila_linhas, _ultimo_erro
         while True:
-            try:
-                coletar_discord()
-            except Exception as exc:
-                print(f"[bless-news] coletor Discord: {type(exc).__name__}",
-                      flush=True)
+            # Fila da cidade primeiro: nada pode atrasar a noticia.
             if coletor_cidade:
                 try:
                     resultado = coletor_cidade()
                     eventos, online = resultado[0], resultado[1]
+                    fila = resultado[2] if len(resultado) > 2 else ""
+                    _ultima_coleta_cidade = int(time.time())
+                    _ultima_fila_linhas = len(
+                        [l for l in str(fila or "").splitlines() if l.strip()])
+                    if fila:
+                        coletar_fila_cidade(fila)
                     coletar_cidade(eventos, online)
-                    if len(resultado) > 2 and resultado[2]:
-                        coletar_fila_cidade(resultado[2])
                 except Exception as exc:
+                    _ultimo_erro = f"cidade:{type(exc).__name__}"
                     print(f"[bless-news] coletor cidade: "
                           f"{type(exc).__name__}", flush=True)
             try:
+                coletar_discord()
+            except Exception as exc:
+                _ultimo_erro = f"discord:{type(exc).__name__}"
+                print(f"[bless-news] coletor Discord: {type(exc).__name__}",
+                      flush=True)
+            try:
                 processar()
             except Exception as exc:
+                _ultimo_erro = f"publicar:{type(exc).__name__}"
                 print(f"[bless-news] publicar: {type(exc).__name__}",
                       flush=True)
             time.sleep(60)

@@ -1001,6 +1001,26 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 aprovacoes_piloto = {"existe": False, "publicado": False,
                                      "status": "", "erro": "import"}
+            try:
+                import bless_news as _bn_health
+                _bn = _bn_health.status()
+                bless_news_status = {
+                    "ativa": _bn["ativa"],
+                    "configurada": _bn["configurada"],
+                    "pendentes": _bn["pendentes"],
+                    "canais": len(_bn["canais"]),
+                    "ultima_publicacao": _bn["ultima_publicacao"],
+                    "ultima_coleta_cidade": _bn.get("ultima_coleta_cidade", 0),
+                    "ultima_fila_linhas": _bn.get("ultima_fila_linhas", -1),
+                    "ultimo_erro": _bn.get("ultimo_erro", ""),
+                }
+            except Exception:
+                bless_news_status = {"ativa": False, "configurada": False,
+                                     "pendentes": -1, "canais": 0,
+                                     "ultima_publicacao": 0,
+                                     "ultima_coleta_cidade": 0,
+                                     "ultima_fila_linhas": -1,
+                                     "ultimo_erro": "import"}
             return self.responder(200, {
                 "aprovacoes_piloto": aprovacoes_piloto,
                 "codigos_expostos_invalidados":
@@ -1028,7 +1048,9 @@ class Handler(BaseHTTPRequestHandler):
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
                 "tickets_jogo_discord": True,
                 "rede_orgs_discord": True, "bate_ponto": True,
-                "bless_news_ia": True, "musica_spotify": True,
+                "bless_news_ia": True,
+                "bless_news_status": bless_news_status,
+                "musica_spotify": True,
                 "bless_news_site_discord_cidade": True,
                 "jornal_bless_brasil": True, "menu_clicavel": True,
                 "bless_news_materias": True,
@@ -3365,6 +3387,16 @@ if __name__ == "__main__":
         # interacao do Discord nao pode competir com sincronizacoes que
         # chamam OptikLink/Discord logo na subida.
         time.sleep(5)
+        try:
+            import bless_news
+            bless_news.iniciar(
+                coletor_noticias_cidade,
+                anunciador_cidade=lambda texto: executar_acao(
+                    "anuncio", "", texto, "Bless News",
+                    "BlessNews").get("ok"))
+        except Exception as exc:
+            print(f"AVISO: coletor de noticias nao iniciou: "
+                  f"{type(exc).__name__}", flush=True)
         try:
             import discord_painel
             try:
