@@ -536,6 +536,24 @@ def _decidir_e_responder(codigo, aprovar, user, nome, motivo, rest):
            "Decisão gravada no histórico."))
 
 
+def decidir_painel(codigo, aprovar, nome):
+    """Decisao do fundador no painel: um clique, mesmo efeito do Discord."""
+    decidido = decidir(codigo, bool(aprovar), OWNER_ID, nome or "Paulo")
+    efeito = _executar_efeito(decidido)
+    try:
+        rest = _rest_padrao
+        _avisar_solicitante(decidido, rest)
+        _gravar_historico_canal(decidido, rest)
+        if decidido.get("mensagem_id") and decidido.get("canal_id"):
+            rest("PATCH",
+                 f"/channels/{decidido['canal_id']}/messages/"
+                 f"{decidido['mensagem_id']}", payload_mensagem(decidido))
+    except Exception:
+        pass
+    return {"ok": True, "codigo": decidido["codigo"],
+            "status": decidido["status"], "efeito": efeito}
+
+
 def _modal_decisao(codigo, aprovar):
     acao = "aprovar" if aprovar else "reprovar"
     return {"type": 9, "data": {

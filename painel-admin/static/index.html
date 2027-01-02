@@ -121,6 +121,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:rgba(9,4,15,.85);
 <script>
 let CSRF=null, D=null, ABA='monitor', RECRUT=null, CAND=null, CAND_FILTRO='', STREAM=null, PONTO=null, PONTO_PERIODO='semana', CART=null;
 let EU=null, MON=null, ADM=null, CONTAS=null, CONTA_FILTRO='', CONTA_BUSCA='';
+let CENTRAL=null, CMD_BUSCA='', CMD_CAT='', CMD_RISCO='';
 function pode(p){const ps=(EU&&EU.permissoes)||[];return ps.includes('*')||ps.includes(p)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -174,6 +175,7 @@ async function carregar(){
     STREAM=await api('/api/streamers').catch(()=>null);
     PONTO=await api('/api/ponto?periodo='+PONTO_PERIODO).catch(()=>null);
     CART=pode('contas.ver')?await api('/api/cartorio/lista').catch(()=>null):null;
+    CENTRAL=await api('/api/central-comandos').catch(()=>null);
     montarAbas();render()}
   catch(e){aviso(e.message);sessao()}
 }
@@ -230,6 +232,7 @@ function tabelaJogadores(comAcoes){comAcoes=comAcoes&&pode('cidade.acoes');
 }
 function render(){
   if(ABA==='monitor'){$('conteudo').innerHTML=renderMonitor();return}
+  if(ABA==='comandos'){$('conteudo').innerHTML=renderCentral();return}
   if(ABA==='apk'){$('conteudo').innerHTML=renderApk();return}
   if(ABA==='administracao'){$('conteudo').innerHTML=renderAdmin();return}
   if(ABA==='liberacao'){$('conteudo').innerHTML=renderLiberacao();return}
@@ -534,6 +537,76 @@ async function verAuditoria(){
 function reais(cent){return 'R$ '+(Number(cent||0)/100).toFixed(2).replace('.',',')}
 function quando(seg){return seg?new Date(seg*1000).toLocaleString('pt-BR'):'—'}
 function dot(ok){return `<span class="dot ${ok?'ok':'bad'}"></span>`}
+
+function copiarCmd(txt){navigator.clipboard?.writeText(txt).then(()=>aviso('📋 Copiado: '+txt)).catch(()=>prompt('Copie o comando:',txt))}
+async function decidirCentral(codigo,aprovar){
+  if(!confirm((aprovar?'✅ Aprovar ':'❌ Não aprovar ')+codigo+'?'))return;
+  try{const r=await api('/api/central-comandos/decidir','POST',{codigo,aprovar});
+    aviso('✅ '+r.codigo+' '+r.status+' · '+r.efeito);carregar()}
+  catch(e){aviso('⚠️ '+e.message)}
+}
+function acaoCentral(a){
+  if(a==='anuncio'){const txt=prompt('Texto do anúncio para a cidade:','');if(txt)acao('anuncio','',txt);return}
+  if(a==='reiniciar_servidor'){
+    if(EU.papel!=='fundador'){aviso('🔒 Reiniciar é só do fundador.');return}
+    if(!confirm('Prévia: a cidade reinicia agora e quem estiver online cai.\n\n✅ Aprovar reinício? Cancelar = Não aprovar.'))return;
+    acao('reiniciar_servidor');return}
+  acao(a);
+}
+function renderCentral(){
+  if(!CENTRAL)return '<div class="card">⚠️ Central de comandos não carregou. Toque em Atualizar.</div>';
+  const st=CENTRAL.status||{},cid=st.cidade||{},not=st.noticias||{};
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const busca=norm(CMD_BUSCA);
+  const lista=(CENTRAL.comandos||[]).filter(c=>
+    (!CMD_CAT||c.categoria===CMD_CAT)&&(!CMD_RISCO||c.risco===CMD_RISCO)&&
+    (!busca||norm([c.nome,c.uso,c.categoria,c.descricao,c.permissao].join(' ')).includes(busca)));
+  const riscoTag=r=>r==='alto'?'<span class="tag critica">risco alto</span>':r==='medio'?'<span class="tag media">risco médio</span>':'<span class="tag ok-tag">risco baixo</span>';
+  let h=`<h2>🎛️ Central de Comandos</h2>
+  <div class="grid">
+    <div class="card"><div class="num">${cid.online?'🟢':'🔴'}</div>Cidade ${cid.online?'no ar':'sem resposta'}<br><span class="mut">${esc(cid.hostname||'')} · ${cid.players??0} online</span></div>
+    <div class="card"><div class="num">${st.discord?.bot_configurado?'🟢':'🔴'}</div>Discord<br><span class="mut">bot ${st.discord?.bot_configurado?'configurado':'sem token'}</span></div>
+    <div class="card"><div class="num">📱</div>APK<br><span class="mut">${esc(st.apk?.versionName||st.apk?.versao||'versão no canal de atualização')}</span></div>
+    <div class="card"><div class="num">${st.pix?.configurado?'🟢':'🔴'}</div>Pix<br><span class="mut">${st.pix?.configurado?'chave configurada':'chave não configurada'}</span></div>
+    <div class="card"><div class="num">${not.ativa?'🟢':'🟡'}</div>Notícias<br><span class="mut">${not.canais??0} canais · ${not.pendentes??0} pendentes${not.ultimo_erro?' · erro registrado':''}</span></div>
+    <div class="card"><div class="num">${CENTRAL.total}</div>comandos catalogados<br><span class="mut">${(CENTRAL.categorias||[]).length} categorias</span></div>
+  </div>
+  <div class="card"><h3>🤖 Atalhos das IAs</h3><div class="grid">
+    ${(CENTRAL.atalhos_ia||[]).map(a=>`<div class="card"><b>${esc(a.nome)}</b><br><code>${esc(a.comando)}</code><p class="mut">${esc(a.descricao)}</p><button class="acao sec" onclick="copiarCmd('${esc(a.comando)}')">📋 Copiar</button></div>`).join('')}
+  </div></div>
+  <div class="card"><h3>✅ Aprovações esperando decisão (${(CENTRAL.aprovacoes_pendentes||[]).length})</h3>
+    ${(CENTRAL.aprovacoes_pendentes||[]).map(a=>`<div class="card alerta"><b>${esc(a.titulo)}</b> <span class="mut">${esc(a.codigo)} · ${esc(a.tipo)}</span>
+      <p>${esc(a.descricao)}</p><p class="mut"><b>Contexto:</b> ${esc(a.contexto)}</p>
+      ${a.ideia_melhoria?`<p class="mut"><b>Ideia de melhoria:</b> ${esc(a.ideia_melhoria)}</p>`:''}
+      <p class="mut"><b>Se aprovar:</b> ${esc(a.impacto_aprovar)}<br><b>Se não aprovar:</b> ${esc(a.impacto_reprovar)}</p>
+      ${CENTRAL.sou_fundador?`<button class="acao" onclick="decidirCentral('${esc(a.codigo)}',true)">✅ Aprovar</button>
+      <button class="acao perigo" onclick="decidirCentral('${esc(a.codigo)}',false)">❌ Não aprovar</button>`
+      :'<p class="mut">🔒 Decisão só do fundador pelo painel.</p>'}</div>`).join('')||'<p class="mut">Nenhuma aprovação pendente agora.</p>'}
+  </div>
+  <div class="card"><h3>⚡ Ações seguras clicáveis</h3>
+    ${(CENTRAL.acoes_seguras||[]).map(a=>`<p><button class="acao ${a.risco==='alto'?'perigo':'sec'}" onclick="acaoCentral('${esc(a.acao)}')">${esc(a.rotulo)}</button> ${riscoTag(a.risco)}<br><span class="mut">${esc(a.descricao)} Permissão: ${esc(a.permissao)}${a.so_fundador?' · só fundador':''}</span></p>`).join('')}
+  </div>
+  <div class="card"><h3>🔎 Buscar comando</h3>
+    <input id="cmdBusca" placeholder="Ex.: lari, prefeitura, ban, gps, organização" value="${esc(CMD_BUSCA)}"
+      oninput="CMD_BUSCA=this.value;render();const e=document.getElementById('cmdBusca');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+    <div class="linha">
+      <select onchange="CMD_CAT=this.value;render()"><option value="">Todas as categorias</option>
+      ${(CENTRAL.categorias||[]).map(c=>`<option ${CMD_CAT===c.nome?'selected':''} value="${esc(c.nome)}">${esc(c.nome)} (${c.total})</option>`).join('')}</select>
+      <select onchange="CMD_RISCO=this.value;render()"><option value="">Todos os riscos</option>
+      ${['baixo','medio','alto'].map(r=>`<option ${CMD_RISCO===r?'selected':''} value="${r}">Risco ${r}</option>`).join('')}</select>
+    </div>
+    <p class="mut">Mostrando ${Math.min(lista.length,120)} de ${lista.length} comandos encontrados.</p>
+    ${lista.slice(0,120).map(c=>`<div class="card"><b><code>${esc(c.uso||c.nome)}</code></b> ${riscoTag(c.risco)}
+      <br><span class="mut">${esc(c.categoria)} · Permissão: ${esc(c.permissao)}</span>
+      <p>${esc(c.descricao||'Sem descrição no catálogo.')}</p>
+      <button class="acao sec" onclick="copiarCmd('${esc(c.copiar).replace(/'/g,"\\'")}')">📋 Copiar comando</button></div>`).join('')||'<p class="mut">Nenhum comando com esse filtro.</p>'}
+  </div>
+  <div class="card"><h3>🪵 Logs e bugs recentes</h3>
+    <p class="mut">${(D.ia||[]).length} achado(s) da IA observadora · ${(D.sqlite||{}).relatorios_pendentes??0} relatório(s) pendente(s)</p>
+    <pre>${esc((D.log_recente||[]).slice(-25).join('\n')||'Sem log recente.')}</pre></div>`;
+  return h;
+}
+
 function renderMonitor(){
   if(!MON)return '<div class="card">📡 Monitoração carregando… toque em Atualizar.</div>';
   const g=MON.resumo_geral,bsb=MON.servidores.brasilia,rj=MON.servidores.rj;

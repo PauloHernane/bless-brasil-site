@@ -486,6 +486,9 @@ CATEGORIAS = [
     {"id": "monitor", "nome": "Monitoração Geral", "icone": "📡",
      "descricao": "Cidade, APK, Discord, sites, servidores Brasília/RJ, "
                   "doações, diamantes, processos, contas e alertas."},
+    {"id": "comandos", "nome": "Central de Comandos", "icone": "🎛️",
+     "descricao": "Comandos por categoria, busca, permissao, risco, "
+                  "aprovacoes um clique, status e atalhos Lari/Patroa/Muse."},
     {"id": "apk", "nome": "APK / Construção", "icone": "📱",
      "descricao": "Versao oficial, erros, pipeline de construcao/correcao "
                   "e preparador de atualizacao do APK com aprovacao."},
@@ -1215,6 +1218,7 @@ class Handler(BaseHTTPRequestHandler):
                 "corretor_bots_privado_paulo": True,
                 "corretor_bots_autocorrecao_segura": True,
                 "sala_comando": True,
+                "central_comandos_painel": True,
                 "instrucoes_ia_por_cargo": True,
                 "falar_com_ia_da_area": True,
                 "comandos_por_cargo": True,
@@ -1796,6 +1800,54 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(exc.status, {"erro": exc.mensagem})
             return self.responder(
                 200, resultado, extras={"Cache-Control": "no-store"})
+        if rota == "/api/central-comandos":
+            import central_comandos as _cc
+            comandos = _cc.carregar()
+            try:
+                import aprovacoes as _apr
+                pendentes = [_cc.aprovacao_publica(a)
+                             for a in _apr.pendentes(limite=30)]
+            except Exception:
+                pendentes = []
+            try:
+                import bless_news as _bn
+                noticias = _bn.status()
+                noticias = {k: noticias.get(k) for k in
+                            ("ativa", "configurada", "pendentes",
+                             "ultima_publicacao", "ultimo_erro")}
+                noticias["canais"] = len(_bn.status().get("canais") or [])
+            except Exception:
+                noticias = {"ativa": False, "configurada": False}
+            apk = {}
+            try:
+                dados_apk = json.loads(
+                    (BASE.parent / "update.json").read_text(
+                        encoding="utf-8"))
+                apk = {k: dados_apk.get(k) for k in
+                       ("versionName", "versionCode", "versao", "app")
+                       if dados_apk.get(k) is not None}
+            except Exception:
+                apk = {}
+            info = samp_info()
+            return self.responder(200, {
+                "total": len(comandos),
+                "categorias": _cc.categorias(comandos),
+                "comandos": comandos,
+                "acoes_seguras": _cc.ACOES_SEGURAS,
+                "atalhos_ia": _cc.ATALHOS_IA,
+                "aprovacoes_pendentes": pendentes,
+                "sou_fundador": s.get("papel") == "fundador",
+                "status": {
+                    "cidade": {"online": bool(info.get("online")),
+                               "players": info.get("players", 0),
+                               "hostname": info.get("hostname", "")},
+                    "discord": {"bot_configurado": bool(
+                        os.environ.get("DISCORD_BOT_TOKEN"))},
+                    "apk": apk,
+                    "pix": {"configurado": bool(
+                        os.environ.get("LOJA_PIX_CHAVE"))},
+                    "noticias": noticias,
+                }}, extras={"Cache-Control": "no-store"})
         if rota == "/api/resumo":
             return self.responder(200, resumo())
         if rota == "/api/recrutamento":
@@ -3373,6 +3425,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(
                 200, {"ok": True},
                 extras={"Set-Cookie": self._cookie_sessao("", 0)})
+        if rota == "/api/central-comandos/decidir":
+            if s.get("papel") != "fundador":
+                return self.responder(403, {
+                    "erro": "somente o fundador decide aprovacoes "
+                            "pelo painel"})
+            if not isinstance(dados.get("aprovar"), bool):
+                return self.responder(400, {
+                    "erro": "escolha Aprovar ou Nao aprovar"})
+            import aprovacoes as _apr
+            try:
+                resultado = _apr.decidir_painel(
+                    dados.get("codigo"), dados.get("aprovar"),
+                    s.get("nome") or s.get("usuario") or "Paulo")
+            except _apr.ErroAprovacao as exc:
+                return self.responder(exc.status, {"erro": exc.mensagem})
+            auditoria("central_comandos_decisao",
+                      f"{resultado['codigo']} {resultado['status']}")
+            try:
+                import persistencia
+                persistencia.agendar_backup("aprovacoes")
+            except Exception:
+                pass
+            return self.responder(200, resultado)
         if rota == "/api/acao":
             acao = str(dados.get("acao", ""))
             if acao == "reiniciar_servidor":
