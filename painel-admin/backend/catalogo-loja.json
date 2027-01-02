@@ -1,1 +1,164 @@
-{"moeda":"BRL","observacao":"Precos editaveis pelo Paulo antes de ativar. O backend nunca aceita preco vindo do jogador.","produtos":[{"ativo":true,"id":"coins_10","nome":"10 Bless Coins","preco_centavos":1000,"quantidade":10,"tipo":"coins"},{"ativo":true,"id":"coins_25","nome":"25 Bless Coins","preco_centavos":2500,"quantidade":25,"tipo":"coins"},{"ativo":true,"id":"coins_50","nome":"50 Bless Coins","preco_centavos":5000,"quantidade":50,"tipo":"coins"},{"ativo":true,"id":"coins_100","nome":"100 Bless Coins","preco_centavos":10000,"quantidade":100,"tipo":"coins"},{"ativo":true,"dias":30,"id":"vip_bronze_30","nivel":1,"nome":"VIP Bronze - 30 dias","preco_centavos":1000,"tipo":"vip"},{"ativo":true,"dias":30,"id":"vip_prata_30","nivel":2,"nome":"VIP Prata - 30 dias","preco_centavos":1500,"tipo":"vip"},{"ativo":true,"dias":30,"id":"vip_ouro_30","nivel":3,"nome":"VIP Ouro - 30 dias","preco_centavos":2000,"tipo":"vip"},{"ativo":true,"dias":30,"id":"vip_platina_30","nivel":4,"nome":"VIP Platina - 30 dias","preco_centavos":2500,"tipo":"vip"},{"ativo":true,"dias":30,"id":"vip_diamante_30","nivel":5,"nome":"VIP Diamante - 30 dias","preco_centavos":5000,"tipo":"vip"}]}
+{
+ "moeda": "BRL",
+ "observacao": "Preco unico organizacao paga: R$30,00/30 dias (3000 centavos). Gratuitas R$0 nao sao produto. Com lider fica inativo/fechado. Backend nunca aceita preco do jogador.",
+ "produtos": [
+  {
+   "ativo": true,
+   "id": "coins_10",
+   "nome": "10 Bless Coins",
+   "preco_centavos": 1000,
+   "quantidade": 10,
+   "tipo": "coins"
+  },
+  {
+   "ativo": true,
+   "id": "coins_25",
+   "nome": "25 Bless Coins",
+   "preco_centavos": 2500,
+   "quantidade": 25,
+   "tipo": "coins"
+  },
+  {
+   "ativo": true,
+   "id": "coins_50",
+   "nome": "50 Bless Coins",
+   "preco_centavos": 5000,
+   "quantidade": 50,
+   "tipo": "coins"
+  },
+  {
+   "ativo": true,
+   "id": "coins_100",
+   "nome": "100 Bless Coins",
+   "preco_centavos": 10000,
+   "quantidade": 100,
+   "tipo": "coins"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "vip_bronze_30",
+   "nivel": 1,
+   "nome": "VIP Bronze - 30 dias",
+   "preco_centavos": 1000,
+   "tipo": "vip"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "vip_prata_30",
+   "nivel": 2,
+   "nome": "VIP Prata - 30 dias",
+   "preco_centavos": 1500,
+   "tipo": "vip"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "vip_ouro_30",
+   "nivel": 3,
+   "nome": "VIP Ouro - 30 dias",
+   "preco_centavos": 2000,
+   "tipo": "vip"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "vip_platina_30",
+   "nivel": 4,
+   "nome": "VIP Platina - 30 dias",
+   "preco_centavos": 2500,
+   "tipo": "vip"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "vip_diamante_30",
+   "nivel": 5,
+   "nome": "VIP Diamante - 30 dias",
+   "preco_centavos": 5000,
+   "tipo": "vip"
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_policia_penal_30",
+   "nome": "Liderança Polícia Penal Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_bombeiros_30",
+   "nome": "Liderança Bombeiros Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_pcdf_30",
+   "nome": "Liderança PCDF Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_prf_30",
+   "nome": "Liderança PRF Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_bope_30",
+   "nome": "Liderança BOPE Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": true,
+   "dias": 30,
+   "id": "org_rota_30",
+   "nome": "Liderança Polícia ROTA Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": false,
+   "dias": 30,
+   "id": "org_policia_federal_30",
+   "nome": "Liderança Polícia Federal Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": false,
+   "dias": 30,
+   "id": "org_exercito_30",
+   "nome": "Liderança Exército Bless - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  },
+  {
+   "ativo": false,
+   "dias": 30,
+   "id": "org_prefeitura_30",
+   "nome": "Liderança Prefeitura Bless (prefeito) - 30 dias",
+   "preco_centavos": 3000,
+   "tipo": "organizacao",
+   "obs": "Preco unico R$30/30 dias. Lider+10=11, decisao do fundador. Com lider = fechado (inativo)."
+  }
+ ]
+}
