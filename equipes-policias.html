@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Equipes Operacionais das Polícias | Bless Brasil</title>
+<style>:root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}main{max-width:980px;margin:auto;padding:22px}.hero,.card{border:1px solid var(--line);border-radius:22px;padding:24px;background:var(--card);margin:18px 0}h1,h2{color:var(--gold)}.mut{color:var(--mut)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.org{border:1px solid var(--line);border-radius:16px;padding:16px;background:#140a26}.org p{color:var(--mut);font-size:14px}a.btn{display:inline-block;padding:11px 16px;border-radius:14px;background:var(--ok);color:#fff;font-weight:800;text-decoration:none;margin:4px 4px 4px 0}a.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}code{color:var(--gold)}</style></head><body><main>
+<section class="hero"><h1>🚔 Equipes Operacionais das Polícias Bless</h1>
+<p><b>PM · PMM · PF · PCDF · PRF · BOPE · Polícia Penal · ROTA</b> — cada corporação cria equipes dentro dela.</p>
+<p>Servidor Brasília <code>144.217.64.5:6797</code>. No jogo: <code>/equipespolicia</code> abre o painel clicável.</p>
+<p><a class="btn" href="https://discord.gg/EM4hHKfAe4">Discord oficial</a><a class="btn alt" href="organizacoes.html">Organizações e líderes</a><a class="btn alt" href="formularios.html">Recrutamento</a></p></section>
+<section class="card"><h2>🎯 Especialidades</h2>
+<p><b>1 Patrulha · 2 Tática · 3 Trânsito · 4 Investigação · 5 Resgate</b></p>
+<p class="mut">Cada equipe tem nome, comandante, membros com patente, viatura, rádio próprio, missão, escala, bate-ponto e ranking por pontos. Até 6 equipes por polícia.</p>
+<p><code>/criarequipe [1-5] [nome]</code> · <code>/equipeentrar [n]</code> · <code>/equipesair</code> · <code>/equipecomandante [n] [id]</code><br>
+<code>/equipemissao [n] [texto]</code> · <code>/equipeescala [n] [texto]</code> · <code>/equipebateponto</code> · <code>/equiperadio [texto]</code> · <code>/equipeviatura [n]</code> · <code>/equiperanking</code></p></section>
+<section class="card"><h2>👑 Vice-líder e permissões do líder</h2>
+<p><b>Vice-líder pode</b> recrutar (<code>/recrutarorg [id]</code>), promover (<code>/promoverorg [id] [cargo]</code>), rebaixar (<code>/rebaixarpatente [id]</code>) e banir membros (<code>/banirorg [id] [motivo]</code>) — <b>só quem está abaixo dele</b>. Nunca o líder nem outro vice: isso é só do fundador.</p>
+<p><b>Líder configura</b> em <code>/permissoesorg</code> a patente mínima de cada ação: recrutar, promover, rebaixar, banir, equipes e frota/itens. Padrão: vice-líder liberado; o líder pode abrir para cargos menores ou fechar só para ele. Veja com <code>/permissoesver</code>.</p>
+<p class="mut">Vale para todas as organizações, empresas, polícias e equipes. Tudo salvo e auditado: quem fez, em quem e quando. Ninguém foi nomeado por este sistema.</p></section>
+<section class="grid" id="policias"></section>
+</main><script>
+const P=["Polícia Militar Bless","Polícia Militar Municipal Bless","Polícia Federal Bless","PCDF Bless","PRF Bless","BOPE Bless","Polícia Penal Bless","ROTA Bless"];
+document.getElementById("policias").innerHTML=P.map(p=>`<article class="org"><h2>🚔 ${p}</h2><p>Equipes de patrulha, tática, trânsito, investigação e resgate dentro da corporação.<br>Canal próprio no Discord de Organizações (categoria Equipes Operacionais).<br>No jogo: <code>/equipespolicia</code></p></article>`).join("");
+</script></body></html>
