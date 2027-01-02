@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Empresas Bless — Qualificação | Bless Brasil</title>
+<style>:root{--bg:#0d0618;--card:#1a0f2e;--line:#4c2a7a;--gold:#f5c542;--txt:#fff;--mut:#cbb8e8;--ok:#22c55e}*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--txt)}main{max-width:980px;margin:auto;padding:22px}.hero,.card{border:1px solid var(--line);border-radius:22px;padding:24px;background:var(--card);margin:18px 0}h1,h2{color:var(--gold)}.mut{color:var(--mut)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.org{border:1px solid var(--line);border-radius:16px;padding:16px;background:#140a26}.org p{color:var(--mut);font-size:14px}.tag{display:inline-block;border:1px solid var(--ok);color:var(--ok);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}a.btn{display:inline-block;padding:11px 16px;border-radius:14px;background:var(--ok);color:#fff;font-weight:800;text-decoration:none;margin:4px 4px 4px 0}a.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}code{color:var(--gold)}</style></head><body><main>
+<section class="hero"><h1>🏢 Empresas Bless — as 5</h1>
+<p><b>Uber Bless · 99 Bless · inDriver Bless · Táxi Bless · 99Food Bless</b></p>
+<p>Servidor Brasília <code>144.217.64.5:6797</code>. No jogo: <code>/empresasbless</code> mostra a qualificação e marca a sede; <code>/organizacoes</code> lista as 24.</p>
+<p><a class="btn" href="https://discord.gg/EM4hHKfAe4">Discord oficial</a><a class="btn alt" href="organizacoes.html">Organizações e líderes</a><a class="btn alt" href="formularios.html">Recrutamento</a></p></section>
+<section class="card"><h2>⭐ Qualificação honesta</h2>
+<p><b>Nível 1 — Implantação · Nota atual 4/10 para as cinco.</b></p>
+<p class="mut">Já provados: sede/placa/pickup, endereço rua/CEP, frota, heliponto, área safe, bot de atendimento, canal, recrutamento, ticket e cargos. Faltam: líder, membros, atendimento real com players, avaliações e prova do Paulo usando cada empresa. Nenhum líder foi nomeado.</p>
+<p class="mut"><b>Subida:</b> Nível 2 líder + equipe ativa · Nível 3 atendimento regular avaliado · Nível 4 frota/equipe completas · Nível 5 empresa modelo.</p></section>
+<section class="grid" id="empresas"></section>
+<section class="card"><h2>📋 Regras e requisitos</h2>
+<p><b>Entrar:</b> cadastro completo, mesmo nick no jogo e Discord, ficha no recrutamento e aprovação da liderança/fundador.</p>
+<p><b>Liderar:</b> líder + 10 pessoas (11 no total), Discord → site → jogo, decisão final do fundador Paulo.</p>
+<p><b>Regras:</b> sede área safe sem armas; uniforme/itens só da empresa; atender pelo app/ticket; não abandonar corrida/entrega aceita; respeitar trânsito e players.</p></section>
+</main><script>
+const E=[
+["🚗","Uber Bless","Rua do Terminal Uber, 160 · Vinewood · CEP 70401-000","Washington + Sentinel + moto + helicóptero no telhado","/uber","corridas por aplicativo"],
+["🚙","99 Bless","Avenida Idlewood, 200 · Idlewood e Leste · CEP 70502-000","Washington + Sentinel + moto + helicóptero no telhado","/99","corridas por aplicativo"],
+["🚘","inDriver Bless","Avenida East LS, 240 · Idlewood e Leste · CEP 70502-000","Washington + Sentinel + moto + helicóptero no telhado","/indriver","corridas negociadas por aplicativo"],
+["🚕","Táxi Bless","Avenida da Estação, 190 · Aeroporto e Marina · CEP 70701-000","2 táxis + Sentinel + helicóptero no telhado","/taxi e /servicotaxi","táxi por chamada e ponto"],
+["🍔","99Food Bless","Rua da Marina, 160 · Aeroporto e Marina · CEP 70701-000","Pizzaboy + Burrito + moto + helicóptero no telhado","/99food","entrega de comida"]];
+document.getElementById("empresas").innerHTML=E.map(e=>`<article class="org"><span class="tag">NÍVEL 1 · 4/10 · VAGA DE LÍDER</span><h2>${e[0]} ${e[1]}</h2><p><b>Líder:</b> vaga aberta<br><b>Membros com cargo:</b> 0 conferidos<br><b>Sede:</b> ${e[2]}<br><b>Frota:</b> ${e[3]}<br><b>Atendimento:</b> ${e[5]}; bot atendente + patrulha; ticket no Discord<br><b>App:</b> <code>${e[4]}</code></p><p><b>Para subir:</b> líder aprovado + 10 pessoas, membros ativos, serviço real avaliado e teste do Paulo.</p></article>`).join("");
+</script></body></html>
