@@ -727,6 +727,7 @@ function renderMonitor(){
   if(pode('cidade.acoes')){
     h+=`<div class="card"><h3>✅ Ações seguras (com aprovação)</h3>
       <p class="mut">Nada aqui roda sozinho: cada ação pede confirmação e fica na auditoria.</p>
+      ${(MON.cidade.ponte_estado&&MON.cidade.ponte_estado.chave_recusada)?`<p class="mut">⚠️ Chave OptikLink do Render recusada (${esc(MON.cidade.ponte_estado.erro)}). Brasília está no ar, mas anunciar/respawn/reiniciar não executam até atualizar <b>OPTIKLINK_API_KEY</b> em Render → bless-brasil-painel-admin → Environment, colando a chave atual direto lá, nunca no chat.</p>`:''}
       <button class="acao sec" onclick="pedir('anuncio','', 'Texto do anúncio para a cidade:')">📣 Anunciar na cidade</button>
       <button class="acao sec" onclick="acao('respawn_veiculos')">🚗 Respawnar veículos livres</button>
       ${pode('sistema.reiniciar')?`<button class="acao perigo" onclick="acao('reiniciar_servidor')">🖥️ Reiniciar servidor Brasília</button>`:''}

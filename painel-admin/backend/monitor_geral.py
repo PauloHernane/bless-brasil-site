@@ -527,6 +527,7 @@ def coletar(resumo_cidade=None):
             "eventos_recentes": (resumo.get("eventos") or [])[-25:],
             "ia_achados": resumo.get("ia") or [],
             "ia_auto_seguro": bool(resumo.get("ia_auto_seguro")),
+            "ponte_estado": resumo.get("ponte_estado") or {},
         },
         "apk": _apk(),
         "discord": {

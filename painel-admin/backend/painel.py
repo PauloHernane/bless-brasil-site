@@ -254,9 +254,12 @@ def status_ponte():
     """status.ini gravado pela gamemode a cada 5s."""
     if not OPT_KEY:
         return None
+    global _ponte_ultimo_erro
     try:
         ini = parse_ini(optik_download("/scriptfiles/PainelAdmin/status.ini").decode("utf-8", "replace"))
-    except Exception:
+        _ponte_ultimo_erro = ""
+    except Exception as exc:
+        _ponte_ultimo_erro = f"{type(exc).__name__}:{getattr(exc, 'code', '')}"
         return None
     players = []
     for k, v in ini.items():
@@ -282,6 +285,27 @@ def eventos_ponte():
 
 
 _noticias_ponte_erro = ""
+_ponte_ultimo_erro = ""
+
+
+def mensagem_erro_ponte(exc):
+    """Causa clara sem expor segredo nem corpo da resposta do host."""
+    codigo = getattr(exc, "code", None)
+    if codigo in (401, 403):
+        return (f"chave OptikLink do Render recusada ({codigo}): "
+                "atualize OPTIKLINK_API_KEY em Render > "
+                "bless-brasil-painel-admin > Environment, cole a chave "
+                "atual direto la (nunca no chat) e salve; o servidor "
+                "Brasilia esta no ar, a acao nao foi executada")
+    if codigo:
+        return f"OptikLink respondeu HTTP {codigo}; a acao nao foi executada"
+    return "falha na ponte com o servidor; tente de novo"
+
+
+def estado_ponte():
+    erro = _ponte_ultimo_erro or _noticias_ponte_erro
+    return {"configurada": bool(OPT_KEY), "erro": erro,
+            "chave_recusada": erro.endswith(":401") or erro.endswith(":403")}
 
 
 def noticias_ponte():
@@ -582,9 +606,12 @@ def resumo():
                         "cpu": r["resources"]["cpu_absolute"],
                         "disco_mb": round(r["resources"]["disk_bytes"] / 1048576),
                         "uptime_min": round(r["resources"]["uptime"] / 60000)}
-        except Exception:
+        except Exception as exc:
             recursos = None
+            globals()["_ponte_ultimo_erro"] = (
+                f"{type(exc).__name__}:{getattr(exc, 'code', '')}")
     return {"hora": int(time.time()), "servidor": info, "ponte": ponte,
+            "ponte_estado": estado_ponte(),
             "recursos": recursos, "sqlite": dados,
             "eventos": eventos_ponte(),
             "log_recente": [IP_RE.sub("[ip]", l) for l in log_txt.splitlines()[-40:]],
@@ -1098,6 +1125,7 @@ class Handler(BaseHTTPRequestHandler):
                 "streamer_diamantes_por_codigo": 10,
                 "streamer_bonus_por_porcentagem": 1,
                 "streamer_comissao_maxima": 20,
+                "ponte_optiklink": estado_ponte(),
                 "ia_discord_ativa": os.environ.get("IA_DISCORD_ATIVA", "1") == "1",
                 "ia_discord_modo": os.environ.get("IA_DISCORD_MODO", "punir"),
                 "tickets_jogo_discord": True,
@@ -3502,8 +3530,11 @@ class Handler(BaseHTTPRequestHandler):
                                   "Painel:" + s["usuario"])
                 return self.responder(200, r)
             except Exception as e:
-                auditoria("acao_erro", f"{acao} {type(e).__name__}")
-                return self.responder(502, {"erro": "falha na ponte com o servidor; tente de novo"})
+                auditoria("acao_erro", f"{acao} {type(e).__name__}:{getattr(e, 'code', '')}")
+                globals()["_ponte_ultimo_erro"] = (
+                    f"{type(e).__name__}:{getattr(e, 'code', '')}")
+                return self.responder(502, {"erro": mensagem_erro_ponte(e),
+                                            "ponte_estado": estado_ponte()})
         if rota == "/api/ia/aprovar":
             if not self._pode(s, "ia.aprovar"):
                 return self.responder(403, {"erro": "sem permissao"})
@@ -3522,8 +3553,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 return self.responder(200, executar_acao(acao, alvo, "", "IA observadora aprovada",
                                                          "PainelIA:" + s["usuario"]))
-            except Exception:
-                return self.responder(502, {"erro": "falha na ponte com o servidor"})
+            except Exception as e:
+                globals()["_ponte_ultimo_erro"] = (
+                    f"{type(e).__name__}:{getattr(e, 'code', '')}")
+                return self.responder(502, {"erro": mensagem_erro_ponte(e),
+                                            "ponte_estado": estado_ponte()})
         return self.responder(404, {"erro": "nao encontrado"})
 
 
