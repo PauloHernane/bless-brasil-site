@@ -44,6 +44,10 @@ ORGANIZACOES = {
     # oficial publicado; decisao e setagem so do fundador).
     "UBER", "99", "INDRIVER", "TAXI", "99FOOD",
 }
+# Formulario/recrutamento gratis somente para vaga sem lider.
+# Prefeitura, PF, EB e Verdes ja tem lider: nao abrem formulario.
+ORGANIZACOES_COM_LIDER = {"PREF", "PF", "EB", "VERDES"}
+ORGANIZACOES_FORMULARIO_ABERTO = ORGANIZACOES - ORGANIZACOES_COM_LIDER
 HIERARQUIAS = {"PM": ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
                       "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"]}
 STAFF_ROLE_IDS = {
@@ -234,6 +238,9 @@ def criar_candidatura(organizacao, nick, respostas, discord_user_id="",
     organizacao = str(organizacao or "").strip().upper()
     if organizacao not in ORGANIZACOES:
         raise ErroRecrutamento("organizacao invalida")
+    if organizacao in ORGANIZACOES_COM_LIDER:
+        raise ErroRecrutamento(
+            "organizacao com lider nao abre formulario de recrutamento", 403)
     nick = _validar_texto(nick, "nick", 2, 32)
     respostas = _validar_respostas(respostas)
     discord_user_id = str(discord_user_id or "").strip()
