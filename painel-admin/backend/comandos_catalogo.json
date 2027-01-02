@@ -1,6 +1,6 @@
 {
  "gerado_de": "varredura 2027-01-02",
- "total": 850,
+ "total": 854,
  "comandos": [
   {
    "nome": "/99",
@@ -3977,6 +3977,19 @@
    "donos": [
     "modulo novos_sistemas.inc"
    ]
+  },
+  {
+   "nome": "/escritorios",
+   "categoria": "Governo e Prefeitura",
+   "quem": "jogador/condicional",
+   "origem": "varredura 2027-01-02 gamemode+modulos+31 side_scripts",
+   "donos": [
+    "FS escritorios_prefeitura"
+   ],
+   "uso": "/escritorios",
+   "descricao": "Comando da categoria Governo e Prefeitura (confirmar uso no jogo).",
+   "admin_min": 0,
+   "escopo": "jogador"
   },
   {
    "nome": "/estacaoanterior",
@@ -9164,6 +9177,19 @@
    ]
   },
   {
+   "nome": "/samu",
+   "categoria": "Saude",
+   "quem": "jogador/condicional",
+   "origem": "varredura 2027-01-02 gamemode+modulos+31 side_scripts",
+   "donos": [
+    "FS samu_bless"
+   ],
+   "uso": "/samu",
+   "descricao": "Comando da categoria Saude (confirmar uso no jogo).",
+   "admin_min": 0,
+   "escopo": "jogador"
+  },
+  {
    "nome": "/saquear",
    "uso": "/saquear [ID] [inv/dinheiro]",
    "categoria": "Jogador",
@@ -10802,6 +10828,32 @@
    "donos": [
     "modulo economia_cidade.inc"
    ]
+  },
+  {
+   "nome": "/vapt",
+   "categoria": "Governo e Prefeitura",
+   "quem": "organizacao",
+   "origem": "varredura 2027-01-02 gamemode+modulos+31 side_scripts",
+   "donos": [
+    "FS vapt_vupt"
+   ],
+   "uso": "/vapt",
+   "descricao": "Comando da categoria Governo e Prefeitura (confirmar uso no jogo).",
+   "admin_min": 0,
+   "escopo": "jogador"
+  },
+  {
+   "nome": "/vaptvupt",
+   "categoria": "Governo e Prefeitura",
+   "quem": "organizacao",
+   "origem": "varredura 2027-01-02 gamemode+modulos+31 side_scripts",
+   "donos": [
+    "FS vapt_vupt"
+   ],
+   "uso": "/vaptvupt",
+   "descricao": "Comando da categoria Governo e Prefeitura (confirmar uso no jogo).",
+   "admin_min": 0,
+   "escopo": "jogador"
   },
   {
    "nome": "/vendercasa",

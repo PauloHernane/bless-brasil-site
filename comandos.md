@@ -1,6 +1,6 @@
 # Comandos da cidade por categoria — varredura 2027-01-02
 
-Total: 850 comandos únicos (gamemode NRP + módulos incluídos + 31 side_scripts ativos; Cidade Viva fora).
+Total: 854 comandos únicos (gamemode NRP + módulos incluídos + 34 side_scripts ativos; Cidade Viva fora).
 
 ## Jogador (304)
 
@@ -10,17 +10,17 @@ Total: 850 comandos únicos (gamemode NRP + módulos incluídos + 31 side_script
 
 /acofre, /areasafe, /atempresa, /canais, /cancelarmotorista, /configcidade, /d, /descerheliponto, /empresas, /f, /faccoes, /fardaorg, /garagemorg, /gnews, /heliponto, /helipontoorg, /holerite, /itensorg, /l, /lideres, /lideresorg, /m, /mafias, /menuempresa, /motorista, /organizacoes, /orgentrar, /orgpredios, /orgs, /patentes, /patenteseb, /patentesorg, /promover, /ptsmorro, /r, /sacarempresa, /sairempresa, /sairpredio, /sairservico, /saldoempresa, /sedeorg, /subirheliponto, /subirpatente, /tirarfarda, /venderempresa
 
-## Governo e Prefeitura (56)
+## Governo e Prefeitura (59)
 
-/apagaocidade, /aprovaramenda, /aprovarbeneficio, /aprovarinternet, /aprovarordem, /batercartao, /beneficios, /bolsafamilia, /bpc, /cadunico, /coletalixo, /comprarinternet, /comprarlixo, /contadeluz, /contaenergia, /desligarredecidade, /empresalixo, /empresasgov, /empresasgoverno, /energia, /equatorial, /frequencia, /gari, /impostos, /internet, /ligarenergia, /ligarredecidade, /lixo, /meusbeneficios, /minhainternet, /motoristaprefeito, /ordensequatorial, /ordensinternet, /ordensprefeito, /pagarenergia, /pagarinternet, /pagarlixo, /pagarluz, /pedemeia, /pedidosbeneficios, /prefeito, /recusarbeneficio, /recusaremenda, /recusarinternet, /recusarordem, /religarenergia, /reparoposte, /reporverbabeneficios, /restabelecerenergia, /solicitareparo, /tarifalixo, /tarifasinternet, /taxalixo, /trabalharlixo, /valores, /verbabeneficios
+/apagaocidade, /aprovaramenda, /aprovarbeneficio, /aprovarinternet, /aprovarordem, /batercartao, /beneficios, /bolsafamilia, /bpc, /cadunico, /coletalixo, /comprarinternet, /comprarlixo, /contadeluz, /contaenergia, /desligarredecidade, /empresalixo, /empresasgov, /empresasgoverno, /energia, /equatorial, /escritorios, /frequencia, /gari, /impostos, /internet, /ligarenergia, /ligarredecidade, /lixo, /meusbeneficios, /minhainternet, /motoristaprefeito, /ordensequatorial, /ordensinternet, /ordensprefeito, /pagarenergia, /pagarinternet, /pagarlixo, /pagarluz, /pedemeia, /pedidosbeneficios, /prefeito, /recusarbeneficio, /recusaremenda, /recusarinternet, /recusarordem, /religarenergia, /reparoposte, /reporverbabeneficios, /restabelecerenergia, /solicitareparo, /tarifalixo, /tarifasinternet, /taxalixo, /trabalharlixo, /valores, /vapt, /vaptvupt, /verbabeneficios
 
 ## Policia e Justica (54)
 
 /abordar, /aceitarguincho, /advogado, /algemar, /anularpunicao, /apreenderdesordem, /apreenderveiculo, /autossmt, /blitz, /blitzs, /cameras, /chamarguincho, /cone, /consultarcnh, /consultarplaca, /desalgemar, /desguinchar, /diploma, /documentosmt, /encerrarblitz, /exercito, /faxsmt, /ficha, /garagemsmt, /guinchar, /justica, /liberarabordagem, /liberarveiculo, /multar, /multarsmt, /nomearjustica, /patiosmt, /pms, /processo, /protocolo, /quartelpm, /radarmovel, /recorrer, /sedepm, /semaforo, /semaforosmt, /skinpf, /skinpflider, /smt, /smtajuda, /smtbarreira, /smtcone, /smttransito, /tirarcones, /tirarradarmovel, /tirarsemaforo, /tirarsmtbarreiras, /tirarsmtcones, /transitoinfo
 
-## Saude (16)
+## Saude (17)
 
-/ambulancia, /cartaosus, /consulta, /emergencia, /exames, /farmaciasus, /internacao, /minhasaude, /remediosus, /reporverbasus, /saude, /skinhp, /skinhplider, /sus, /triagem, /verbassus
+/ambulancia, /cartaosus, /consulta, /emergencia, /exames, /farmaciasus, /internacao, /minhasaude, /remediosus, /reporverbasus, /samu, /saude, /skinhp, /skinhplider, /sus, /triagem, /verbassus
 
 ## Economia e trabalhos (51)
 
