@@ -97,6 +97,7 @@ class RecrutamentoTest(unittest.TestCase):
                          ["candidatura"]["decidido_por_nome"], "staff")
 
 
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -109,6 +110,7 @@ class Fase2SetagemTest(unittest.TestCase):
         rec.CANAL_STAFF = "555"
         rec.CANAL_PAULO = "666"
         rec.GUILD_ID = "111"
+        rec.GUILDS_SETAGEM = ["111", "222"]
         rec.OWNER_ID = "999"
         self.chamadas = []
         self._rest_original = rec._rest
@@ -128,7 +130,7 @@ class Fase2SetagemTest(unittest.TestCase):
         self._trava_original = rec._trava_cidade
         rec._trava_cidade = lambda nick: []
         self._ordem_original = rec._ordem_jogo_setagem
-        rec._ordem_jogo_setagem = lambda row, codigo: "ok"
+        rec._ordem_jogo_setagem = lambda row, codigo, cargo="": "ok"
 
     def tearDown(self):
         rec._rest = self._rest_original
@@ -233,6 +235,42 @@ class Fase2SetagemTest(unittest.TestCase):
         with self.assertRaises(rec.ErroRecrutamento):
             rec.aprovar_setagem_cargo(c2["codigo"], "999", "Paulo")
         self.assertFalse(any(m == "PUT" for m, _, _ in self.chamadas))
+
+
+    def test_mapa_cidade_cobre_25_orgs_rota_empresas(self):
+        self.assertEqual(len(rec.ORG_ID_CIDADE), 25)
+        self.assertEqual(rec.ORG_ID_CIDADE["ROTA"], 65)
+        self.assertEqual(rec.ORG_ID_CIDADE["UBER"], 60)
+        self.assertEqual(rec.ORG_ID_CIDADE["99FOOD"], 64)
+        self.assertEqual(set(rec.ORG_ID_CIDADE), set(rec.ORGANIZACOES))
+
+    def test_trava_exige_logou_e_chave_recusada_distinta(self):
+        import urllib.error
+        rec._trava_cidade = self._trava_original
+        rec._optik_arquivo = lambda m, f, c=None: (
+            "Senha=x\nLevel=1\nDinheiro=0\n")
+        pend = rec._trava_cidade("Teste_Um")
+        self.assertTrue(any("logou" in x for x in pend))
+        def recusada(m, f, c=None):
+            raise urllib.error.HTTPError("u", 403, "forbidden", {}, None)
+        rec._optik_arquivo = recusada
+        with self.assertRaises(rec.ErroRecrutamento) as ctx:
+            rec._trava_cidade("Teste_Um")
+        self.assertIn("OPTIKLINK_API_KEY", str(ctx.exception))
+
+    def test_cargo_discord_cai_para_organizacoes(self):
+        import urllib.error
+        tentativas = []
+        def fake(metodo, caminho, corpo=None):
+            tentativas.append(caminho)
+            if "/guilds/111/" in caminho:
+                raise urllib.error.HTTPError("u", 404, "nf", {}, None)
+            return {}
+        rec._rest = fake
+        guild = rec._executar_setagem_discord(
+            {"discord_user_id": "123", "cargo_role_id": "4242"})
+        self.assertEqual(guild, "222")
+        self.assertEqual(len(tentativas), 2)
 
 
 class BotaoCodigoSumidoTest(unittest.TestCase):

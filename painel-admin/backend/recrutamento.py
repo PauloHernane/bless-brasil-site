@@ -1087,7 +1087,8 @@ ORG_ID_CIDADE = {"PREF": 1, "PP": 2, "SMT": 3, "PMM": 4, "CBMDF": 5,
                  "EB": 6, "BOPE": 7, "PM": 8, "PRF": 9, "PCDF": 10,
                  "ROXOS": 11, "VERDES": 13, "MEC": 14, "COLINA": 15,
                  "PF": 39, "LITORAL": 41, "HOSP": 42, "NEWS": 43,
-                 "BLA": 49}
+                 "BLA": 49, "UBER": 60, "99": 61, "INDRIVER": 62,
+                 "TAXI": 63, "99FOOD": 64, "ROTA": 65}
 OPT_KEY = os.environ.get("OPTIKLINK_API_KEY", "")
 OPT_SERVER = os.environ.get("OPTIKLINK_SERVER_ID", "dc741216")
 
@@ -1120,7 +1121,13 @@ def _trava_cidade(nick):
         texto = _optik_arquivo("GET", f"/scriptfiles/Contas/{nick}.ini")
     except ErroRecrutamento:
         raise
-    except Exception:
+    except Exception as exc:
+        codigo_http = getattr(exc, "code", None)
+        if codigo_http in (401, 403):
+            raise ErroRecrutamento(
+                "chave OptikLink do painel recusada: nao deu para "
+                "conferir a cidade (atualizar OPTIKLINK_API_KEY no "
+                "Render); nada foi setado", 503)
         return [f"nao registrado na cidade: sem conta {nick} "
                 "(precisa logar na cidade com esse nome e completar "
                 "o cadastro antes da posse)"]
@@ -1132,7 +1139,7 @@ def _trava_cidade(nick):
     if faltando:
         pendencias.append("cadastro incompleto na cidade: falta "
                           + ", ".join(faltando))
-    if "UltimoLogin" not in chaves and faltando:
+    if "UltimoLogin" not in chaves:
         pendencias.append("ainda nao logou na cidade com esse nome")
     return pendencias
 
@@ -1145,7 +1152,7 @@ def _conferir_trava_setagem(row):
             409)
 
 
-def _ordem_jogo_setagem(row, codigo):
+def _ordem_jogo_setagem(row, codigo, cargo_nome=""):
     """Escreve a ordem na fila da cidade; filterscript confere de novo."""
     org_id = ORG_ID_CIDADE.get(row["organizacao"], 0)
     if not org_id:
@@ -1156,6 +1163,7 @@ def _ordem_jogo_setagem(row, codigo):
            f"organizacao={row['organizacao']}\n"
            f"org_id={org_id}\n"
            f"discord_user_id={row['discord_user_id']}\n"
+           f"cargo={cargo_nome}\n"
            "origem=painel\n"
            "acao=setar_lider\n")
     _optik_arquivo("POST", "/scriptfiles/SetagemLideranca/fila.ini", ini)
@@ -1223,12 +1231,31 @@ def preparar_setagem_cargo(codigo, solicitado_por_id, solicitado_por_nome,
     return candidatura
 
 
+GUILDS_SETAGEM = [g for g in dict.fromkeys([
+    GUILD_ID,
+    os.environ.get("DISCORD_ORGS_GUILD_ID", "1587470507249508506"),
+]) if g]
+
+
 def _executar_setagem_discord(setagem):
-    if not BOT_TOKEN or not GUILD_ID:
+    """Cargo da organizacao pode viver no principal ou em Organizacoes;
+    tenta os dois (404 = membro/cargo nao esta naquele servidor)."""
+    if not BOT_TOKEN or not GUILDS_SETAGEM:
         raise ErroRecrutamento("sem bot/guild para setar cargo", 503)
-    _rest("PUT",
-          f"/guilds/{GUILD_ID}/members/{setagem['discord_user_id']}"
-          f"/roles/{setagem['cargo_role_id']}")
+    ultimo = None
+    for guild in GUILDS_SETAGEM:
+        try:
+            _rest("PUT",
+                  f"/guilds/{guild}/members/{setagem['discord_user_id']}"
+                  f"/roles/{setagem['cargo_role_id']}")
+            return guild
+        except Exception as exc:
+            ultimo = exc
+            if getattr(exc, "code", None) not in (404,):
+                raise
+    raise ErroRecrutamento(
+        "cargo/membro nao encontrado no Discord principal nem em "
+        "Organizacoes; nada foi setado", 404) from ultimo
 
 
 def aprovar_setagem_cargo(codigo, aprovado_por_id, aprovado_por_nome,
@@ -1261,7 +1288,8 @@ def aprovar_setagem_cargo(codigo, aprovado_por_id, aprovado_por_nome,
     ordem_jogo = "nao_executado"
     if executar:
         _executar_setagem_discord(setagem_dict)
-        ordem_jogo = _ordem_jogo_setagem(row, codigo)
+        ordem_jogo = _ordem_jogo_setagem(
+            row, codigo, setagem_dict.get("cargo_nome", ""))
     with _trava, _con() as con:
         con.execute("BEGIN IMMEDIATE")
         con.execute(
