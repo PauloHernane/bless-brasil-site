@@ -39,7 +39,7 @@ PAPEL_PAREDE = ("https://paulohernane.github.io/bless-brasil-site/"
 ORGANIZACOES = {
     "PREF", "PF", "EB", "HOSP", "NEWS", "PP", "SMT", "PMM", "PM", "BLA",
     "MEC", "ROXOS", "VERDES", "COLINA", "LITORAL", "PCDF", "PRF",
-    "BOPE", "CBMDF",
+    "BOPE", "CBMDF", "ROTA",
     # Empresas de aplicativo/transporte (lideranca vendida, sem preco
     # oficial publicado; decisao e setagem so do fundador).
     "UBER", "99", "INDRIVER", "TAXI", "99FOOD",
@@ -49,7 +49,12 @@ ORGANIZACOES = {
 ORGANIZACOES_COM_LIDER = {"PREF", "PF", "EB", "VERDES"}
 ORGANIZACOES_FORMULARIO_ABERTO = ORGANIZACOES - ORGANIZACOES_COM_LIDER
 HIERARQUIAS = {"PM": ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
-                      "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"]}
+                      "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"],
+               # ROTA: lideranca paga R$30/30 dias; formulario = interesse de membro
+               "ROTA": ["[ROTA] Recruta", "[ROTA] Soldado", "[ROTA] Cabo",
+                        "[ROTA] Sargento", "[ROTA] Tenente", "[ROTA] Capitão",
+                        "[ROTA] Major", "[ROTA] Coronel",
+                        "[ROTA] Vice-Comandante", "[ROTA] Comandante"]}
 STAFF_ROLE_IDS = {
     "1586169380738441406",  # FUNDADOR
     "1586918077742714980",  # ADMINISTRADOR
