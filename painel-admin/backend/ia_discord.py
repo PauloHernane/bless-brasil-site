@@ -1472,13 +1472,12 @@ def dar_boas_vindas(guild_id, autor):
 
 
 # ---- Contagem de membros: entradas/saidas anunciadas (pedido Paulo) ----
-# Canal de anuncios de cada DC. Tickets nao tinha; recriado a pedido
-# dele em 2026-12-29 (anuncios na categoria COMECE AQUI).
+# Canal de anuncios: principal e Organizacoes. Tickets e so
+# atendimento (Paulo 2027-01-02): sem anuncio de entrada/saida la.
 CANAIS_ANUNCIO_CONTAGEM = {
     "1585410202503741553": os.environ.get(
         "DISCORD_ANUNCIOS_CHANNEL_ID", "1586159375544881273"),
     "1587470507249508506": "1587472806541791242",
-    "1587477700770136139": "1587618989348098100",
 }
 
 
@@ -1623,8 +1622,10 @@ def registrar_movimento_membro(guild_id, entrou, usuario):
                  str((usuario or {}).get("id"))] if entrou else []}}
     aviso_ok = False
     canal_usado = None
-    for canal_id in (CANAIS_ANUNCIO_CONTAGEM.get(guild_id),
-                     CANAIS_BOAS_VINDAS.get(guild_id)):
+    destinos = [CANAIS_ANUNCIO_CONTAGEM.get(guild_id)]
+    if str(guild_id) != GUILD_TICKETS:
+        destinos.append(CANAIS_BOAS_VINDAS.get(guild_id))
+    for canal_id in destinos:
         if not canal_id or canal_id == canal_usado:
             continue
         try:

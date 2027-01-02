@@ -2,8 +2,10 @@
 """IA Bless News: publica acontecimentos relevantes da cidade e do Discord.
 
 Regras:
-- Boletim em letras grandes nos jornais/midias/atualizacoes dos
-  tres Discord; IP oficial so em convite/novidade, sem dado pessoal.
+- Boletim em letras grandes nos jornais/midias/atualizacoes do
+  principal e Organizacoes; Tickets e so atendimento (Paulo
+  2027-01-02), nada de noticia/anuncio la. IP oficial so em
+  convite/novidade, sem dado pessoal.
 - Eventos entram numa fila deduplicada e sao agrupados num boletim,
   no maximo 1 a cada BLESS_NEWS_INTERVALO_MIN (padrao 30 min).
 - Evento urgente (prioridade >= 90) pode sair antes, respeitando
@@ -33,7 +35,8 @@ CHANNEL_ID = os.environ.get("DISCORD_BLESS_NEWS_CHANNEL_ID",
 ATUALIZACOES_CHANNEL_ID = os.environ.get(
     "DISCORD_ATUALIZACOES_CHANNEL_ID", "1586021676632776865")
 IP_CIDADE = "144.217.64.5:6797"
-# Jornais/midias/atualizacoes dos tres Discord (Paulo 2027-01-01).
+# Jornais/midias/atualizacoes: principal + Organizacoes. Tickets fora:
+# so atendimento (Paulo 2027-01-02); anuncios antigo arquivado.
 CANAIS_NOTICIAS = [
     ("1586956385822965791", "BLESS NEWS"),
     ("1586960826227494942", "JORNAL BLESS BRASIL"),
@@ -45,7 +48,6 @@ CANAIS_NOTICIAS = [
     ("1586583002731782295", "ATUALIZACOES"),
     ("1587472861117817027", "BLESS NEWS (Organizacoes)"),
     ("1587472806541791242", "ANUNCIOS (Organizacoes)"),
-    ("1587618989348098100", "ANUNCIOS (Tickets)"),
 ]
 SITE_URL = os.environ.get(
     "BLESS_SITE_URL", "https://paulohernane.github.io/bless-brasil-site/")

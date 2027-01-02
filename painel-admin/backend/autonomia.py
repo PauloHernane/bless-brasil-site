@@ -13,7 +13,8 @@ Faz sozinho:
   (somente nas transicoes, com confirmacao de 2 checagens);
 - reinicia o servidor de jogo se ele ficar offline, com trava
   anti-loop (espera, intervalo minimo e teto de tentativas);
-- confere o guia fixado nos anuncios dos 3 Discords e refixa/reposta
+- confere o guia fixado nos anuncios do principal e Organizacoes
+  (Tickets so atendimento, Paulo 2027-01-02) e refixa/reposta
   se sumir (no maximo 1 vez por dia em cada canal);
 - lembra tickets abertos parados ha muito tempo (nao fecha sozinho);
 - classifica relatorios de erro do APK por regras conhecidas e sugere
@@ -86,8 +87,6 @@ GUIAS = [
      "mensagem": "1587626619017760940"},
     {"nome": "Organizações", "canal": "1587472806541791242",
      "mensagem": "1587626645332828322"},
-    {"nome": "Tickets", "canal": "1587618989348098100",
-     "mensagem": "1587626676123344978"},
 ]
 
 # Ganchos ligados por painel.py (evita import circular e segredo aqui).
