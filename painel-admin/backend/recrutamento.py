@@ -45,8 +45,8 @@ ORGANIZACOES = {
     "UBER", "99", "INDRIVER", "TAXI", "99FOOD",
 }
 # Formulario/recrutamento gratis somente para vaga sem lider.
-# Prefeitura, PF, EB e Verdes ja tem lider: nao abrem formulario.
-ORGANIZACOES_COM_LIDER = {"PREF", "PF", "EB", "VERDES"}
+# Prefeitura, PF, EB, Verdes e Roxos ja tem lider: nao abrem formulario.
+ORGANIZACOES_COM_LIDER = {"PREF", "PF", "EB", "VERDES", "ROXOS"}
 ORGANIZACOES_FORMULARIO_ABERTO = ORGANIZACOES - ORGANIZACOES_COM_LIDER
 HIERARQUIAS = {"PM": ["[PM] Soldado", "[PM] Cabo", "[PM] Sargento",
                       "[PM] Tenente", "[PM] Capitão", "[PM] Coronel"],
