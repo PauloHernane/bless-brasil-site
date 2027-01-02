@@ -274,16 +274,27 @@ def eventos_ponte():
         return []
 
 
+_noticias_ponte_erro = ""
+
+
 def noticias_ponte():
     """Fila de noticias publicas gravada pela cidade."""
+    global _noticias_ponte_erro
     if not OPT_KEY:
+        _noticias_ponte_erro = "sem-chave"
         return ""
-    try:
-        return optik_download(
-            "/scriptfiles/NoticiasCidade/fila.txt").decode(
-                "utf-8", "replace")
-    except Exception:
-        return ""
+    for caminho in ("/scriptfiles/NoticiasCidade/fila.txt",
+                    "scriptfiles/NoticiasCidade/fila.txt"):
+        try:
+            texto = optik_download(caminho).decode("utf-8", "replace")
+            if texto.strip():
+                _noticias_ponte_erro = ""
+                return texto
+            _noticias_ponte_erro = "fila-vazia"
+        except Exception as exc:
+            codigo = getattr(exc, "code", "")
+            _noticias_ponte_erro = f"{type(exc).__name__}:{codigo}"
+    return ""
 
 
 def coletor_noticias_cidade():
@@ -1013,6 +1024,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ultima_coleta_cidade": _bn.get("ultima_coleta_cidade", 0),
                     "ultima_fila_linhas": _bn.get("ultima_fila_linhas", -1),
                     "ultimo_erro": _bn.get("ultimo_erro", ""),
+                    "ponte_erro": _noticias_ponte_erro,
                 }
             except Exception:
                 bless_news_status = {"ativa": False, "configurada": False,
